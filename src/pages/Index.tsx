@@ -26,37 +26,48 @@ const Index = () => {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        navigate("/auth");
-        return;
-      }
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          navigate("/auth");
+          return;
+        }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed")
-        .eq("id", session.user.id)
-        .single();
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("onboarding_completed")
+          .eq("id", session.user.id)
+          .single();
 
-      if (!profile?.onboarding_completed) {
-        navigate("/onboarding");
+        if (error) throw error;
+
+        if (!profile?.onboarding_completed) {
+          navigate("/onboarding");
+        }
+      } catch (error: any) {
+        console.error("Error checking user:", error);
+        toast({
+          variant: "destructive",
+          title: "Error checking user status",
+          description: error.message,
+        });
       }
     };
 
+    checkUser();
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
+      async (event, session) => {
         if (!session) {
           navigate("/auth");
         }
       }
     );
 
-    checkUser();
-
     return () => {
       subscription.unsubscribe();
     };
-  }, [navigate]);
+  }, [navigate, toast]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">

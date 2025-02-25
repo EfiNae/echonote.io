@@ -24,25 +24,36 @@ const Onboarding = () => {
 
   useEffect(() => {
     const checkUser = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        navigate("/auth");
-        return;
-      }
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          navigate("/auth");
+          return;
+        }
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed")
-        .eq("id", session.user.id)
-        .single();
+        const { data: profile, error } = await supabase
+          .from("profiles")
+          .select("onboarding_completed")
+          .eq("id", session.user.id)
+          .single();
 
-      if (profile?.onboarding_completed) {
-        navigate("/");
+        if (error) throw error;
+
+        if (profile?.onboarding_completed) {
+          navigate("/");
+        }
+      } catch (error: any) {
+        console.error("Error checking user:", error);
+        toast({
+          variant: "destructive",
+          title: "Error checking user status",
+          description: error.message,
+        });
       }
     };
 
     checkUser();
-  }, [navigate]);
+  }, [navigate, toast]);
 
   const handleUserTypeSelect = (type: string) => {
     setFormData({ ...formData, userType: type });
@@ -72,6 +83,8 @@ const Onboarding = () => {
         title: "Profile updated successfully!",
         description: "Your preferences have been saved.",
       });
+      
+      // Redirect to index page after successful update
       navigate("/");
     } catch (error: any) {
       toast({
