@@ -32,6 +32,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
       mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
+          saveChunkToSupabase(event.data);
         }
       };
 
@@ -40,7 +41,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         setAudioUrl(URL.createObjectURL(audioBlob));
       };
 
-      mediaRecorder.start();
+      mediaRecorder.start(1000); // Record in 1-second chunks
       setIsRecording(true);
       setIsPaused(false);
       
@@ -57,10 +58,34 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     }
   };
 
+  const saveChunkToSupabase = async (chunk: Blob) => {
+    try {
+      const chunkBuffer = await chunk.arrayBuffer();
+      const base64Chunk = btoa(
+        String.fromCharCode(...new Uint8Array(chunkBuffer))
+      );
+
+      await supabase.functions.invoke('save-audio-chunk', {
+        body: {
+          chunk: base64Chunk,
+          timestamp: Date.now(),
+          userId: profile?.id
+        }
+      });
+    } catch (error) {
+      console.error('Error saving chunk:', error);
+    }
+  };
+
   const pauseRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.pause();
       setIsPaused(true);
+      
+      toast({
+        title: "Recording paused",
+        description: "Click to resume recording",
+      });
     }
   };
 
@@ -68,6 +93,11 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
+      
+      toast({
+        title: "Recording resumed",
+        description: "Continue speaking into your microphone",
+      });
     }
   };
 
@@ -77,6 +107,39 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setIsPaused(false);
+
+      toast({
+        title: "Recording stopped",
+        description: "You can now preview or send your recording",
+      });
+    }
+  };
+
+  const playRecording = async () => {
+    if (!audioUrl && !isRecording) {
+      try {
+        // Fetch the combined recording from Supabase
+        const { data, error } = await supabase.functions.invoke('get-recording', {
+          body: { userId: profile?.id }
+        });
+
+        if (error) throw error;
+
+        if (data.audioUrl) {
+          const audio = new Audio(data.audioUrl);
+          audioRef.current = audio;
+          audio.play();
+        }
+      } catch (error: any) {
+        toast({
+          variant: "destructive",
+          title: "Error playing recording",
+          description: error.message,
+        });
+      }
+    } else if (audioUrl) {
+      // Play the local recording
+      audioRef.current?.play();
     }
   };
 
@@ -219,9 +282,9 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
                 </div>
                 
                 <div className="flex items-center gap-2">
-                  {audioUrl && !isRecording && (
+                  {(audioUrl || (!isRecording && profile?.id)) && (
                     <button
-                      onClick={() => audioRef.current?.play()}
+                      onClick={playRecording}
                       className="p-2 hover:bg-gray-200 rounded-full"
                       disabled={isProcessing}
                     >
@@ -256,7 +319,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
                     </button>
                   )}
                   
-                  {audioUrl && !isRecording && (
+                  {(audioUrl || (!isRecording && profile?.id)) && (
                     <button
                       onClick={processRecording}
                       className="p-2 hover:bg-gray-200 rounded-full text-indigo-600"
