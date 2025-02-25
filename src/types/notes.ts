@@ -17,3 +17,15 @@ export interface Group {
   color: string;
   created_at: string;
 }
+
+export type UserType = "student" | "professional";
+
+export interface UserProfile {
+  first_name?: string;
+  last_name?: string;
+  user_type?: UserType;
+  field?: string;
+  topics?: string;
+  ai_preferences?: string[];
+  onboarding_completed?: boolean;
+}

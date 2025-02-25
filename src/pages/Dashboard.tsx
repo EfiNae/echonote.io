@@ -10,7 +10,7 @@ import NotesList from '@/components/dashboard/NotesList';
 import PinnedNotes from '@/components/dashboard/PinnedNotes';
 import NoteDialog from '@/components/dashboard/NoteDialog';
 import CreateNoteDialog from '@/components/dashboard/CreateNoteDialog';
-import type { Note } from '@/types/notes';
+import type { Note, UserProfile } from '@/types/notes';
 
 const formatDate = () => {
   const now = new Date();
@@ -26,7 +26,7 @@ const Dashboard = () => {
   const [expandedNote, setExpandedNote] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { data: profile } = useQuery({
+  const { data: profile } = useQuery<UserProfile>({
     queryKey: ['profile'],
     queryFn: async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -226,3 +226,4 @@ const Dashboard = () => {
 };
 
 export default Dashboard;
+
