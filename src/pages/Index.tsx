@@ -1,12 +1,26 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+
+import { motion } from "framer-motion";
 
 const Index = () => {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-gray-600">Start building your amazing project here!</p>
-      </div>
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="text-center space-y-6 max-w-3xl mx-auto"
+      >
+        <span className="inline-block text-sm font-medium text-muted-foreground tracking-wider uppercase">
+          Welcome
+        </span>
+        <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
+          Start Building Something Amazing
+        </h1>
+        <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+          This is your blank canvas. A clean slate designed with precision and care,
+          ready for your creative vision.
+        </p>
+      </motion.div>
     </div>
   );
 };
