@@ -1,7 +1,6 @@
-
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Search, Plus, MoreVertical, Edit, Trash2, Calendar, MessageCircle, X, User, Clock, Home, Bookmark, Archive } from 'lucide-react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Search, Plus, MoreVertical, Edit, Trash2, Calendar, MessageCircle, X, User, Home, Bookmark, Archive, Settings, Upload } from 'lucide-react';
 import { useToast } from "@/components/ui/use-toast";
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -199,15 +198,18 @@ const Dashboard = () => {
               </li>
               <li>
                 <button className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all">
-                  <Clock className="mr-3" size={18} />
-                  <span>Recent</span>
-                </button>
-              </li>
-              <li>
-                <button className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all">
                   <Bookmark className="mr-3" size={18} />
                   <span>Saved</span>
                 </button>
+              </li>
+              <li>
+                <Link 
+                  to="/settings"
+                  className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
+                >
+                  <Settings className="mr-3" size={18} />
+                  <span>Settings</span>
+                </Link>
               </li>
             </ul>
           </div>
@@ -404,6 +406,47 @@ const Dashboard = () => {
           </div>
         </div>
       </div>
+      
+      {/* Create New Note Dialog */}
+      {showNewNoteDialog && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 backdrop-blur-sm">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-semibold text-gray-800">Create New Note</h3>
+                <button 
+                  onClick={() => setShowNewNoteDialog(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              
+              <div className="space-y-4">
+                <button className="w-full p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all flex items-center">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
+                    <MessageCircle size={20} className="text-indigo-600" />
+                  </div>
+                  <div className="text-left">
+                    <h4 className="font-medium text-gray-900">Record Audio</h4>
+                    <p className="text-sm text-gray-500">Start recording your meeting or lecture</p>
+                  </div>
+                </button>
+                
+                <button className="w-full p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all flex items-center">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
+                    <Upload size={20} className="text-indigo-600" />
+                  </div>
+                  <div className="text-left">
+                    <h4 className="font-medium text-gray-900">Upload File</h4>
+                    <p className="text-sm text-gray-500">Upload MP3, video, PDF, or Word document</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       
       {expandedNote && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 backdrop-blur-sm">
