@@ -1,10 +1,12 @@
 
 import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useSupabaseAuth } from "@/hooks/useSupabaseAuth";
 
 const Index = () => {
+  const navigate = useNavigate();
   const { checkSession, handleSignOut } = useSupabaseAuth();
 
   useEffect(() => {
@@ -16,7 +18,7 @@ const Index = () => {
     };
 
     initializeAuth();
-  }, []);
+  }, [navigate]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
