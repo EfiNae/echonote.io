@@ -57,17 +57,14 @@ const StepTwo = ({
   const handlePreferenceClick = (preference: string) => {
     const currentPreferences = formData.aiPreferences;
     if (currentPreferences.includes(preference)) {
-      // Remove the preference if it's already selected
       onFormDataChange({
         aiPreferences: currentPreferences.filter((p) => p !== preference),
       });
     } else if (currentPreferences.length < 2) {
-      // Add the preference only if less than 2 are selected
       onFormDataChange({
         aiPreferences: [...currentPreferences, preference],
       });
     } else {
-      // Show toast message if trying to select more than 2
       toast({
         title: "Maximum selections reached",
         description: "You can only select up to 2 AI assistant preferences",
@@ -76,11 +73,11 @@ const StepTwo = ({
   };
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-center">Tell us more about yourself</h2>
-      <div className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="field">
+    <div className="space-y-8 max-w-2xl mx-auto px-4">
+      <h2 className="text-2xl font-bold text-center mb-6">Tell us more about yourself</h2>
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <Label htmlFor="field" className="text-base">
             {formData.userType === "student"
               ? "What is your field of study?"
               : "What is your field of work?"}
@@ -93,13 +90,12 @@ const StepTwo = ({
                 : "e.g., Product Management, Software Development"
             }
             value={formData.field}
-            onChange={(e) =>
-              onFormDataChange({ field: e.target.value })
-            }
+            onChange={(e) => onFormDataChange({ field: e.target.value })}
+            className="w-full"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="topics">
+        <div className="space-y-3">
+          <Label htmlFor="topics" className="text-base">
             {formData.userType === "student"
               ? "What topics are discussed in your classes?"
               : "What are the main topics in your meetings?"}
@@ -112,38 +108,35 @@ const StepTwo = ({
                 : "e.g., Project deadlines, Performance metrics"
             }
             value={formData.topics}
-            onChange={(e) =>
-              onFormDataChange({ topics: e.target.value })
-            }
+            onChange={(e) => onFormDataChange({ topics: e.target.value })}
+            className="w-full"
           />
         </div>
-        <div className="space-y-2">
-          <Label>How should your AI assistant help you? (Choose up to 2)</Label>
-          <div className="space-y-2">
+        <div className="space-y-3">
+          <Label className="text-base block mb-2">
+            How should your AI assistant help you? (Choose up to 2)
+          </Label>
+          <div className="grid gap-3">
             {getContextualQuestions().map((question) => (
-              <div
+              <Button
                 key={question.id}
-                className="flex items-center space-x-2"
+                type="button"
+                variant="outline"
                 onClick={() => handlePreferenceClick(question.text)}
+                className={`w-full h-auto min-h-[3rem] px-4 py-3 text-left justify-between items-center text-base whitespace-normal ${
+                  formData.aiPreferences.includes(question.text)
+                    ? "border-primary border-2"
+                    : ""
+                }`}
               >
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={`w-full justify-between ${
-                    formData.aiPreferences.includes(question.text)
-                      ? "border-primary"
-                      : ""
-                  }`}
-                >
-                  {question.text}
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </div>
+                <span className="mr-2">{question.text}</span>
+                <ChevronDown className="h-4 w-4 flex-shrink-0" />
+              </Button>
             ))}
           </div>
         </div>
       </div>
-      <div className="flex justify-between pt-4">
+      <div className="flex justify-between pt-6">
         <Button variant="outline" onClick={onBack}>
           Back
         </Button>
