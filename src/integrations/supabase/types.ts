@@ -9,121 +9,6 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      note_groups: {
-        Row: {
-          color: string
-          created_at: string | null
-          id: string
-          name: string
-          user_id: string | null
-        }
-        Insert: {
-          color?: string
-          created_at?: string | null
-          id?: string
-          name: string
-          user_id?: string | null
-        }
-        Update: {
-          color?: string
-          created_at?: string | null
-          id?: string
-          name?: string
-          user_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "note_groups_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      notes: {
-        Row: {
-          content: string | null
-          created_at: string | null
-          file_path: string | null
-          file_type: string | null
-          id: string
-          pinned: boolean | null
-          summary: string | null
-          title: string
-          type: Database["public"]["Enums"]["note_type"]
-          updated_at: string | null
-          user_id: string | null
-          word_count: number | null
-        }
-        Insert: {
-          content?: string | null
-          created_at?: string | null
-          file_path?: string | null
-          file_type?: string | null
-          id?: string
-          pinned?: boolean | null
-          summary?: string | null
-          title: string
-          type: Database["public"]["Enums"]["note_type"]
-          updated_at?: string | null
-          user_id?: string | null
-          word_count?: number | null
-        }
-        Update: {
-          content?: string | null
-          created_at?: string | null
-          file_path?: string | null
-          file_type?: string | null
-          id?: string
-          pinned?: boolean | null
-          summary?: string | null
-          title?: string
-          type?: Database["public"]["Enums"]["note_type"]
-          updated_at?: string | null
-          user_id?: string | null
-          word_count?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notes_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      notes_to_groups: {
-        Row: {
-          group_id: string
-          note_id: string
-        }
-        Insert: {
-          group_id: string
-          note_id: string
-        }
-        Update: {
-          group_id?: string
-          note_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "notes_to_groups_group_id_fkey"
-            columns: ["group_id"]
-            isOneToOne: false
-            referencedRelation: "note_groups"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "notes_to_groups_note_id_fkey"
-            columns: ["note_id"]
-            isOneToOne: false
-            referencedRelation: "notes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       profiles: {
         Row: {
           ai_preferences: string[] | null
@@ -160,41 +45,6 @@ export type Database = {
         }
         Relationships: []
       }
-      usage_stats: {
-        Row: {
-          last_reset: string | null
-          recordings_limit: number | null
-          recordings_used: number | null
-          user_id: string
-          words_limit: number | null
-          words_used: number | null
-        }
-        Insert: {
-          last_reset?: string | null
-          recordings_limit?: number | null
-          recordings_used?: number | null
-          user_id: string
-          words_limit?: number | null
-          words_used?: number | null
-        }
-        Update: {
-          last_reset?: string | null
-          recordings_limit?: number | null
-          recordings_used?: number | null
-          user_id?: string
-          words_limit?: number | null
-          words_used?: number | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "usage_stats_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Views: {
       [_ in never]: never
@@ -203,7 +53,7 @@ export type Database = {
       [_ in never]: never
     }
     Enums: {
-      note_type: "audio" | "pdf" | "doc" | "manual"
+      [_ in never]: never
     }
     CompositeTypes: {
       [_ in never]: never
