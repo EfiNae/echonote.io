@@ -2,15 +2,14 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { useToast } from "@/components/ui/use-toast";
-import { supabase } from "@/integrations/supabase/client";
+import { useSupabaseAuth } from "@/hooks/useSupabaseAuth";
 import StepOne from "./onboarding/StepOne";
 import StepTwo from "./onboarding/StepTwo";
 import ProgressBar from "./onboarding/ProgressBar";
 
 const Onboarding = () => {
   const navigate = useNavigate();
-  const { toast } = useToast();
+  const { checkSession, updateProfile } = useSupabaseAuth();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
 
@@ -22,37 +21,15 @@ const Onboarding = () => {
   });
 
   useEffect(() => {
-    const checkUser = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) {
-          navigate("/auth");
-          return;
-        }
-
-        const { data: profile, error } = await supabase
-          .from("profiles")
-          .select("onboarding_completed")
-          .eq("id", session.user.id)
-          .single();
-
-        if (error) throw error;
-
-        if (profile?.onboarding_completed) {
-          navigate("/");
-        }
-      } catch (error: any) {
-        console.error("Error checking user:", error);
-        toast({
-          variant: "destructive",
-          title: "Error checking user status",
-          description: error.message,
-        });
+    const initializeAuth = async () => {
+      const result = await checkSession();
+      if (result?.profile?.onboarding_completed) {
+        navigate("/");
       }
     };
 
-    checkUser();
-  }, [navigate, toast]);
+    initializeAuth();
+  }, []);
 
   const handleUserTypeSelect = (type: string) => {
     setFormData({ ...formData, userType: type });
@@ -65,38 +42,14 @@ const Onboarding = () => {
 
   const handleSubmit = async () => {
     setLoading(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) throw new Error("No session found");
-
-      const { error } = await supabase
-        .from("profiles")
-        .update({
-          user_type: formData.userType,
-          field: formData.field,
-          topics: formData.topics,
-          ai_preferences: formData.aiPreferences,
-          onboarding_completed: true,
-        })
-        .eq("id", session.user.id);
-
-      if (error) throw error;
-
-      toast({
-        title: "Profile updated successfully!",
-        description: "Your preferences have been saved.",
-      });
-      
-      navigate("/");
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error updating profile",
-        description: error.message,
-      });
-    } finally {
-      setLoading(false);
-    }
+    await updateProfile({
+      user_type: formData.userType,
+      field: formData.field,
+      topics: formData.topics,
+      ai_preferences: formData.aiPreferences,
+      onboarding_completed: true,
+    });
+    setLoading(false);
   };
 
   return (
