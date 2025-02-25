@@ -11,22 +11,37 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          ai_preferences: string[] | null
+          field: string | null
           first_name: string | null
           id: string
           last_name: string | null
+          onboarding_completed: boolean | null
+          topics: string | null
           updated_at: string | null
+          user_type: string | null
         }
         Insert: {
+          ai_preferences?: string[] | null
+          field?: string | null
           first_name?: string | null
           id: string
           last_name?: string | null
+          onboarding_completed?: boolean | null
+          topics?: string | null
           updated_at?: string | null
+          user_type?: string | null
         }
         Update: {
+          ai_preferences?: string[] | null
+          field?: string | null
           first_name?: string | null
           id?: string
           last_name?: string | null
+          onboarding_completed?: boolean | null
+          topics?: string | null
           updated_at?: string | null
+          user_type?: string | null
         }
         Relationships: []
       }
