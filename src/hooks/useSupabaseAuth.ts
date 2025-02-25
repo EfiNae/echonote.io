@@ -42,13 +42,19 @@ export const useSupabaseAuth = () => {
         return null;
       }
 
-      const { data: profile, error } = await supabase
+      const { data: profile } = await supabase
         .from("profiles")
         .select("onboarding_completed")
         .eq("id", session.user.id)
-        .single();
+        .maybeSingle();
 
-      if (error) throw error;
+      // If profile doesn't exist yet (which shouldn't happen due to the trigger, but just in case)
+      if (!profile) {
+        await supabase
+          .from("profiles")
+          .insert([{ id: session.user.id, onboarding_completed: false }]);
+        return { session, profile: { onboarding_completed: false } };
+      }
 
       return { session, profile };
     } catch (error: any) {
