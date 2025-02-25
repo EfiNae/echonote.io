@@ -1,6 +1,6 @@
 
 import { useState, useRef } from 'react';
-import { X, MessageCircle, Upload } from 'lucide-react';
+import { X, MessageCircle, Upload, Play, Pause, Send } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { useProfile } from '@/hooks/useProfile';
 import { supabase } from '@/integrations/supabase/client';
@@ -14,9 +14,12 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile } = useProfile();
   const [isRecording, setIsRecording] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const startRecording = async () => {
     try {
@@ -32,13 +35,14 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         }
       };
 
-      mediaRecorder.onstop = async () => {
+      mediaRecorder.onstop = () => {
         const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        await processAudioBlob(audioBlob);
+        setAudioUrl(URL.createObjectURL(audioBlob));
       };
 
       mediaRecorder.start();
       setIsRecording(true);
+      setIsPaused(false);
       
       toast({
         title: "Recording started",
@@ -53,17 +57,36 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     }
   };
 
+  const pauseRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.pause();
+      setIsPaused(true);
+    }
+  };
+
+  const resumeRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.resume();
+      setIsPaused(false);
+    }
+  };
+
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
+      setIsPaused(false);
     }
   };
 
-  const processAudioBlob = async (audioBlob: Blob) => {
+  const processRecording = async () => {
+    if (!audioUrl) return;
+
     setIsProcessing(true);
     try {
+      const audioBlob = await fetch(audioUrl).then(r => r.blob());
+      
       // Convert Blob to base64
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve) => {
@@ -177,28 +200,82 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
           </div>
           
           <div className="space-y-4">
-            <button 
-              onClick={isRecording ? stopRecording : startRecording}
-              disabled={isProcessing}
-              className="w-full p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
-                <MessageCircle size={20} className="text-indigo-600" />
+            <div className="w-full space-y-2">
+              <div className="w-full p-4 bg-gray-50 rounded-lg flex items-center justify-between">
+                <div className="flex items-center flex-1">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
+                    <MessageCircle size={20} className="text-indigo-600" />
+                  </div>
+                  <div className="text-left flex-1">
+                    <h4 className="font-medium text-gray-900">
+                      {isRecording ? (isPaused ? "Recording Paused" : "Recording...") : "Record Audio"}
+                    </h4>
+                    <p className="text-sm text-gray-500">
+                      {isRecording 
+                        ? (isPaused ? "Click to resume recording" : "Click to pause recording")
+                        : "Start recording your meeting or lecture"}
+                    </p>
+                  </div>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  {audioUrl && !isRecording && (
+                    <button
+                      onClick={() => audioRef.current?.play()}
+                      className="p-2 hover:bg-gray-200 rounded-full"
+                      disabled={isProcessing}
+                    >
+                      <Play size={16} className="text-gray-600" />
+                    </button>
+                  )}
+                  
+                  {isRecording ? (
+                    <>
+                      <button
+                        onClick={isPaused ? resumeRecording : pauseRecording}
+                        className="p-2 hover:bg-gray-200 rounded-full"
+                        disabled={isProcessing}
+                      >
+                        {isPaused ? <Play size={16} /> : <Pause size={16} />}
+                      </button>
+                      <button
+                        onClick={stopRecording}
+                        className="p-2 hover:bg-gray-200 rounded-full"
+                        disabled={isProcessing}
+                      >
+                        <X size={16} />
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      onClick={startRecording}
+                      className="p-2 hover:bg-gray-200 rounded-full"
+                      disabled={isProcessing}
+                    >
+                      <MessageCircle size={16} />
+                    </button>
+                  )}
+                  
+                  {audioUrl && !isRecording && (
+                    <button
+                      onClick={processRecording}
+                      className="p-2 hover:bg-gray-200 rounded-full text-indigo-600"
+                      disabled={isProcessing}
+                    >
+                      <Send size={16} />
+                    </button>
+                  )}
+                  
+                  {isRecording && !isPaused && (
+                    <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+                  )}
+                </div>
               </div>
-              <div className="text-left flex-1">
-                <h4 className="font-medium text-gray-900">
-                  {isRecording ? "Stop Recording" : "Record Audio"}
-                </h4>
-                <p className="text-sm text-gray-500">
-                  {isRecording 
-                    ? "Click to stop recording" 
-                    : "Start recording your meeting or lecture"}
-                </p>
-              </div>
-              {isRecording && (
-                <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse mr-2" />
+              
+              {audioUrl && (
+                <audio ref={audioRef} src={audioUrl} className="hidden" />
               )}
-            </button>
+            </div>
             
             <div className="relative">
               <button 
@@ -237,3 +314,4 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
 };
 
 export default CreateNoteDialog;
+
