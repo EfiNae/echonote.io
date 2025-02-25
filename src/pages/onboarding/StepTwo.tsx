@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ChevronDown } from "lucide-react";
+import { toast } from "@/components/ui/use-toast";
 
 interface StepTwoProps {
   formData: {
@@ -28,6 +29,52 @@ const StepTwo = ({
   onSubmit,
   loading,
 }: StepTwoProps) => {
+  const getContextualQuestions = () => [
+    {
+      id: "expert-answers",
+      text: `Provide expert-level answers to questions in my ${
+        formData.userType === "student" ? "field of study" : "field of work"
+      }`,
+    },
+    {
+      id: "brainstorm",
+      text: `Assist me in brainstorming and organizing ideas for my ${
+        formData.userType === "student" ? "studies" : "work"
+      }`,
+    },
+    {
+      id: "enhance-notes",
+      text: "Enhance my notes by making them clearer, better structured, and more concise",
+    },
+    {
+      id: "summarize",
+      text: `Summarize key points from my ${
+        formData.userType === "student" ? "classes" : "meetings"
+      } with structured takeaways and action items`,
+    },
+  ];
+
+  const handlePreferenceClick = (preference: string) => {
+    const currentPreferences = formData.aiPreferences;
+    if (currentPreferences.includes(preference)) {
+      // Remove the preference if it's already selected
+      onFormDataChange({
+        aiPreferences: currentPreferences.filter((p) => p !== preference),
+      });
+    } else if (currentPreferences.length < 2) {
+      // Add the preference only if less than 2 are selected
+      onFormDataChange({
+        aiPreferences: [...currentPreferences, preference],
+      });
+    } else {
+      // Show toast message if trying to select more than 2
+      toast({
+        title: "Maximum selections reached",
+        description: "You can only select up to 2 AI assistant preferences",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-center">Tell us more about yourself</h2>
@@ -71,34 +118,24 @@ const StepTwo = ({
           />
         </div>
         <div className="space-y-2">
-          <Label>How should your AI assistant help you?</Label>
+          <Label>How should your AI assistant help you? (Choose up to 2)</Label>
           <div className="space-y-2">
-            {[
-              "Answer questions related to my field",
-              "Help me structure thoughts & brainstorm ideas",
-              "Suggest improvements to my notes",
-              "Summarize key points from my meetings/classes",
-            ].map((preference) => (
+            {getContextualQuestions().map((question) => (
               <div
-                key={preference}
+                key={question.id}
                 className="flex items-center space-x-2"
-                onClick={() => {
-                  const newPreferences = formData.aiPreferences.includes(preference)
-                    ? formData.aiPreferences.filter((p) => p !== preference)
-                    : [...formData.aiPreferences, preference];
-                  onFormDataChange({ aiPreferences: newPreferences });
-                }}
+                onClick={() => handlePreferenceClick(question.text)}
               >
                 <Button
                   type="button"
                   variant="outline"
                   className={`w-full justify-between ${
-                    formData.aiPreferences.includes(preference)
+                    formData.aiPreferences.includes(question.text)
                       ? "border-primary"
                       : ""
                   }`}
                 >
-                  {preference}
+                  {question.text}
                   <ChevronDown className="h-4 w-4" />
                 </Button>
               </div>
