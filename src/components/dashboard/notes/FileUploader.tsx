@@ -1,4 +1,3 @@
-
 import { Upload } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from '@/integrations/supabase/client';
@@ -156,13 +155,13 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (data?.transcription && data?.summary) {
       const { error: noteError } = await supabase
         .from('notes')
-        .insert([{
+        .insert({
           title: `File Note ${new Date().toLocaleString()}`,
           content: data.transcription,
           summary: data.summary,
-          type: 'file',
+          type: 'audio' as const,
           user_id: profile?.id
-        }]);
+        });
 
       if (noteError) throw noteError;
 
@@ -205,4 +204,3 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
-

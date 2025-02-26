@@ -1,4 +1,3 @@
-
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2 } from 'lucide-react';
 
@@ -9,15 +8,15 @@ interface NoteDialogProps {
   onDelete: (noteId: string) => void;
 }
 
+// Function to detect if text is Hebrew (or RTL)
+const isRTL = (text: string) => {
+  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+  return rtlRegex.test(text);
+};
+
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   // Function to format the summary with markdown-style formatting and RTL support
   const formatSummary = (summary: string) => {
-    // Function to detect if text is Hebrew (or RTL)
-    const isRTL = (text: string) => {
-      const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
-      return rtlRegex.test(text);
-    };
-
     const formattedSummary = summary
       .split('\n')
       .map((line) => {
