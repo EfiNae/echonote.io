@@ -6,6 +6,7 @@ import AudioRecorder from './notes/AudioRecorder';
 import FileUploader from './notes/FileUploader';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from "@/hooks/use-toast";
+import { Slider } from "@/components/ui/slider";
 
 interface CreateNoteDialogProps {
   onClose: () => void;
@@ -15,9 +16,10 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [summaryLength, setSummaryLength] = useState(50); // Default to medium length
 
   const processRecording = async (audioUrl: string | null) => {
-    console.log('processRecording started');
+    console.log('processRecording started with summary length:', summaryLength);
     console.log('Profile state:', { profile, isLoading: profileLoading });
     console.log('Audio URL state:', audioUrl);
     console.log('Processing state:', isProcessing);
@@ -81,7 +83,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         userType: profile.user_type,
         field: profile.field,
         hasTopics: Boolean(profile.topics),
-        hasPreferences: Boolean(profile.ai_preferences)
+        hasPreferences: Boolean(profile.ai_preferences),
+        summaryLength
       });
 
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
@@ -91,7 +94,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             userType: profile.user_type,
             field: profile.field,
             topics: profile.topics || [],
-            ai_preferences: profile.ai_preferences || {}
+            ai_preferences: profile.ai_preferences || {},
+            summaryLength
           }
         }
       });
@@ -112,7 +116,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             content: data.transcription,
             summary: data.summary,
             type: 'audio',
-            user_id: profile.id
+            user_id: profile.id,
+            summary_length: summaryLength
           }]);
 
         if (noteError) {
@@ -156,7 +161,25 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             </button>
           </div>
           
-          <div className="space-y-4">
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <label className="text-sm font-medium text-gray-700">
+                Summary Length
+              </label>
+              <Slider 
+                value={[summaryLength]}
+                onValueChange={(value) => setSummaryLength(value[0])}
+                min={10}
+                max={90}
+                step={10}
+                className="w-full"
+              />
+              <div className="flex justify-between text-sm text-gray-600">
+                <span>Concise</span>
+                <span>Detailed</span>
+              </div>
+            </div>
+
             <AudioRecorder
               profile={profile}
               isProcessing={isProcessing}
@@ -169,6 +192,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
               isProcessing={isProcessing}
               isRecording={false}
               onClose={onClose}
+              summaryLength={summaryLength}
             />
           </div>
 
@@ -184,4 +208,3 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
 };
 
 export default CreateNoteDialog;
-
