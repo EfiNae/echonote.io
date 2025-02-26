@@ -78,7 +78,7 @@ export const createNote = async (
   transcription: string,
   summary: string,
   fileType: string
-) => {
+): Promise<void> => {
   console.log('Creating note', {
     userId: profile.id,
     fileType,
@@ -86,21 +86,27 @@ export const createNote = async (
     summaryLength: summary.length
   });
 
-  const { error } = await supabase
-    .from('notes')
-    .insert({
-      title: `File Note ${new Date().toLocaleString()}`,
-      content: transcription,
-      summary: summary,
-      type: 'audio' as const,
-      user_id: profile.id,
-      file_type: fileType
-    });
+  try {
+    const { error } = await supabase
+      .from('notes')
+      .insert({
+        title: `Meeting Note ${new Date().toLocaleString()}`,
+        content: transcription,
+        summary: summary,
+        type: 'audio' as const,
+        user_id: profile.id,
+        file_type: fileType
+      });
 
-  if (error) {
-    console.error('Error creating note:', error);
+    if (error) {
+      console.error('Error creating note:', error);
+      throw error;
+    }
+
+    console.log('Note created successfully');
+  } catch (error) {
+    console.error('Error in createNote:', error);
     throw error;
   }
-
-  console.log('Note created successfully');
 };
+

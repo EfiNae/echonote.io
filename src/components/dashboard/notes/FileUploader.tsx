@@ -49,7 +49,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (!file) return;
+    if (!file || !profile) return;
 
     console.log('File upload started:', {
       name: file.name,
@@ -62,8 +62,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setIsUploading(true);
 
     try {
-      const { transcription, summary } = await handleFileTranscription(file, profile!);
-      await createNote(profile!, transcription, summary, file.type);
+      const { transcription, summary } = await handleFileTranscription(file, profile);
+      await createNote(profile, transcription, summary, file.type);
 
       toast({
         title: "Note created!",
@@ -76,7 +76,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       toast({
         variant: "destructive",
         title: "Error processing file",
-        description: error.message,
+        description: error.message || "An unexpected error occurred",
       });
     } finally {
       setIsUploading(false);
