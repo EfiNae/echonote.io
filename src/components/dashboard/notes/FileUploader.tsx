@@ -28,35 +28,31 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     }
 
     try {
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve) => {
-        reader.onloadend = () => {
-          const base64Audio = reader.result as string;
-          resolve(base64Audio.split(',')[1]);
-        };
-      });
-      reader.readAsDataURL(file);
-      
-      const base64Audio = await base64Promise;
-
-      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-        body: {
-          audioData: base64Audio,
-          userContext: {
-            userType: profile?.user_type,
-            field: profile?.field
+      // For video files, we need to extract the audio
+      if (file.type.startsWith('video/')) {
+        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+        const reader = new FileReader();
+        
+        reader.onload = async () => {
+          try {
+            const arrayBuffer = reader.result as ArrayBuffer;
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            const audioBlob = await convertAudioBufferToMp3Blob(audioBuffer);
+            await processAudioBlob(audioBlob);
+          } catch (error: any) {
+            toast({
+              variant: "destructive",
+              title: "Error processing video file",
+              description: error.message,
+            });
           }
-        }
-      });
-
-      if (error) throw error;
-
-      toast({
-        title: "Note created!",
-        description: "Your file has been transcribed and summarized.",
-      });
-
-      onClose();
+        };
+        
+        reader.readAsArrayBuffer(file);
+      } else {
+        // For audio files, process directly
+        await processAudioBlob(file);
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -64,6 +60,104 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         description: error.message,
       });
     }
+  };
+
+  const convertAudioBufferToMp3Blob = async (audioBuffer: AudioBuffer): Promise<Blob> => {
+    // Create a new audio context
+    const offlineContext = new OfflineAudioContext(
+      audioBuffer.numberOfChannels,
+      audioBuffer.length,
+      audioBuffer.sampleRate
+    );
+
+    // Create a buffer source
+    const source = offlineContext.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(offlineContext.destination);
+    source.start();
+
+    // Render the audio
+    const renderedBuffer = await offlineContext.startRendering();
+
+    // Convert to WAV format (MP3 encoding would require additional libraries)
+    const wavBlob = await audioBufferToWav(renderedBuffer);
+    return new Blob([wavBlob], { type: 'audio/wav' });
+  };
+
+  const audioBufferToWav = async (audioBuffer: AudioBuffer): Promise<Blob> => {
+    const numOfChannels = audioBuffer.numberOfChannels;
+    const length = audioBuffer.length * numOfChannels * 2;
+    const buffer = new ArrayBuffer(44 + length);
+    const view = new DataView(buffer);
+
+    // Write WAV header
+    writeString(view, 0, 'RIFF');
+    view.setUint32(4, 36 + length, true);
+    writeString(view, 8, 'WAVE');
+    writeString(view, 12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numOfChannels, true);
+    view.setUint32(24, audioBuffer.sampleRate, true);
+    view.setUint32(28, audioBuffer.sampleRate * numOfChannels * 2, true);
+    view.setUint16(32, numOfChannels * 2, true);
+    view.setUint16(34, 16, true);
+    writeString(view, 36, 'data');
+    view.setUint32(40, length, true);
+
+    // Write audio data
+    const offset = 44;
+    const channelData = new Float32Array(audioBuffer.length);
+    let pos = 0;
+
+    for (let i = 0; i < audioBuffer.numberOfChannels; i++) {
+      audioBuffer.copyFromChannel(channelData, i);
+      for (let j = 0; j < channelData.length; j++) {
+        const sample = Math.max(-1, Math.min(1, channelData[j]));
+        view.setInt16(pos + offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+        pos += 2;
+      }
+    }
+
+    return new Blob([buffer], { type: 'audio/wav' });
+  };
+
+  const writeString = (view: DataView, offset: number, string: string) => {
+    for (let i = 0; i < string.length; i++) {
+      view.setUint8(offset + i, string.charCodeAt(i));
+    }
+  };
+
+  const processAudioBlob = async (audioBlob: Blob) => {
+    const reader = new FileReader();
+    const base64Promise = new Promise<string>((resolve) => {
+      reader.onloadend = () => {
+        const base64Audio = reader.result as string;
+        resolve(base64Audio.split(',')[1]);
+      };
+    });
+    reader.readAsDataURL(audioBlob);
+    
+    const base64Audio = await base64Promise;
+
+    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+      body: {
+        audioData: base64Audio,
+        userContext: {
+          userType: profile?.user_type,
+          field: profile?.field
+        }
+      }
+    });
+
+    if (error) throw error;
+
+    toast({
+      title: "Note created!",
+      description: "Your file has been transcribed and summarized.",
+    });
+
+    onClose();
   };
 
   return (
