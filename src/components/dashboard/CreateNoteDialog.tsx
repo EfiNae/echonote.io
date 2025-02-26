@@ -19,7 +19,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
   const processRecording = async () => {
-    if (!audioUrl) return;
+    if (!audioUrl || !profile) return;
 
     setIsProcessing(true);
     try {
@@ -40,18 +40,35 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         body: {
           audioData: base64Audio,
           userContext: {
-            userType: profile?.user_type,
-            field: profile?.field
+            userType: profile.user_type,
+            field: profile.field,
+            topics: profile.topics,
+            ai_preferences: profile.ai_preferences
           }
         }
       });
 
       if (error) throw error;
 
-      toast({
-        title: "Note created!",
-        description: "Your recording has been transcribed and summarized.",
-      });
+      if (data.transcription && data.summary) {
+        // Create a new note with the transcription and summary
+        const { error: noteError } = await supabase
+          .from('notes')
+          .insert([{
+            title: `Meeting Note ${new Date().toLocaleString()}`,
+            content: data.transcription,
+            summary: data.summary,
+            type: 'audio',
+            user_id: profile.id
+          }]);
+
+        if (noteError) throw noteError;
+
+        toast({
+          title: "Note created!",
+          description: "Your recording has been transcribed and summarized.",
+        });
+      }
 
       onClose();
     } catch (error: any) {
