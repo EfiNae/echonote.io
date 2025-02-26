@@ -3,8 +3,6 @@ import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Label } from "@/components/ui/label";
 import { MAX_FILE_SIZE, handleFileTranscription, createNote } from '@/services/fileUploadService';
 
 interface FileUploaderProps {
@@ -17,7 +15,6 @@ interface FileUploaderProps {
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
-  const [summaryLength, setSummaryLength] = useState<'concise' | 'balanced' | 'detailed'>('balanced');
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -57,8 +54,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     console.log('File upload started:', {
       name: file.name,
       type: file.type,
-      size: file.size,
-      summaryLength
+      size: file.size
     });
 
     if (!validateFile(file)) return;
@@ -66,8 +62,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setIsUploading(true);
 
     try {
-      const { transcription, summary } = await handleFileTranscription(file, profile!, summaryLength);
-      await createNote(profile!, transcription, summary, file.type, summaryLength);
+      const { transcription, summary } = await handleFileTranscription(file, profile!);
+      await createNote(profile!, transcription, summary, file.type);
 
       toast({
         title: "Note created!",
@@ -88,74 +84,20 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   };
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-3">
-        <Label htmlFor="summary-length" className="text-sm font-medium">
-          Summary Length
-        </Label>
-        <RadioGroup
-          defaultValue="balanced"
-          className="grid grid-cols-3 gap-4"
-          value={summaryLength}
-          onValueChange={(value: 'concise' | 'balanced' | 'detailed') => setSummaryLength(value)}
-        >
-          <div>
-            <RadioGroupItem
-              value="concise"
-              id="concise"
-              className="peer sr-only"
-            />
-            <Label
-              htmlFor="concise"
-              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
-            >
-              Concise
-            </Label>
-          </div>
-          <div>
-            <RadioGroupItem
-              value="balanced"
-              id="balanced"
-              className="peer sr-only"
-            />
-            <Label
-              htmlFor="balanced"
-              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
-            >
-              Balanced
-            </Label>
-          </div>
-          <div>
-            <RadioGroupItem
-              value="detailed"
-              id="detailed"
-              className="peer sr-only"
-            />
-            <Label
-              htmlFor="detailed"
-              className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary cursor-pointer"
-            >
-              Detailed
-            </Label>
-          </div>
-        </RadioGroup>
-      </div>
-
-      <div className="relative">
-        <FileUploaderButton
-          isDisabled={isProcessing || isRecording || isUploading}
-          isUploading={isUploading}
-          onClick={() => document.getElementById('file-upload')?.click()}
-        />
-        <input
-          type="file"
-          id="file-upload"
-          accept="audio/*,video/*"
-          onChange={handleFileUpload}
-          className="hidden"
-          disabled={isProcessing || isRecording || isUploading}
-        />
-      </div>
+    <div className="relative">
+      <FileUploaderButton
+        isDisabled={isProcessing || isRecording || isUploading}
+        isUploading={isUploading}
+        onClick={() => document.getElementById('file-upload')?.click()}
+      />
+      <input
+        type="file"
+        id="file-upload"
+        accept="audio/*,video/*"
+        onChange={handleFileUpload}
+        className="hidden"
+        disabled={isProcessing || isRecording || isUploading}
+      />
     </div>
   );
 };
