@@ -25,31 +25,49 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
-      // Try different MIME types based on browser support
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm')
-        ? 'audio/webm'
-        : MediaRecorder.isTypeSupported('audio/mp4')
-        ? 'audio/mp4'
-        : 'audio/aac';
+      // Try different MIME types in order of preference
+      const mimeTypes = [
+        'audio/mpeg', // MP3
+        'audio/mp4',
+        'audio/aac',
+        'audio/webm'
+      ];
+
+      let selectedMimeType = '';
+      for (const mimeType of mimeTypes) {
+        if (MediaRecorder.isTypeSupported(mimeType)) {
+          selectedMimeType = mimeType;
+          break;
+        }
+      }
+
+      if (!selectedMimeType) {
+        throw new Error('No supported audio MIME type found');
+      }
+
+      console.log('Using MIME type:', selectedMimeType);
       
-      const mediaRecorder = new MediaRecorder(stream, { mimeType });
+      const mediaRecorder = new MediaRecorder(stream, { 
+        mimeType: selectedMimeType,
+        audioBitsPerSecond: 128000 // Set to 128kbps for MP3
+      });
       
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
-      mediaRecorder.ondataavailable = (event) => {
+      mediaRecorder.ondataavailable = async (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
-          saveChunkToSupabase(event.data);
+          await saveChunkToSupabase(event.data);
         }
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(chunksRef.current, { type: mimeType });
+        const audioBlob = new Blob(chunksRef.current, { type: selectedMimeType });
         setAudioUrl(URL.createObjectURL(audioBlob));
       };
 
-      mediaRecorder.start(1000);
+      mediaRecorder.start(1000); // Chunk every second for better handling
       setIsRecording(true);
       setIsPaused(false);
       
@@ -58,6 +76,7 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
         description: "Speak clearly into your microphone",
       });
     } catch (error: any) {
+      console.error('Recording error:', error);
       toast({
         variant: "destructive",
         title: "Error starting recording",
@@ -138,6 +157,7 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
           audio.play();
         }
       } catch (error: any) {
+        console.error('Playback error:', error);
         toast({
           variant: "destructive",
           title: "Error playing recording",
