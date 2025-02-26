@@ -1,1 +1,18 @@
-project_id = "fcsgjkojljmwwbeohdup"
+
+[functions.transcribe-audio]
+verify_jwt = false
+memory_size = 1024
+max_duration = 540
+
+[functions]
+[functions.get-recording]
+verify_jwt = false
+memory_size = 256
+
+[functions.save-audio-chunk]
+verify_jwt = false
+memory_size = 256
+
+[functions.check-prompts]
+verify_jwt = false
+memory_size = 256
