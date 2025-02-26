@@ -18,7 +18,7 @@ export const useProfile = () => {
 
       const { data: profile, error } = await supabase
         .from('profiles')
-        .select('id, user_type, first_name, last_name')
+        .select('id, user_type, first_name, last_name, field, topics, ai_preferences')
         .eq('id', session.user.id)
         .maybeSingle();
 

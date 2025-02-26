@@ -13,14 +13,39 @@ interface CreateNoteDialogProps {
 
 const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const { toast } = useToast();
-  const { data: profile } = useProfile();
+  const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
   const processRecording = async () => {
-    if (!audioUrl || !profile) {
-      console.error('Missing audioUrl or profile');
+    console.log('Processing recording with profile:', profile);
+    console.log('Audio URL:', audioUrl);
+
+    if (!audioUrl) {
+      toast({
+        variant: "destructive",
+        title: "Missing recording",
+        description: "Please record or upload audio first",
+      });
+      return;
+    }
+
+    if (!profile) {
+      toast({
+        variant: "destructive",
+        title: "Profile not loaded",
+        description: "Please wait for your profile to load or try refreshing",
+      });
+      return;
+    }
+
+    if (!profile.user_type || !profile.field) {
+      toast({
+        variant: "destructive",
+        title: "Incomplete profile",
+        description: "Your profile is missing required information",
+      });
       return;
     }
 
@@ -54,8 +79,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
           userContext: {
             userType: profile.user_type,
             field: profile.field,
-            topics: profile.topics,
-            ai_preferences: profile.ai_preferences
+            topics: profile.topics || [],
+            ai_preferences: profile.ai_preferences || {}
           }
         }
       });
