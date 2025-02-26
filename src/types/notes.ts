@@ -21,6 +21,7 @@ export interface Group {
 export type UserType = "student" | "professional";
 
 export interface UserProfile {
+  id: string;
   first_name?: string;
   last_name?: string;
   user_type?: UserType;
@@ -29,3 +30,4 @@ export interface UserProfile {
   ai_preferences?: string[];
   onboarding_completed?: boolean;
 }
+
