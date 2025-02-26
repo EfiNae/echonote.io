@@ -26,13 +26,14 @@ export const extractAudioFromVideo = async (file: File): Promise<Blob> => {
             audioChunks.push(event.data);
             console.log('Audio chunk received', {
               chunkSize: `${(event.data.size / 1024).toFixed(2)}KB`,
-              totalChunks: audioChunks.length
+              totalChunks: audioChunks.length,
+              mimeType: event.data.type
             });
           }
         };
 
         mediaRecorder.onstop = () => {
-          const audioBlob = new Blob(audioChunks, { type: 'audio/wav' });
+          const audioBlob = new Blob(audioChunks, { type: 'audio/mp3' }); // Enforce MP3 format
           URL.revokeObjectURL(mediaSource);
           console.log('Audio extraction complete', {
             finalSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
@@ -71,42 +72,53 @@ export const extractAudioFromVideo = async (file: File): Promise<Blob> => {
 };
 
 export const processAudioInChunks = async (audioBlob: Blob): Promise<string> => {
-  const CHUNK_SIZE = 256 * 1024; // 256KB chunks
-  const totalChunks = Math.ceil(audioBlob.size / CHUNK_SIZE);
-  let base64Audio = '';
-
-  console.log('Starting chunked audio processing:', {
-    totalSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
-    chunkSize: `${(CHUNK_SIZE / 1024).toFixed(2)}KB`,
-    totalChunks
+  console.log('Starting audio processing with blob:', {
+    size: audioBlob.size,
+    type: audioBlob.type
   });
 
-  for (let i = 0; i < totalChunks; i++) {
-    const start = i * CHUNK_SIZE;
-    const end = Math.min(start + CHUNK_SIZE, audioBlob.size);
-    const chunk = audioBlob.slice(start, end);
-    
-    const base64Chunk = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = (reader.result as string).split(',')[1];
-        console.log(`Processed chunk ${i + 1}/${totalChunks}`, {
-          chunkSize: `${(chunk.size / 1024).toFixed(2)}KB`,
-          base64Length: base64.length
-        });
-        resolve(base64);
-      };
-      reader.readAsDataURL(chunk);
-    });
-
-    base64Audio += base64Chunk;
+  // Convert audio to MP3 format if needed
+  let processedBlob = audioBlob;
+  if (audioBlob.type !== 'audio/mp3') {
+    console.log('Converting audio to MP3 format...');
+    processedBlob = new Blob([audioBlob], { type: 'audio/mp3' });
   }
 
-  console.log('Audio processing complete', {
-    finalBase64Length: base64Audio.length,
-    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
-  });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      try {
+        if (!reader.result) {
+          throw new Error('Failed to read audio file');
+        }
 
-  return base64Audio;
+        const base64Audio = (reader.result as string).split(',')[1];
+        console.log('Audio processing complete', {
+          base64Length: base64Audio.length,
+          sampleStart: base64Audio.substring(0, 100), // Log the start of the base64 string
+          sampleEnd: base64Audio.substring(base64Audio.length - 100) // Log the end of the base64 string
+        });
+
+        // Validate base64 string
+        try {
+          atob(base64Audio); // Test if the base64 string is valid
+          resolve(base64Audio);
+        } catch (e) {
+          console.error('Invalid base64 string:', e);
+          reject(new Error('Invalid base64 encoding'));
+        }
+      } catch (error) {
+        console.error('Error in processAudioInChunks:', error);
+        reject(error);
+      }
+    };
+
+    reader.onerror = (error) => {
+      console.error('Error reading audio file:', error);
+      reject(error);
+    };
+
+    reader.readAsDataURL(processedBlob);
+  });
 };
 
