@@ -9,6 +9,7 @@ export interface Note {
   type: string;
   file_path?: string;
   file_type?: string;
+  summary_length?: 'concise' | 'balanced' | 'detailed';
 }
 
 export interface Group {
@@ -30,4 +31,3 @@ export interface UserProfile {
   ai_preferences?: string[];
   onboarding_completed?: boolean;
 }
-

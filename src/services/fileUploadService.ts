@@ -8,11 +8,13 @@ export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
 export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
+  summaryLength: 'concise' | 'balanced' | 'detailed' = 'balanced'
 ): Promise<{ transcription: string; summary: string }> => {
   console.log('Starting file transcription process:', {
     fileName: file.name,
     fileType: file.type,
-    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+    summaryLength
   });
 
   let audioBlob: Blob;
@@ -47,7 +49,8 @@ export const handleFileTranscription = async (
         userType: profile.user_type,
         field: profile.field,
         topics: profile.topics || [],
-        ai_preferences: profile.ai_preferences || {}
+        ai_preferences: profile.ai_preferences || {},
+        summaryLength
       }
     }
   });
@@ -64,7 +67,8 @@ export const handleFileTranscription = async (
 
   console.log('Transcription complete', {
     transcriptionLength: data.transcription.length,
-    summaryLength: data.summary.length
+    summaryLength: data.summary.length,
+    selectedSummaryLength: summaryLength
   });
 
   return {
@@ -77,13 +81,15 @@ export const createNote = async (
   profile: UserProfile,
   transcription: string,
   summary: string,
-  fileType: string
+  fileType: string,
+  summaryLength: 'concise' | 'balanced' | 'detailed' = 'balanced'
 ) => {
   console.log('Creating note', {
     userId: profile.id,
     fileType,
     transcriptionLength: transcription.length,
-    summaryLength: summary.length
+    summaryLength: summary.length,
+    selectedSummaryLength: summaryLength
   });
 
   const { error } = await supabase
@@ -94,7 +100,8 @@ export const createNote = async (
       summary: summary,
       type: 'audio' as const,
       user_id: profile.id,
-      file_type: fileType
+      file_type: fileType,
+      summary_length: summaryLength
     });
 
   if (error) {
