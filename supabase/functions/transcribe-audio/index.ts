@@ -9,6 +9,30 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+const generatePrompt = (userContext: any) => {
+  console.log('Generating prompt with user context:', userContext);
+  
+  // Convert topics string to array if it's a string, or use empty array if undefined
+  const topicsArray = typeof userContext.topics === 'string' 
+    ? userContext.topics.split(',').map(t => t.trim())
+    : [];
+  
+  console.log('Topics array:', topicsArray);
+
+  const basePrompt = userContext.userType === 'student'
+    ? "You are a professional note-taker for university students. Create clear, structured summaries that highlight key concepts, definitions, and examples from lectures."
+    : "You are a professional meeting summarizer. Create clear, structured summaries that capture key decisions, action items, and important discussion points.";
+
+  const contextPrompt = `Focus on topics related to ${userContext.field || 'general subjects'}${
+    topicsArray.length > 0 ? `, especially: ${topicsArray.join(', ')}` : ''
+  }.`;
+
+  const finalPrompt = `${basePrompt} ${contextPrompt} Create a clear, concise summary that organizes the main points in a logical structure.`;
+  
+  console.log('Generated prompt:', finalPrompt);
+  return finalPrompt;
+};
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -64,11 +88,8 @@ serve(async (req) => {
     console.log('Transcription received:', transcription);
 
     // Generate system prompt based on user context
-    const systemPrompt = `You are a professional note summarizer for a ${userContext?.userType || 'user'} in the field of ${userContext?.field || 'general studies'}. 
-    Focus on key points related to ${userContext?.topics?.join(', ') || 'relevant topics'}. 
-    Create a clear, structured summary that highlights the main ideas and action items.`;
-
-    console.log('Generating summary with system prompt:', systemPrompt);
+    const systemPrompt = generatePrompt(userContext);
+    console.log('Generated system prompt:', systemPrompt);
 
     // Get summary using GPT API
     const gptResponse = await fetch('https://api.openai.com/v1/chat/completions', {
