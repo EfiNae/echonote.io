@@ -73,8 +73,8 @@ const AudioRecorderControls = ({
         </Button>
       )}
 
-      {/* Play Button */}
-      {(audioUrl || (!isRecording && profileId)) && (
+      {/* Play Button - Only show when there's a recording and we're not showing the Send button */}
+      {audioUrl && !isRecording && (
         <Button
           variant="ghost"
           size="sm"
@@ -87,7 +87,7 @@ const AudioRecorderControls = ({
       )}
 
       {/* Clear Recording Button */}
-      {audioUrl && (
+      {audioUrl && !isRecording && (
         <Button
           variant="ghost"
           size="sm"
@@ -100,8 +100,8 @@ const AudioRecorderControls = ({
         </Button>
       )}
 
-      {/* Send Button */}
-      {(audioUrl || (!isRecording && profileId)) && (
+      {/* Send Button - Show only when there's a recording and we're not currently recording */}
+      {audioUrl && !isRecording && (
         <Button
           variant="ghost"
           size="sm"
@@ -110,7 +110,7 @@ const AudioRecorderControls = ({
           className="text-indigo-600"
         >
           <Send size={16} />
-          <span className="ml-1">Send</span>
+          <span className="ml-1">Process</span>
         </Button>
       )}
 
@@ -123,3 +123,4 @@ const AudioRecorderControls = ({
 };
 
 export default AudioRecorderControls;
+
