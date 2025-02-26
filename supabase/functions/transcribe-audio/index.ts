@@ -29,7 +29,6 @@ serve(async (req) => {
     // Clean up the base64 string
     const base64Clean = audioData.replace(/[\n\r\s]/g, '')
     
-    // Log the first and last 100 characters of the cleaned base64 string
     console.log('Cleaned base64 string:', {
       length: base64Clean.length,
       start: base64Clean.substring(0, 100),
@@ -57,7 +56,7 @@ serve(async (req) => {
     formData.append('file', blob, 'audio.mp3')
     formData.append('model', 'whisper-1')
 
-    console.log('Sending request to OpenAI')
+    console.log('Sending request to OpenAI Whisper API')
     const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
@@ -79,18 +78,30 @@ serve(async (req) => {
     }
 
     console.log('Transcription received, generating summary')
+
+    // Process user topics into an array if it's a string
+    const topics = Array.isArray(userContext?.topics) 
+      ? userContext.topics 
+      : typeof userContext?.topics === 'string' 
+        ? [userContext.topics]
+        : [];
+
+    // Create system prompt for the summary
+    const systemPrompt = `You are an AI assistant specializing in creating clear, structured summaries.
     
-    // Process topics from userContext
-    let topicsString = '';
-    if (userContext?.topics) {
-      // Check if topics is an array or a string
-      if (Array.isArray(userContext.topics)) {
-        topicsString = userContext.topics.join(', ');
-      } else if (typeof userContext.topics === 'string') {
-        topicsString = userContext.topics;
-      }
-    }
+    Analyze the transcription and create a summary that:
+    1. Captures the main points and key insights of the discussion
+    2. Is organized in a clear, bullet-point format
+    3. Uses professional language appropriate for ${userContext?.userType || 'general users'}
+
+    If any of these topics are discussed: ${topics.join(', ')}
+    - Highlight them in dedicated sections
+    - Explain their relevance to the broader discussion
+    - Only include topics that are actually mentioned or strongly implied
     
+    Do not force connections to topics that aren't truly present in the discussion.
+    Keep the summary focused on what was actually discussed.`;
+
     // Generate summary using GPT
     const completion = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -101,16 +112,8 @@ serve(async (req) => {
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         messages: [
-          { 
-            role: 'system', 
-            content: `You are an AI assistant specializing in ${userContext?.field || 'general'} content for ${userContext?.userType || 'users'}. 
-                     Create a clear and structured summary of the transcription.
-                     ${topicsString ? `Pay special attention to these topics: ${topicsString}` : ''}`
-          },
-          { 
-            role: 'user', 
-            content: `Please summarize the following transcription:\n\n${transcriptionResult.text}` 
-          }
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: `Please summarize this transcription:\n\n${transcriptionResult.text}` }
         ]
       })
     })
