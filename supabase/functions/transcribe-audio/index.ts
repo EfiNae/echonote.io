@@ -1,7 +1,6 @@
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -15,12 +14,15 @@ serve(async (req) => {
 
   try {
     const { audioData, userContext } = await req.json();
+    const startTime = Date.now();
 
     console.log('Processing transcription request:', {
       userType: userContext?.user_type,
       field: userContext?.field,
       hasTopics: Boolean(userContext?.topics),
-      summaryLength: userContext?.summaryLength || 'balanced'
+      summaryLength: userContext?.summaryLength || 'balanced',
+      audioDataSize: audioData.length,
+      timestamp: new Date().toISOString()
     });
 
     if (!audioData) {
@@ -32,8 +34,13 @@ serve(async (req) => {
     const blob = new Blob([Uint8Array.from(atob(audioData), c => c.charCodeAt(0))], { type: 'audio/mp3' });
     formData.append('file', blob, 'audio.mp3');
     formData.append('model', 'whisper-1');
+    formData.append('response_format', 'json');
 
-    console.log('Sending audio to Whisper API...');
+    console.log('Sending audio to Whisper API...', {
+      blobSize: blob.size,
+      timestamp: new Date().toISOString()
+    });
+
     const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
@@ -49,9 +56,12 @@ serve(async (req) => {
     }
 
     const { text: transcription } = await whisperResponse.json();
+    
     console.log('Transcription received:', {
       length: transcription.length,
-      preview: transcription.substring(0, 100) + '...'
+      preview: transcription.substring(0, 100) + '...',
+      processingTime: `${(Date.now() - startTime) / 1000}s`,
+      timestamp: new Date().toISOString()
     });
 
     // Generate system prompt based on user context
@@ -76,9 +86,12 @@ serve(async (req) => {
       systemPrompt += `Pay special attention to these topics: ${userContext.topics}. `;
     }
 
-    console.log('Using system prompt:', systemPrompt);
+    console.log('Sending to GPT for summarization:', {
+      systemPromptLength: systemPrompt.length,
+      transcriptionLength: transcription.length,
+      timestamp: new Date().toISOString()
+    });
 
-    // Now get the summary from GPT
     const openaiResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -91,6 +104,7 @@ serve(async (req) => {
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Please summarize this transcription: ${transcription}` }
         ],
+        max_tokens: 1000,
       })
     });
 
@@ -109,7 +123,9 @@ serve(async (req) => {
 
     console.log('Summary generated successfully:', {
       summaryLength: summary.length,
-      responseTokens: openaiData.usage?.total_tokens
+      responseTokens: openaiData.usage?.total_tokens,
+      totalProcessingTime: `${(Date.now() - startTime) / 1000}s`,
+      timestamp: new Date().toISOString()
     });
 
     return new Response(
@@ -121,7 +137,9 @@ serve(async (req) => {
     );
 
   } catch (error) {
-    console.error('Error in transcribe-audio function:', error);
+    console.error('Error in transcribe-audio function:', error, {
+      timestamp: new Date().toISOString()
+    });
     return new Response(
       JSON.stringify({ error: error.message }),
       { 
