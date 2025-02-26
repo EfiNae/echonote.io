@@ -161,3 +161,4 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
+

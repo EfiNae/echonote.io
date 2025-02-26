@@ -31,3 +31,4 @@ export interface UserProfile {
   ai_preferences?: string[];
   onboarding_completed?: boolean;
 }
+

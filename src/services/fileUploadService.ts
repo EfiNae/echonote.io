@@ -111,3 +111,4 @@ export const createNote = async (
 
   console.log('Note created successfully');
 };
+
