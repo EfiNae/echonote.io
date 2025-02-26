@@ -1,5 +1,5 @@
 
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1'
 
 const corsHeaders = {
@@ -16,7 +16,7 @@ serve(async (req) => {
     const { userId } = await req.json()
 
     if (!userId) {
-      throw new Error('User ID is required')
+      throw new Error('Missing user ID')
     }
 
     const supabase = createClient(
@@ -24,30 +24,41 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    // Get chunks from the last 24 hours
+    // Get all chunks for this user, ordered by timestamp
     const { data: chunks, error } = await supabase
       .from('temp_recordings')
       .select('chunk_data')
       .eq('user_id', userId)
-      .gte('timestamp', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
       .order('timestamp', { ascending: true })
 
     if (error) throw error
 
-    // Combine chunks into a single audio file
-    const audioBlob = new Blob(
-      chunks.map(chunk => Uint8Array.from(atob(chunk.chunk_data), c => c.charCodeAt(0))),
-      { type: 'audio/webm' }
-    )
+    if (!chunks || chunks.length === 0) {
+      return new Response(
+        JSON.stringify({ error: 'No recording found' }),
+        { 
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      )
+    }
 
-    const audioUrl = URL.createObjectURL(audioBlob)
+    // Combine all chunks into a single base64 string
+    const combinedAudio = chunks.map(chunk => chunk.chunk_data).join('')
+    const audioBlob = new Uint8Array(atob(combinedAudio).split('').map(char => char.charCodeAt(0)))
+
+    // Create a data URL from the combined audio
+    const audioUrl = `data:audio/webm;base64,${btoa(String.fromCharCode(...audioBlob))}`
 
     return new Response(
       JSON.stringify({ audioUrl }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      }
     )
 
   } catch (error) {
+    console.error('Error:', error.message)
     return new Response(
       JSON.stringify({ error: error.message }),
       { 

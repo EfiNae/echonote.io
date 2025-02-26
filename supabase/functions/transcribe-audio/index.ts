@@ -1,116 +1,87 @@
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1'
+import OpenAI from 'https://deno.land/x/openai@v4.20.1/mod.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+}
 
 serve(async (req) => {
-  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return new Response('ok', { headers: corsHeaders })
   }
 
   try {
-    const { audioData, userContext } = await req.json();
-    
+    const { audioData, userContext } = await req.json()
+
     if (!audioData) {
-      throw new Error('No audio data provided');
+      throw new Error('Missing audio data')
     }
 
-    // Convert base64 to binary
-    const binaryString = atob(audioData);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
+    // Initialize OpenAI client
+    const openai = new OpenAI({
+      apiKey: Deno.env.get('OPENAI_API_KEY') ?? '',
+    })
+
+    // Convert base64 to Uint8Array for OpenAI API
+    const audioBuffer = Uint8Array.from(atob(audioData), c => c.charCodeAt(0))
+
+    // Create a blob from the buffer
+    const audioBlob = new Blob([audioBuffer], { type: 'audio/webm' })
+
+    // Transcribe the audio
+    const transcriptionResponse = await openai.audio.transcriptions.create({
+      file: audioBlob,
+      model: "whisper-1",
+    })
+
+    if (!transcriptionResponse.text) {
+      throw new Error('Failed to transcribe audio')
     }
 
-    // Create a Blob from the binary data
-    const audioBlob = new Blob([bytes], { type: 'audio/webm' });
+    // Generate a summary using GPT-4
+    const prompt = `You are an expert at summarizing content for ${userContext?.userType || 'users'} in the field of ${userContext?.field || 'general topics'}. 
+    Please provide a concise summary of the following text in bullet points: ${transcriptionResponse.text}`
 
-    // Prepare form data for Whisper API
-    const formData = new FormData();
-    formData.append('file', audioBlob, 'audio.webm');
-    formData.append('model', 'whisper-1');
+    const summaryResponse = await openai.chat.completions.create({
+      model: "gpt-4",
+      messages: [{ role: "user", content: prompt }],
+    })
 
-    // Get transcription from Whisper API
-    const transcriptionResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
-      },
-      body: formData,
-    });
+    const summary = summaryResponse.choices[0]?.message?.content || ''
 
-    if (!transcriptionResponse.ok) {
-      throw new Error('Failed to transcribe audio');
-    }
+    // Save to Supabase
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
 
-    const { text: transcription } = await transcriptionResponse.json();
-
-    // Generate note summary using GPT
-    const completion = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          {
-            role: 'system',
-            content: `You are a note-taking assistant. The user is a ${userContext?.userType || 'professional'} 
-                     in the field of ${userContext?.field || 'general topics'}. 
-                     Create a well-structured summary of the transcription.`
-          },
-          {
-            role: 'user',
-            content: transcription
-          }
-        ],
-      }),
-    });
-
-    if (!completion.ok) {
-      throw new Error('Failed to generate summary');
-    }
-
-    const summary = await completion.json();
-    const noteContent = summary.choices[0].message.content;
-
-    // Insert note into database
-    const { data: noteData, error: noteError } = await supabase
+    const { error } = await supabase
       .from('notes')
-      .insert([
-        {
-          title: transcription.slice(0, 50) + '...',
-          content: noteContent,
-          summary: transcription,
-          user_id: req.headers.get('x-user-id'),
-          type: 'audio',
-        }
-      ])
-      .select()
-      .single();
+      .insert({
+        title: `Recording ${new Date().toLocaleString()}`,
+        content: transcriptionResponse.text,
+        summary: summary,
+        type: 'recording',
+      })
 
-    if (noteError) throw noteError;
+    if (error) throw error
 
     return new Response(
-      JSON.stringify({ success: true, note: noteData }),
+      JSON.stringify({ success: true }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    )
 
   } catch (error) {
-    console.error('Error:', error);
+    console.error('Error:', error.message)
     return new Response(
       JSON.stringify({ error: error.message }),
-      { 
-        status: 500,
+      {
+        status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       }
-    );
+    )
   }
-});
+})

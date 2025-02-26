@@ -160,6 +160,30 @@ export type Database = {
         }
         Relationships: []
       }
+      temp_recordings: {
+        Row: {
+          chunk_data: string
+          created_at: string | null
+          id: string
+          timestamp: string | null
+          user_id: string | null
+        }
+        Insert: {
+          chunk_data: string
+          created_at?: string | null
+          id?: string
+          timestamp?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          chunk_data?: string
+          created_at?: string | null
+          id?: string
+          timestamp?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       usage_stats: {
         Row: {
           last_reset: string | null
@@ -200,7 +224,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      cleanup_old_recordings: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
     }
     Enums: {
       note_type: "audio" | "pdf" | "doc" | "manual"
