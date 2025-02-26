@@ -21,6 +21,7 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
     pauseRecording,
     resumeRecording,
     stopRecording,
+    clearRecording,
     playRecording
   } = useAudioRecorder(profile);
 
@@ -33,12 +34,14 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
           </div>
           <div className="text-left flex-1">
             <h4 className="font-medium text-gray-900">
-              {isRecording ? (isPaused ? "Recording Paused" : "Recording...") : "Record Audio"}
+              {isRecording 
+                ? (isPaused ? "Recording Paused" : "Recording in Progress...") 
+                : (audioUrl ? "Recording Complete" : "Record Audio")}
             </h4>
             <p className="text-sm text-gray-500">
               {isRecording 
-                ? (isPaused ? "Click to resume recording" : "Click to pause recording")
-                : "Start recording your meeting or lecture"}
+                ? (isPaused ? "Click resume to continue recording" : "Click pause to pause recording")
+                : (audioUrl ? "Preview or send your recording" : "Start recording your meeting or lecture")}
             </p>
           </div>
         </div>
@@ -55,6 +58,7 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
           onStop={stopRecording}
           onStart={startRecording}
           onProcess={onProcessRecording}
+          onClear={clearRecording}
         />
       </div>
       

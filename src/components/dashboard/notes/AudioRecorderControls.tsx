@@ -1,5 +1,6 @@
 
-import { Play, Pause, X, Send, MessageCircle } from 'lucide-react';
+import { Mic, Play, Pause, X, Send, Square } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface AudioRecorderControlsProps {
   isRecording: boolean;
@@ -13,6 +14,7 @@ interface AudioRecorderControlsProps {
   onStop: () => void;
   onStart: () => void;
   onProcess: () => void;
+  onClear: () => void;
 }
 
 const AudioRecorderControls = ({
@@ -26,59 +28,95 @@ const AudioRecorderControls = ({
   onResume,
   onStop,
   onStart,
-  onProcess
+  onProcess,
+  onClear
 }: AudioRecorderControlsProps) => {
   return (
     <div className="flex items-center gap-2">
-      {(audioUrl || (!isRecording && profileId)) && (
-        <button
-          onClick={onPlay}
-          className="p-2 hover:bg-gray-200 rounded-full"
-          disabled={isProcessing}
-        >
-          <Play size={16} className="text-gray-600" />
-        </button>
-      )}
-      
-      {isRecording ? (
-        <>
-          <button
-            onClick={isPaused ? onResume : onPause}
-            className="p-2 hover:bg-gray-200 rounded-full"
-            disabled={isProcessing}
-          >
-            {isPaused ? <Play size={16} /> : <Pause size={16} />}
-          </button>
-          <button
-            onClick={onStop}
-            className="p-2 hover:bg-gray-200 rounded-full"
-            disabled={isProcessing}
-          >
-            <X size={16} />
-          </button>
-        </>
-      ) : (
-        <button
+      {/* Start Recording Button */}
+      {!isRecording && !audioUrl && (
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onStart}
-          className="p-2 hover:bg-gray-200 rounded-full"
+          disabled={isProcessing}
+          className="text-indigo-600"
+        >
+          <Mic size={16} />
+          <span className="ml-1">Start Recording</span>
+        </Button>
+      )}
+
+      {/* Pause/Resume Button */}
+      {isRecording && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={isPaused ? onResume : onPause}
           disabled={isProcessing}
         >
-          <MessageCircle size={16} />
-        </button>
+          {isPaused ? <Play size={16} /> : <Pause size={16} />}
+          <span className="ml-1">{isPaused ? "Resume" : "Pause"}</span>
+        </Button>
       )}
-      
-      {(audioUrl || (!isRecording && profileId)) && (
-        <button
-          onClick={onProcess}
-          className="p-2 hover:bg-gray-200 rounded-full text-indigo-600"
+
+      {/* Stop Recording Button */}
+      {isRecording && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onStop}
           disabled={isProcessing}
+        >
+          <Square size={16} />
+          <span className="ml-1">Stop</span>
+        </Button>
+      )}
+
+      {/* Play Button */}
+      {(audioUrl || (!isRecording && profileId)) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onPlay}
+          disabled={isProcessing}
+        >
+          <Play size={16} />
+          <span className="ml-1">Play</span>
+        </Button>
+      )}
+
+      {/* Clear Recording Button */}
+      {audioUrl && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onClear}
+          disabled={isProcessing}
+          className="text-red-600"
+        >
+          <X size={16} />
+          <span className="ml-1">Clear</span>
+        </Button>
+      )}
+
+      {/* Send Button */}
+      {(audioUrl || (!isRecording && profileId)) && (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={onProcess}
+          disabled={isProcessing}
+          className="text-indigo-600"
         >
           <Send size={16} />
-        </button>
+          <span className="ml-1">Send</span>
+        </Button>
       )}
-      
+
+      {/* Recording Indicator */}
       {isRecording && !isPaused && (
-        <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse" />
+        <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse ml-2" />
       )}
     </div>
   );

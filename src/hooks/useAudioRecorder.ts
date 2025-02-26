@@ -34,6 +34,12 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
 
   const startRecording = async () => {
     try {
+      // Clear any existing audio URL when starting a new recording
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl);
+        setAudioUrl(null);
+      }
+      
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
       const mimeTypes = [
@@ -63,7 +69,6 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       });
       
       mediaRecorderRef.current = mediaRecorder;
-      chunksRef.current = [];
 
       mediaRecorder.ondataavailable = async (event) => {
         if (event.data.size > 0) {
@@ -133,6 +138,22 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
     }
   };
 
+  const clearRecording = () => {
+    if (mediaRecorderRef.current?.state !== 'inactive') {
+      stopRecording();
+    }
+    if (audioUrl) {
+      URL.revokeObjectURL(audioUrl);
+    }
+    setAudioUrl(null);
+    chunksRef.current = [];
+    
+    toast({
+      title: "Recording cleared",
+      description: "You can start a new recording",
+    });
+  };
+
   const playRecording = async () => {
     if (!audioUrl && !isRecording) {
       try {
@@ -156,7 +177,9 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
         });
       }
     } else if (audioUrl) {
-      audioRef.current?.play();
+      const audio = new Audio(audioUrl);
+      audioRef.current = audio;
+      audio.play();
     }
   };
 
@@ -169,6 +192,7 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
     pauseRecording,
     resumeRecording,
     stopRecording,
+    clearRecording,
     playRecording
   };
 };
