@@ -19,10 +19,13 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
   const processRecording = async () => {
-    console.log('Processing recording with profile:', profile);
-    console.log('Audio URL:', audioUrl);
+    console.log('processRecording started');
+    console.log('Profile state:', { profile, isLoading: profileLoading });
+    console.log('Audio URL state:', audioUrl);
+    console.log('Processing state:', isProcessing);
 
     if (!audioUrl) {
+      console.log('Stopping due to missing audio URL');
       toast({
         variant: "destructive",
         title: "Missing recording",
@@ -32,6 +35,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     }
 
     if (!profile) {
+      console.log('Stopping due to missing profile');
       toast({
         variant: "destructive",
         title: "Profile not loaded",
@@ -41,6 +45,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     }
 
     if (!profile.user_type || !profile.field) {
+      console.log('Stopping due to incomplete profile:', profile);
       toast({
         variant: "destructive",
         title: "Incomplete profile",
@@ -52,8 +57,10 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
     setIsProcessing(true);
     try {
       console.log('Fetching audio data...');
-      const audioBlob = await fetch(audioUrl).then(r => r.blob());
-      console.log('Audio blob size:', audioBlob.size);
+      const audioResponse = await fetch(audioUrl);
+      console.log('Audio fetch response status:', audioResponse.status);
+      const audioBlob = await audioResponse.blob();
+      console.log('Audio blob size:', audioBlob.size, 'bytes');
       
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve) => {
@@ -72,7 +79,13 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         description: "Your recording is being transcribed and summarized...",
       });
 
-      console.log('Calling transcribe-audio function...');
+      console.log('Calling transcribe-audio function with context:', {
+        userType: profile.user_type,
+        field: profile.field,
+        hasTopics: Boolean(profile.topics),
+        hasPreferences: Boolean(profile.ai_preferences)
+      });
+
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
         body: {
           audioData: base64Audio,
