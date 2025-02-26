@@ -1,6 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { UserProfile, SummaryLengthOption } from '@/types/notes';
+import { UserProfile } from '@/types/notes';
 import { extractAudioFromVideo, processAudioInChunks } from '@/utils/audioProcessing';
 
 export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
@@ -8,13 +8,11 @@ export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
 export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
-  summaryLength: SummaryLengthOption
 ): Promise<{ transcription: string; summary: string }> => {
   console.log('Starting file transcription process:', {
     fileName: file.name,
     fileType: file.type,
-    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
-    summaryLength: summaryLength.value
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
   });
 
   let audioBlob: Blob;
@@ -49,9 +47,7 @@ export const handleFileTranscription = async (
         userType: profile.user_type,
         field: profile.field,
         topics: profile.topics || [],
-        ai_preferences: profile.ai_preferences || {},
-        summaryLength: summaryLength.value,
-        summaryInstruction: summaryLength.openaiInstruction
+        ai_preferences: profile.ai_preferences || {}
       }
     }
   });
@@ -81,15 +77,13 @@ export const createNote = async (
   profile: UserProfile,
   transcription: string,
   summary: string,
-  fileType: string,
-  summaryLength: string
+  fileType: string
 ) => {
   console.log('Creating note', {
     userId: profile.id,
     fileType,
     transcriptionLength: transcription.length,
-    summaryLength: summary.length,
-    summaryLengthOption: summaryLength
+    summaryLength: summary.length
   });
 
   const { error } = await supabase
@@ -100,8 +94,7 @@ export const createNote = async (
       summary: summary,
       type: 'audio' as const,
       user_id: profile.id,
-      file_type: fileType,
-      summary_length: summaryLength
+      file_type: fileType
     });
 
   if (error) {
@@ -111,4 +104,3 @@ export const createNote = async (
 
   console.log('Note created successfully');
 };
-
