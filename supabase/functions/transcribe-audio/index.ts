@@ -21,32 +21,55 @@ function logMemoryUsage(stage: string) {
 }
 
 async function processBase64Audio(base64String: string): Promise<Uint8Array> {
+  console.log('Starting base64 processing with string length:', base64String.length);
+  
+  // First, check if the string starts with a data URL prefix and remove it
+  const base64Data = base64String.includes('base64,') 
+    ? base64String.split('base64,')[1] 
+    : base64String;
+
   const chunkSize = 256 * 1024; // Process 256KB at a time
   const chunks: Uint8Array[] = [];
   let position = 0;
   let totalSize = 0;
 
-  while (position < base64String.length) {
-    const chunk = base64String.slice(position, position + chunkSize);
-    const binaryChunk = Uint8Array.from(atob(chunk), c => c.charCodeAt(0));
-    totalSize += binaryChunk.length;
-    
-    if (totalSize > MAX_FILE_SIZE) {
-      throw new Error(`File too large: ${Math.round(totalSize / 1024 / 1024)}MB`);
+  try {
+    while (position < base64Data.length) {
+      const chunk = base64Data.slice(position, position + chunkSize);
+      // Ensure proper base64 padding
+      const paddedChunk = chunk.padEnd(Math.ceil(chunk.length / 4) * 4, '=');
+      
+      try {
+        const binaryChunk = Uint8Array.from(atob(paddedChunk), c => c.charCodeAt(0));
+        totalSize += binaryChunk.length;
+        
+        if (totalSize > MAX_FILE_SIZE) {
+          throw new Error(`File too large: ${Math.round(totalSize / 1024 / 1024)}MB`);
+        }
+
+        chunks.push(binaryChunk);
+        position += chunkSize;
+        
+        console.log(`Processed chunk at position ${position}/${base64Data.length}`);
+      } catch (e) {
+        console.error('Error processing chunk at position', position, e);
+        throw e;
+      }
     }
 
-    chunks.push(binaryChunk);
-    position += chunkSize;
-  }
+    console.log('Finished processing all chunks');
+    const finalBuffer = new Uint8Array(totalSize);
+    let offset = 0;
+    for (const chunk of chunks) {
+      finalBuffer.set(chunk, offset);
+      offset += chunk.length;
+    }
 
-  const finalBuffer = new Uint8Array(totalSize);
-  let offset = 0;
-  for (const chunk of chunks) {
-    finalBuffer.set(chunk, offset);
-    offset += chunk.length;
+    return finalBuffer;
+  } catch (e) {
+    console.error('Error in processBase64Audio:', e);
+    throw e;
   }
-
-  return finalBuffer;
 }
 
 serve(async (req) => {
@@ -62,23 +85,28 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    console.log('Processing audio data...');
+    console.log('Processing audio data with length:', audioData.length);
     const audioBuffer = await processBase64Audio(audioData);
     logMemoryUsage('after base64 processing');
 
     // Create form data for Whisper API
     const formData = new FormData();
-    const audioBlob = new Blob([audioBuffer], { type: 'audio/wav' });
-    formData.append('file', audioBlob, 'audio.wav');
+    const audioBlob = new Blob([audioBuffer], { type: 'audio/mp3' });
+    formData.append('file', audioBlob, 'audio.mp3');
     formData.append('model', 'whisper-1');
     logMemoryUsage('before whisper API call');
+
+    const openaiApiKey = Deno.env.get('OPENAI_API_KEY');
+    if (!openaiApiKey) {
+      throw new Error('OpenAI API key not configured');
+    }
 
     // Send to Whisper API
     console.log('Sending to Whisper API...');
     const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
+        'Authorization': `Bearer ${openaiApiKey}`,
       },
       body: formData,
     });
@@ -103,7 +131,7 @@ serve(async (req) => {
     // Generate summary with GPT
     console.log('Generating summary with GPT...');
     const configuration = new Configuration({
-      apiKey: Deno.env.get('OPENAI_API_KEY'),
+      apiKey: openaiApiKey,
     });
     const openai = new OpenAIApi(configuration);
 
