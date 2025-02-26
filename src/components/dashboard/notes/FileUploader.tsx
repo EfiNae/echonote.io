@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
+import { useState } from 'react';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -13,6 +14,7 @@ interface FileUploaderProps {
 
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -27,6 +29,17 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return;
     }
 
+    if (!profile || !profile.user_type || !profile.field) {
+      toast({
+        variant: "destructive",
+        title: "Profile incomplete",
+        description: "Please complete your profile before uploading files",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+
     try {
       // For video files, we need to extract the audio
       if (file.type.startsWith('video/')) {
@@ -37,8 +50,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           try {
             const arrayBuffer = reader.result as ArrayBuffer;
             const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-            const audioBlob = await convertAudioBufferToMp3Blob(audioBuffer);
-            await processAudioBlob(audioBlob);
+            const audioBlob = await convertAudioBufferToWav(audioBuffer);
+            await processAudioFile(audioBlob);
           } catch (error: any) {
             toast({
               variant: "destructive",
@@ -51,7 +64,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         reader.readAsArrayBuffer(file);
       } else {
         // For audio files, process directly
-        await processAudioBlob(file);
+        await processAudioFile(file);
       }
     } catch (error: any) {
       toast({
@@ -59,36 +72,22 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         title: "Error processing file",
         description: error.message,
       });
+    } finally {
+      setIsUploading(false);
     }
   };
 
-  const convertAudioBufferToMp3Blob = async (audioBuffer: AudioBuffer): Promise<Blob> => {
-    // Create a new audio context
-    const offlineContext = new OfflineAudioContext(
-      audioBuffer.numberOfChannels,
-      audioBuffer.length,
-      audioBuffer.sampleRate
-    );
-
-    // Create a buffer source
-    const source = offlineContext.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(offlineContext.destination);
-    source.start();
-
-    // Render the audio
-    const renderedBuffer = await offlineContext.startRendering();
-
-    // Convert to WAV format (MP3 encoding would require additional libraries)
-    const wavBlob = await audioBufferToWav(renderedBuffer);
-    return new Blob([wavBlob], { type: 'audio/wav' });
-  };
-
-  const audioBufferToWav = async (audioBuffer: AudioBuffer): Promise<Blob> => {
+  const convertAudioBufferToWav = async (audioBuffer: AudioBuffer): Promise<Blob> => {
     const numOfChannels = audioBuffer.numberOfChannels;
     const length = audioBuffer.length * numOfChannels * 2;
     const buffer = new ArrayBuffer(44 + length);
     const view = new DataView(buffer);
+
+    const writeString = (view: DataView, offset: number, string: string) => {
+      for (let i = 0; i < string.length; i++) {
+        view.setUint8(offset + i, string.charCodeAt(i));
+      }
+    };
 
     // Write WAV header
     writeString(view, 0, 'RIFF');
@@ -99,13 +98,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     view.setUint16(20, 1, true);
     view.setUint16(22, numOfChannels, true);
     view.setUint32(24, audioBuffer.sampleRate, true);
-    view.setUint32(28, audioBuffer.sampleRate * numOfChannels * 2, true);
+    view.setUint32(28, audioBuffer.sampleRate * 2, true);
     view.setUint16(32, numOfChannels * 2, true);
     view.setUint16(34, 16, true);
     writeString(view, 36, 'data');
     view.setUint32(40, length, true);
 
-    // Write audio data
     const offset = 44;
     const channelData = new Float32Array(audioBuffer.length);
     let pos = 0;
@@ -122,13 +120,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     return new Blob([buffer], { type: 'audio/wav' });
   };
 
-  const writeString = (view: DataView, offset: number, string: string) => {
-    for (let i = 0; i < string.length; i++) {
-      view.setUint8(offset + i, string.charCodeAt(i));
-    }
-  };
+  const processAudioFile = async (audioFile: Blob) => {
+    toast({
+      title: "Processing file",
+      description: "Your file is being transcribed and summarized...",
+    });
 
-  const processAudioBlob = async (audioBlob: Blob) => {
     const reader = new FileReader();
     const base64Promise = new Promise<string>((resolve) => {
       reader.onloadend = () => {
@@ -136,7 +133,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         resolve(base64Audio.split(',')[1]);
       };
     });
-    reader.readAsDataURL(audioBlob);
+    reader.readAsDataURL(audioFile);
     
     const base64Audio = await base64Promise;
 
@@ -145,26 +142,44 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         audioData: base64Audio,
         userContext: {
           userType: profile?.user_type,
-          field: profile?.field
+          field: profile?.field,
+          topics: profile?.topics || [],
+          ai_preferences: profile?.ai_preferences || {}
         }
       }
     });
 
-    if (error) throw error;
+    if (error) {
+      throw error;
+    }
 
-    toast({
-      title: "Note created!",
-      description: "Your file has been transcribed and summarized.",
-    });
+    if (data?.transcription && data?.summary) {
+      const { error: noteError } = await supabase
+        .from('notes')
+        .insert([{
+          title: `File Note ${new Date().toLocaleString()}`,
+          content: data.transcription,
+          summary: data.summary,
+          type: 'file',
+          user_id: profile?.id
+        }]);
 
-    onClose();
+      if (noteError) throw noteError;
+
+      toast({
+        title: "Note created!",
+        description: "Your file has been transcribed and summarized.",
+      });
+
+      onClose();
+    }
   };
 
   return (
     <div className="relative">
       <button 
         onClick={() => document.getElementById('file-upload')?.click()}
-        disabled={isProcessing || isRecording}
+        disabled={isProcessing || isRecording || isUploading}
         className="w-full p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
       >
         <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
@@ -172,7 +187,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         </div>
         <div className="text-left">
           <h4 className="font-medium text-gray-900">Upload File</h4>
-          <p className="text-sm text-gray-500">Upload audio or video file</p>
+          <p className="text-sm text-gray-500">
+            {isUploading ? "Processing your file..." : "Upload audio or video file"}
+          </p>
         </div>
       </button>
       <input
@@ -181,10 +198,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         accept="audio/*,video/*"
         onChange={handleFileUpload}
         className="hidden"
-        disabled={isProcessing || isRecording}
+        disabled={isProcessing || isRecording || isUploading}
       />
     </div>
   );
 };
 
 export default FileUploader;
+

@@ -12,10 +12,9 @@ const corsHeaders = {
 const generatePrompt = (userContext: any) => {
   console.log('Generating prompt with user context:', userContext);
   
-  // Convert topics string to array if it's a string, or use empty array if undefined
   const topicsArray = typeof userContext.topics === 'string' 
     ? userContext.topics.split(',').map(t => t.trim())
-    : [];
+    : userContext.topics || [];
   
   console.log('Topics array:', topicsArray);
 
@@ -27,7 +26,16 @@ const generatePrompt = (userContext: any) => {
     topicsArray.length > 0 ? `, especially: ${topicsArray.join(', ')}` : ''
   }.`;
 
-  const finalPrompt = `${basePrompt} ${contextPrompt} Create a clear, concise summary that organizes the main points in a logical structure.`;
+  const structurePrompt = `
+    Structure your response in the following format:
+    1. KEY POINTS: List the most important takeaways in bullet points
+    2. DETAILS: Provide a more detailed explanation of each key point
+    3. ACTION ITEMS/STUDY NOTES: List specific tasks, follow-ups, or study points
+    4. RELATED TOPICS: List related subjects or concepts mentioned
+    
+    Make sure each section is clearly labeled and separated. Use markdown-style formatting with headers and bullet points.`;
+
+  const finalPrompt = `${basePrompt} ${contextPrompt} ${structurePrompt}`;
   
   console.log('Generated prompt:', finalPrompt);
   return finalPrompt;
@@ -52,14 +60,8 @@ serve(async (req) => {
     console.log('Audio data length:', audioData.length);
 
     // Convert base64 to binary
-    let binaryAudio;
-    try {
-      binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
-      console.log('Successfully converted base64 to binary, size:', binaryAudio.length);
-    } catch (error) {
-      console.error('Error converting base64 to binary:', error);
-      throw new Error('Invalid audio data format');
-    }
+    const binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
+    console.log('Successfully converted base64 to binary, size:', binaryAudio.length);
 
     // Create form data for Whisper API
     const formData = new FormData();
@@ -105,7 +107,7 @@ serve(async (req) => {
           { role: 'user', content: transcription }
         ],
         temperature: 0.7,
-        max_tokens: 500
+        max_tokens: 800
       }),
     });
 
@@ -137,3 +139,4 @@ serve(async (req) => {
     );
   }
 });
+
