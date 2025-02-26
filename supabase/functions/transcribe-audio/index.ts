@@ -91,7 +91,7 @@ serve(async (req) => {
 
     // Generate system prompt based on user context
     const systemPrompt = generatePrompt(userContext);
-    console.log('Generated system prompt:', systemPrompt);
+    console.log('System prompt for GPT:', systemPrompt);
 
     // Get summary using GPT API
     const gptResponse = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -139,4 +139,3 @@ serve(async (req) => {
     );
   }
 });
-
