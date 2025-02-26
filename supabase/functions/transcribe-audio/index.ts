@@ -1,6 +1,7 @@
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -77,30 +78,43 @@ serve(async (req) => {
       throw new Error('No transcription received from OpenAI')
     }
 
-    console.log('Transcription received, generating summary')
+    console.log('Transcription received, fetching system prompt')
+
+    // Create Supabase client
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
+
+    // Fetch the system prompt
+    const { data: promptData, error: promptError } = await supabaseClient
+      .from('system_prompts')
+      .select('content')
+      .eq('id', 'summarization')
+      .single()
+
+    if (promptError) {
+      console.error('Error fetching system prompt:', promptError)
+      throw new Error(`Failed to fetch system prompt: ${promptError.message}`)
+    }
+
+    if (!promptData?.content) {
+      throw new Error('System prompt not found')
+    }
 
     // Process user topics into an array if it's a string
     const topics = Array.isArray(userContext?.topics) 
       ? userContext.topics 
       : typeof userContext?.topics === 'string' 
         ? [userContext.topics]
-        : [];
+        : []
 
-    // Create system prompt for the summary
-    const systemPrompt = `You are an AI assistant specializing in creating clear, structured summaries.
-    
-    Analyze the transcription and create a summary that:
-    1. Captures the main points and key insights of the discussion
-    2. Is organized in a clear, bullet-point format
-    3. Uses professional language appropriate for ${userContext?.userType || 'general users'}
+    // Replace placeholders in the system prompt
+    const systemPrompt = promptData.content
+      .replace('{userType}', userContext?.userType || 'general users')
+      .replace('{topics}', topics.join(', '))
 
-    If any of these topics are discussed: ${topics.join(', ')}
-    - Highlight them in dedicated sections
-    - Explain their relevance to the broader discussion
-    - Only include topics that are actually mentioned or strongly implied
-    
-    Do not force connections to topics that aren't truly present in the discussion.
-    Keep the summary focused on what was actually discussed.`;
+    console.log('Generating summary with system prompt')
 
     // Generate summary using GPT
     const completion = await fetch('https://api.openai.com/v1/chat/completions', {
