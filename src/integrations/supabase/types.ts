@@ -50,6 +50,7 @@ export type Database = {
           id: string
           pinned: boolean | null
           summary: string | null
+          summary_length: string | null
           title: string
           type: Database["public"]["Enums"]["note_type"]
           updated_at: string | null
@@ -64,6 +65,7 @@ export type Database = {
           id?: string
           pinned?: boolean | null
           summary?: string | null
+          summary_length?: string | null
           title: string
           type: Database["public"]["Enums"]["note_type"]
           updated_at?: string | null
@@ -78,6 +80,7 @@ export type Database = {
           id?: string
           pinned?: boolean | null
           summary?: string | null
+          summary_length?: string | null
           title?: string
           type?: Database["public"]["Enums"]["note_type"]
           updated_at?: string | null
