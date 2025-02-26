@@ -9,18 +9,36 @@ export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
 ): Promise<{ transcription: string; summary: string }> => {
+  console.log('Starting file transcription process:', {
+    fileName: file.name,
+    fileType: file.type,
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+  });
+
   let audioBlob: Blob;
   
   if (file.type.startsWith('video/')) {
     console.log('Extracting audio from video file');
     audioBlob = await extractAudioFromVideo(file);
+    console.log('Audio extraction complete', {
+      extractedSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
+      mimeType: audioBlob.type
+    });
   } else {
     audioBlob = file;
   }
 
-  console.log('Processing audio file, size:', audioBlob.size);
+  console.log('Processing audio file', {
+    blobSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
+    blobType: audioBlob.type
+  });
+
   const base64Audio = await processAudioInChunks(audioBlob);
-  console.log('Audio processing complete, sending to transcription service');
+
+  console.log('Sending to transcription service', {
+    base64Length: base64Audio.length,
+    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+  });
 
   const { data, error } = await supabase.functions.invoke('transcribe-audio', {
     body: {
@@ -34,10 +52,20 @@ export const handleFileTranscription = async (
     }
   });
 
-  if (error) throw error;
+  if (error) {
+    console.error('Transcription service error:', error);
+    throw error;
+  }
+
   if (!data?.transcription || !data?.summary) {
+    console.error('Invalid response from transcription service:', data);
     throw new Error('No transcription or summary received');
   }
+
+  console.log('Transcription complete', {
+    transcriptionLength: data.transcription.length,
+    summaryLength: data.summary.length
+  });
 
   return {
     transcription: data.transcription,
@@ -51,6 +79,13 @@ export const createNote = async (
   summary: string,
   fileType: string
 ) => {
+  console.log('Creating note', {
+    userId: profile.id,
+    fileType,
+    transcriptionLength: transcription.length,
+    summaryLength: summary.length
+  });
+
   const { error } = await supabase
     .from('notes')
     .insert({
@@ -62,6 +97,10 @@ export const createNote = async (
       file_type: fileType
     });
 
-  if (error) throw error;
-};
+  if (error) {
+    console.error('Error creating note:', error);
+    throw error;
+  }
 
+  console.log('Note created successfully');
+};
