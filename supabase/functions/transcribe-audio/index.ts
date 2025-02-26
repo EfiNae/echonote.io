@@ -1,11 +1,11 @@
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts"
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
 function generatePrompt(userContext: any) {
   const basePrompt = `You are a professional note summarizer. Given the following transcription from a ${userContext.userType === 'student' ? 'lecture' : 'meeting'}, create a concise and well-structured summary.`;
@@ -19,29 +19,29 @@ function generatePrompt(userContext: any) {
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { audioData, userContext } = await req.json()
+    const { audioData, userContext } = await req.json();
     
     if (!audioData) {
-      throw new Error('No audio data provided')
+      throw new Error('No audio data provided');
     }
 
-    console.log('Processing audio for user type:', userContext.userType)
-    console.log('Field:', userContext.field)
+    console.log('Processing audio for user type:', userContext.userType);
+    console.log('Field:', userContext.field);
     
     // Convert base64 to binary
-    const binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0))
+    const binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
     
     // Create form data for Whisper API
-    const formData = new FormData()
-    const audioBlob = new Blob([binaryAudio], { type: 'audio/mp3' })
-    formData.append('file', audioBlob, 'audio.mp3')
-    formData.append('model', 'whisper-1')
+    const formData = new FormData();
+    const audioBlob = new Blob([binaryAudio], { type: 'audio/mp3' });
+    formData.append('file', audioBlob, 'audio.mp3');
+    formData.append('model', 'whisper-1');
 
-    console.log('Sending audio to Whisper API...')
+    console.log('Sending audio to Whisper API...');
     
     // Send to Whisper API
     const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
@@ -50,18 +50,19 @@ serve(async (req) => {
         'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
       },
       body: formData,
-    })
+    });
 
     if (!whisperResponse.ok) {
-      throw new Error(`Whisper API error: ${await whisperResponse.text()}`)
+      const errorText = await whisperResponse.text();
+      console.error('Whisper API error:', errorText);
+      throw new Error(`Whisper API error: ${errorText}`);
     }
 
-    const { text: transcription } = await whisperResponse.json()
-    
-    console.log('Transcription received, generating summary...')
+    const { text: transcription } = await whisperResponse.json();
+    console.log('Transcription received, generating summary...');
 
     // Generate summary using GPT-4o-mini
-    const prompt = generatePrompt(userContext)
+    const prompt = generatePrompt(userContext);
     
     const gptResponse = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -76,30 +77,33 @@ serve(async (req) => {
           { role: 'user', content: transcription }
         ],
       }),
-    })
+    });
 
     if (!gptResponse.ok) {
-      throw new Error(`GPT API error: ${await gptResponse.text()}`)
+      const errorText = await gptResponse.text();
+      console.error('GPT API error:', errorText);
+      throw new Error(`GPT API error: ${errorText}`);
     }
 
-    const { choices } = await gptResponse.json()
-    const summary = choices[0].message.content
+    const { choices } = await gptResponse.json();
+    const summary = choices[0].message.content;
 
-    console.log('Summary generated successfully')
+    console.log('Summary generated successfully');
 
     return new Response(
       JSON.stringify({ transcription, summary }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    );
 
   } catch (error) {
-    console.error('Error processing audio:', error)
+    console.error('Error processing audio:', error);
     return new Response(
       JSON.stringify({ error: error.message }),
       {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       }
-    )
+    );
   }
-})
+});
+

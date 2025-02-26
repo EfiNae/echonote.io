@@ -19,11 +19,16 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
   const processRecording = async () => {
-    if (!audioUrl || !profile) return;
+    if (!audioUrl || !profile) {
+      console.error('Missing audioUrl or profile');
+      return;
+    }
 
     setIsProcessing(true);
     try {
+      console.log('Fetching audio data...');
       const audioBlob = await fetch(audioUrl).then(r => r.blob());
+      console.log('Audio blob size:', audioBlob.size);
       
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve) => {
@@ -35,12 +40,14 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
       reader.readAsDataURL(audioBlob);
       
       const base64Audio = await base64Promise;
+      console.log('Base64 audio length:', base64Audio.length);
 
       toast({
         title: "Processing audio",
         description: "Your recording is being transcribed and summarized...",
       });
 
+      console.log('Calling transcribe-audio function...');
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
         body: {
           audioData: base64Audio,
@@ -53,10 +60,15 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Transcription error:', error);
+        throw error;
+      }
 
-      if (data.transcription && data.summary) {
-        // Create a new note with the transcription and summary
+      console.log('Transcription response:', data);
+
+      if (data?.transcription && data?.summary) {
+        console.log('Creating note...');
         const { error: noteError } = await supabase
           .from('notes')
           .insert([{
@@ -67,16 +79,22 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             user_id: profile.id
           }]);
 
-        if (noteError) throw noteError;
+        if (noteError) {
+          console.error('Note creation error:', noteError);
+          throw noteError;
+        }
 
         toast({
           title: "Note created!",
           description: "Your recording has been transcribed and summarized.",
         });
-      }
 
-      onClose();
+        onClose();
+      } else {
+        throw new Error('No transcription or summary received');
+      }
     } catch (error: any) {
+      console.error('Error in processRecording:', error);
       toast({
         variant: "destructive",
         title: "Error processing audio",
@@ -130,3 +148,4 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
 };
 
 export default CreateNoteDialog;
+
