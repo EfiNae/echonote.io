@@ -3,12 +3,12 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 import { Configuration, OpenAIApi } from 'https://esm.sh/openai@3.2.1'
 
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
-
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
 
 function logMemoryUsage(stage: string) {
   const memoryUsage = Deno.memoryUsage();
@@ -20,15 +20,45 @@ function logMemoryUsage(stage: string) {
   });
 }
 
+function isValidBase64(str: string): boolean {
+  // First, remove any whitespace
+  str = str.trim();
+  // Check if the string length is valid (multiple of 4)
+  if (str.length % 4 !== 0) {
+    console.log('Invalid base64 length:', str.length);
+    return false;
+  }
+  // Check if the string contains only valid base64 characters
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(str)) {
+    console.log('Invalid base64 characters detected');
+    return false;
+  }
+  return true;
+}
+
 async function processBase64Audio(base64String: string): Promise<Uint8Array> {
-  console.log('Starting base64 processing with string length:', base64String.length);
+  console.log('Starting base64 processing');
+  console.log('Input string length:', base64String.length);
   
-  // First, check if the string starts with a data URL prefix and remove it
-  const base64Data = base64String.includes('base64,') 
-    ? base64String.split('base64,')[1] 
-    : base64String;
+  // Remove data URL prefix if present
+  let base64Data = base64String;
+  if (base64String.includes('base64,')) {
+    console.log('Data URL prefix detected, removing...');
+    base64Data = base64String.split('base64,')[1];
+  }
+
+  // Clean the base64 string
+  base64Data = base64Data.trim();
+  console.log('Cleaned base64 length:', base64Data.length);
+
+  if (!isValidBase64(base64Data)) {
+    throw new Error('Invalid base64 string format');
+  }
 
   const chunkSize = 256 * 1024; // Process 256KB at a time
+  const totalChunks = Math.ceil(base64Data.length / chunkSize);
+  console.log('Processing in chunks:', { chunkSize, totalChunks });
+
   const chunks: Uint8Array[] = [];
   let position = 0;
   let totalSize = 0;
@@ -36,9 +66,18 @@ async function processBase64Audio(base64String: string): Promise<Uint8Array> {
   try {
     while (position < base64Data.length) {
       const chunk = base64Data.slice(position, position + chunkSize);
-      // Ensure proper base64 padding
-      const paddedChunk = chunk.padEnd(Math.ceil(chunk.length / 4) * 4, '=');
       
+      // Add padding if necessary
+      const padding = chunk.length % 4;
+      const paddedChunk = padding ? 
+        chunk.padEnd(chunk.length + (4 - padding), '=') : 
+        chunk;
+
+      console.log(`Processing chunk ${Math.floor(position / chunkSize) + 1}/${totalChunks}`, {
+        chunkLength: chunk.length,
+        paddedLength: paddedChunk.length
+      });
+
       try {
         const binaryChunk = Uint8Array.from(atob(paddedChunk), c => c.charCodeAt(0));
         totalSize += binaryChunk.length;
@@ -50,14 +89,22 @@ async function processBase64Audio(base64String: string): Promise<Uint8Array> {
         chunks.push(binaryChunk);
         position += chunkSize;
         
-        console.log(`Processed chunk at position ${position}/${base64Data.length}`);
+        console.log('Chunk processed successfully', {
+          position,
+          totalSize: Math.round(totalSize / 1024) + 'KB'
+        });
       } catch (e) {
-        console.error('Error processing chunk at position', position, e);
-        throw e;
+        console.error('Error processing chunk:', {
+          position,
+          chunkLength: chunk.length,
+          paddedLength: paddedChunk.length,
+          error: e.message
+        });
+        throw new Error(`Failed to decode base64 chunk at position ${position}: ${e.message}`);
       }
     }
 
-    console.log('Finished processing all chunks');
+    console.log('All chunks processed successfully');
     const finalBuffer = new Uint8Array(totalSize);
     let offset = 0;
     for (const chunk of chunks) {
@@ -65,6 +112,9 @@ async function processBase64Audio(base64String: string): Promise<Uint8Array> {
       offset += chunk.length;
     }
 
+    console.log('Final buffer created', {
+      size: Math.round(finalBuffer.length / 1024) + 'KB'
+    });
     return finalBuffer;
   } catch (e) {
     console.error('Error in processBase64Audio:', e);
@@ -78,18 +128,23 @@ serve(async (req) => {
   }
 
   try {
-    logMemoryUsage('start');
     const { audioData, userContext } = await req.json();
     
     if (!audioData) {
       throw new Error('No audio data provided');
     }
 
-    console.log('Processing audio data with length:', audioData.length);
+    console.log('Starting audio processing', {
+      dataLength: audioData.length,
+      hasUserContext: !!userContext
+    });
+
+    logMemoryUsage('before base64 processing');
     const audioBuffer = await processBase64Audio(audioData);
     logMemoryUsage('after base64 processing');
 
     // Create form data for Whisper API
+    console.log('Preparing Whisper API request');
     const formData = new FormData();
     const audioBlob = new Blob([audioBuffer], { type: 'audio/mp3' });
     formData.append('file', audioBlob, 'audio.mp3');
@@ -189,3 +244,4 @@ serve(async (req) => {
     );
   }
 });
+
