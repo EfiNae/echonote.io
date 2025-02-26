@@ -34,11 +34,12 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
 
   const startRecording = async () => {
     try {
-      // Clear any existing audio URL when starting a new recording
+      // Clear any existing audio URL and chunks when starting a new recording
       if (audioUrl) {
         URL.revokeObjectURL(audioUrl);
         setAudioUrl(null);
       }
+      chunksRef.current = [];
       
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
@@ -78,8 +79,16 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(chunksRef.current, { type: selectedMimeType });
-        setAudioUrl(URL.createObjectURL(audioBlob));
+        console.log('MediaRecorder stopped, creating blob from chunks:', chunksRef.current.length);
+        if (chunksRef.current.length > 0) {
+          const audioBlob = new Blob(chunksRef.current, { type: selectedMimeType });
+          console.log('Created audio blob of size:', audioBlob.size);
+          const url = URL.createObjectURL(audioBlob);
+          console.log('Created audio URL:', url);
+          setAudioUrl(url);
+        } else {
+          console.warn('No audio chunks available after recording');
+        }
       };
 
       mediaRecorder.start(1000);
@@ -126,6 +135,7 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
 
   const stopRecording = () => {
     if (mediaRecorderRef.current && isRecording) {
+      console.log('Stopping recording...');
       mediaRecorderRef.current.stop();
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
@@ -139,6 +149,7 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
   };
 
   const clearRecording = () => {
+    console.log('Clearing recording...');
     if (mediaRecorderRef.current?.state !== 'inactive') {
       stopRecording();
     }
@@ -164,6 +175,7 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
         if (error) throw error;
 
         if (data.audioUrl) {
+          console.log('Playing audio from URL:', data.audioUrl);
           const audio = new Audio(data.audioUrl);
           audioRef.current = audio;
           audio.play();
@@ -177,6 +189,7 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
         });
       }
     } else if (audioUrl) {
+      console.log('Playing audio from URL:', audioUrl);
       const audio = new Audio(audioUrl);
       audioRef.current = audio;
       audio.play();
