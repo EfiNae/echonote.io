@@ -15,6 +15,7 @@ interface FileUploaderProps {
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
 
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -25,6 +26,15 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       type: file.type,
       size: file.size
     });
+
+    if (file.size > MAX_FILE_SIZE) {
+      toast({
+        variant: "destructive",
+        title: "File too large",
+        description: `Maximum file size is 25MB. Your file is ${Math.round(file.size / 1024 / 1024)}MB`,
+      });
+      return;
+    }
 
     if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
       toast({
@@ -225,7 +235,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         <div className="text-left">
           <h4 className="font-medium text-gray-900">Upload File</h4>
           <p className="text-sm text-gray-500">
-            {isUploading ? "Processing your file..." : "Upload audio or video file"}
+            {isUploading ? "Processing your file..." : "Upload audio or video file (max 25MB)"}
           </p>
         </div>
       </button>
@@ -242,4 +252,3 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
-

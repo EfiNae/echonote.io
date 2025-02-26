@@ -1,11 +1,13 @@
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { Configuration, OpenAIApi } from 'https://esm.sh/openai@3.2.1'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+
+const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -23,6 +25,13 @@ serve(async (req) => {
       throw new Error('No audio data provided')
     }
 
+    // Check base64 string size before decoding
+    const estimatedSize = (audioData.length * 3) / 4; // Estimate binary size from base64
+    if (estimatedSize > MAX_FILE_SIZE) {
+      console.error(`File too large: ${Math.round(estimatedSize / 1024 / 1024)}MB`);
+      throw new Error('File size exceeds 25MB limit')
+    }
+
     console.log('User context received:', {
       userType: userContext?.userType,
       field: userContext?.field,
@@ -31,9 +40,26 @@ serve(async (req) => {
       hasPreferences: Boolean(userContext?.ai_preferences),
     });
 
-    // Convert base64 to binary
+    // Convert base64 to binary using chunks to avoid memory issues
     console.log('Converting base64 to binary');
-    const binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
+    const chunkSize = 1024 * 1024; // Process 1MB at a time
+    const chunks = [];
+    
+    for (let i = 0; i < audioData.length; i += chunkSize) {
+      const chunk = audioData.slice(i, i + chunkSize);
+      const binaryChunk = Uint8Array.from(atob(chunk), c => c.charCodeAt(0));
+      chunks.push(binaryChunk);
+    }
+
+    // Combine chunks efficiently
+    const totalLength = chunks.reduce((acc, chunk) => acc + chunk.length, 0);
+    const binaryAudio = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+      binaryAudio.set(chunk, offset);
+      offset += chunk.length;
+    }
+
     const audioBlob = new Blob([binaryAudio], { type: 'audio/mpeg' });
 
     // Create form data for Whisper API
@@ -132,4 +158,3 @@ serve(async (req) => {
     )
   }
 })
-
