@@ -79,6 +79,18 @@ serve(async (req) => {
     }
 
     console.log('Transcription received, generating summary')
+    
+    // Process topics from userContext
+    let topicsString = '';
+    if (userContext?.topics) {
+      // Check if topics is an array or a string
+      if (Array.isArray(userContext.topics)) {
+        topicsString = userContext.topics.join(', ');
+      } else if (typeof userContext.topics === 'string') {
+        topicsString = userContext.topics;
+      }
+    }
+    
     // Generate summary using GPT
     const completion = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -93,7 +105,7 @@ serve(async (req) => {
             role: 'system', 
             content: `You are an AI assistant specializing in ${userContext?.field || 'general'} content for ${userContext?.userType || 'users'}. 
                      Create a clear and structured summary of the transcription.
-                     ${userContext?.topics ? `Pay special attention to these topics: ${userContext.topics}` : ''}`
+                     ${topicsString ? `Pay special attention to these topics: ${topicsString}` : ''}`
           },
           { 
             role: 'user', 
