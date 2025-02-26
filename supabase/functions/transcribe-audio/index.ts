@@ -10,7 +10,7 @@ const corsHeaders = {
 function generatePrompt(userContext: any) {
   const basePrompt = `You are a professional note summarizer. Given the following transcription from a ${userContext.userType === 'student' ? 'lecture' : 'meeting'}, create a concise and well-structured summary.`;
   
-  const contextPrompt = `Context: The ${userContext.userType === 'student' ? 'lecture' : 'meeting'} is related to ${userContext.field} and typically covers topics like ${userContext.topics}.`;
+  const contextPrompt = `Context: The ${userContext.userType === 'student' ? 'lecture' : 'meeting'} is related to ${userContext.field} and typically covers topics like ${userContext.topics?.join(', ') || 'various subjects'}.`;
   
   const formatPrompt = `Please structure the summary to be clear and actionable, with key points and any important follow-up items.`;
   
@@ -59,7 +59,8 @@ serve(async (req) => {
     }
 
     const { text: transcription } = await whisperResponse.json();
-    console.log('Transcription received, generating summary...');
+    console.log('Transcription received:', transcription);
+    console.log('Generating summary...');
 
     // Generate summary using GPT-4o-mini
     const prompt = generatePrompt(userContext);
@@ -76,6 +77,8 @@ serve(async (req) => {
           { role: 'system', content: prompt },
           { role: 'user', content: transcription }
         ],
+        temperature: 0.7,
+        max_tokens: 500
       }),
     });
 
@@ -85,10 +88,12 @@ serve(async (req) => {
       throw new Error(`GPT API error: ${errorText}`);
     }
 
-    const { choices } = await gptResponse.json();
-    const summary = choices[0].message.content;
+    const gptResult = await gptResponse.json();
+    console.log('GPT response received');
+    const summary = gptResult.choices[0].message.content;
 
     console.log('Summary generated successfully');
+    console.log('Summary:', summary);
 
     return new Response(
       JSON.stringify({ transcription, summary }),
@@ -106,4 +111,3 @@ serve(async (req) => {
     );
   }
 });
-
