@@ -77,8 +77,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose, summaryLeng
     setIsUploading(true);
 
     try {
-      const { transcription, summary } = await handleFileTranscription(file, profile!, summaryLength);
-      await createNote(profile!, transcription, summary, file.type, summaryLength);
+      const { transcription, summary } = await handleFileTranscription(selectedFile, profile!);
+      await createNote(profile!, transcription, summary, selectedFile.type);
 
       toast({
         title: "Note created!",
