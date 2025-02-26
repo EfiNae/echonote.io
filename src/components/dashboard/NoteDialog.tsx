@@ -10,25 +10,48 @@ interface NoteDialogProps {
 }
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
-  // Function to format the summary with markdown-style formatting
+  // Function to format the summary with markdown-style formatting and RTL support
   const formatSummary = (summary: string) => {
+    // Function to detect if text is Hebrew (or RTL)
+    const isRTL = (text: string) => {
+      const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+      return rtlRegex.test(text);
+    };
+
     const formattedSummary = summary
       .split('\n')
       .map((line) => {
+        // Determine text direction
+        const dir = isRTL(line) ? 'rtl' : 'ltr';
+        
         // Format headers
         if (line.match(/^#+\s/)) {
-          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900">${line.replace(/^#+\s/, '')}</h3>`;
+          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900" dir="${dir}">${line.replace(/^#+\s/, '')}</h3>`;
         }
-        // Format bullet points
+        
+        // Format bullet points with enhanced styling
         if (line.match(/^[-*]\s/)) {
-          return `<li class="ml-4 mb-1 text-gray-700">${line.replace(/^[-*]\s/, '')}</li>`;
+          const bulletContent = line.replace(/^[-*]\s/, '');
+          // Bold any text between ** or __ markers
+          const formattedContent = bulletContent.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
+          return `<li class="ml-4 mb-1 text-gray-700" dir="${dir}">${formattedContent}</li>`;
         }
-        // Format numbered lists
+        
+        // Format numbered lists with enhanced styling
         if (line.match(/^\d+\.\s/)) {
-          return `<li class="ml-4 mb-1 text-gray-700">${line}</li>`;
+          // Bold any text between ** or __ markers
+          const formattedContent = line.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
+          return `<li class="ml-4 mb-1 text-gray-700" dir="${dir}">${formattedContent}</li>`;
         }
-        // Regular paragraphs
-        return line ? `<p class="mb-2 text-gray-700">${line}</p>` : '';
+        
+        // Regular paragraphs with RTL support and bold formatting
+        if (line) {
+          // Bold any text between ** or __ markers
+          const formattedContent = line.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
+          return `<p class="mb-2 text-gray-700" dir="${dir}">${formattedContent}</p>`;
+        }
+        
+        return '';
       })
       .join('');
 
@@ -88,7 +111,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           
           <div className="prose max-w-none mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
-            <p className="text-gray-700 whitespace-pre-wrap">
+            <p className="text-gray-700 whitespace-pre-wrap" dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
               {note.content}
             </p>
           </div>
@@ -99,4 +122,3 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
 };
 
 export default NoteDialog;
-
