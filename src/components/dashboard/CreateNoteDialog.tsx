@@ -15,10 +15,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
-  const [isRecording, setIsRecording] = useState(false);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
 
-  const processRecording = async () => {
+  const processRecording = async (audioUrl: string | null) => {
     console.log('processRecording started');
     console.log('Profile state:', { profile, isLoading: profileLoading });
     console.log('Audio URL state:', audioUrl);
@@ -169,7 +167,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             <FileUploader
               profile={profile}
               isProcessing={isProcessing}
-              isRecording={isRecording}
+              isRecording={false}
               onClose={onClose}
             />
           </div>

@@ -7,7 +7,7 @@ import AudioRecorderControls from './AudioRecorderControls';
 interface AudioRecorderProps {
   profile: UserProfile | null;
   isProcessing: boolean;
-  onProcessRecording: () => void;
+  onProcessRecording: (audioUrl: string | null) => void;
   onClose: () => void;
 }
 
@@ -57,7 +57,7 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
                 onResume={resumeRecording}
                 onStop={stopRecording}
                 onStart={startRecording}
-                onProcess={onProcessRecording}
+                onProcess={() => onProcessRecording(audioUrl)}
                 onClear={clearRecording}
               />
             </div>
@@ -73,3 +73,4 @@ const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: A
 };
 
 export default AudioRecorder;
+
