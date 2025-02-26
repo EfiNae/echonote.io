@@ -1,6 +1,6 @@
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1'
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { createClient } from '@supabase/supabase-js'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,6 +19,8 @@ serve(async (req) => {
       throw new Error('Missing user ID')
     }
 
+    console.log('Retrieving recording for user:', userId);
+
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -31,9 +33,13 @@ serve(async (req) => {
       .eq('user_id', userId)
       .order('timestamp', { ascending: true })
 
-    if (error) throw error
+    if (error) {
+      console.error('Database error:', error);
+      throw error;
+    }
 
     if (!chunks || chunks.length === 0) {
+      console.log('No recording found for user:', userId);
       return new Response(
         JSON.stringify({ error: 'No recording found' }),
         { 
@@ -43,12 +49,16 @@ serve(async (req) => {
       )
     }
 
+    console.log(`Found ${chunks.length} audio chunks`);
+
     // Combine all chunks into a single base64 string
     const combinedAudio = chunks.map(chunk => chunk.chunk_data).join('')
     const audioBlob = new Uint8Array(atob(combinedAudio).split('').map(char => char.charCodeAt(0)))
 
     // Create a data URL from the combined audio
     const audioUrl = `data:audio/webm;base64,${btoa(String.fromCharCode(...audioBlob))}`
+
+    console.log('Successfully created audio URL');
 
     return new Response(
       JSON.stringify({ audioUrl }),
@@ -58,7 +68,7 @@ serve(async (req) => {
     )
 
   } catch (error) {
-    console.error('Error:', error.message)
+    console.error('Error in get-recording:', error.message)
     return new Response(
       JSON.stringify({ error: error.message }),
       { 
