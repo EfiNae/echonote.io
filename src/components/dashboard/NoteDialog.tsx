@@ -1,4 +1,3 @@
-
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -34,38 +33,34 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
-  // Function to format the summary with markdown-style formatting and RTL support
+  // Function to format the summary with markdown-style formatting
   const formatSummary = (summary: string) => {
     const formattedSummary = summary
       .split('\n')
       .map((line) => {
-        // Determine text direction
-        const dir = isRTL(line) ? 'rtl' : 'ltr';
-        
         // Format headers
         if (line.match(/^#+\s/)) {
+          const headerLevel = (line.match(/^#+/) || [''])[0].length;
           const headerContent = line.replace(/^#+\s/, '');
-          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${isRTL(headerContent) ? 'text-right' : 'text-left'}" dir="${dir}">${headerContent}</h3>`;
+          const headerClass = `text-${headerLevel === 1 ? 'xl' : 'lg'} font-semibold mt-4 mb-2 text-gray-900`;
+          return `<h${headerLevel} class="${headerClass}">${headerContent}</h${headerLevel}>`;
         }
         
-        // Format bullet points with enhanced styling and RTL support
+        // Format bullet points
         if (line.match(/^[-*]\s/)) {
           const bulletContent = line.replace(/^[-*]\s/, '');
-          const formattedContent = bulletContent.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<li class="mb-1 text-gray-700 ${isRTL(bulletContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+          return `<li class="ml-4 mb-1 text-gray-700">${bulletContent}</li>`;
         }
         
-        // Format numbered lists with enhanced styling and RTL support
+        // Format numbered lists
         if (line.match(/^\d+\.\s/)) {
           const listContent = line.replace(/^\d+\.\s/, '');
-          const formattedContent = listContent.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<li class="mb-1 text-gray-700 ${isRTL(listContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+          return `<li class="ml-4 mb-1 text-gray-700">${listContent}</li>`;
         }
         
-        // Regular paragraphs with RTL support and bold formatting
+        // Regular paragraphs
         if (line) {
-          const formattedContent = line.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<p class="mb-2 text-gray-700 ${isRTL(line) ? 'text-right' : 'text-left'}" dir="${dir}">${formattedContent}</p>`;
+          return `<p class="mb-2 text-gray-700">${line}</p>`;
         }
         
         return '';
@@ -88,19 +83,11 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             : 'max-w-4xl max-h-[90vh]'
         }`}
       >
-        <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-          isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
-        }`}>
-          <div className="flex items-center">
-            <h3 className={`font-semibold text-xl text-gray-800 ${
-              isRTL(note.title) ? 'text-right' : 'text-left'
-            }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
-              {note.title}
-            </h3>
-          </div>
-          <div className={`flex items-center space-x-2 ${
-            isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
-          }`}>
+        <div className="flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10">
+          <h3 className="font-semibold text-xl text-gray-800">
+            {note.title}
+          </h3>
+          <div className="flex items-center space-x-2">
             <button className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100">
               <Edit size={18} />
             </button>
@@ -134,15 +121,13 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         </div>
         
         <div className="flex-1 overflow-y-auto p-6">
-          <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
+          <div className="flex mb-4">
             <div className="text-xs text-gray-500">
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
             </div>
           </div>
           
-          <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-            isRTL(note.summary) ? 'text-right' : 'text-left'
-          }`}>
+          <div className="bg-gray-50 p-6 rounded-lg mb-6">
             <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
             <div 
               className="prose max-w-none text-gray-600"
@@ -150,11 +135,9 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             />
           </div>
           
-          <div className={`prose max-w-none mt-6 ${
-            isRTL(note.content) ? 'text-right' : 'text-left'
-          }`}>
+          <div className="prose max-w-none mt-6">
             <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
-            <p className="text-gray-700 whitespace-pre-wrap" dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+            <p className="text-gray-700 whitespace-pre-wrap">
               {note.content}
             </p>
           </div>

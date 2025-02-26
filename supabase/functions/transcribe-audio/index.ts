@@ -64,31 +64,39 @@ serve(async (req) => {
       timestamp: new Date().toISOString()
     });
 
-    // Generate system prompt based on user context
-    let systemPrompt = `You are an AI assistant helping a ${userContext?.user_type || 'user'} `;
+    // Build a detailed system prompt based on user context
+    let systemPrompt = `You are a professional summarizer helping a ${userContext?.user_type || 'user'} `;
+    
     if (userContext?.field) {
       systemPrompt += `in the field of ${userContext.field}. `;
     }
-    
-    // Add length-specific instructions
+
+    // Add specific instructions based on summary length
     switch(userContext?.summaryLength) {
       case 'concise':
-        systemPrompt += "Create a very brief, focused summary highlighting only the most crucial points. ";
+        systemPrompt += "Create a very focused and brief summary that captures only the most essential points. Use bullet points for key takeaways and keep explanations minimal. ";
         break;
       case 'detailed':
-        systemPrompt += "Create a comprehensive, detailed summary that captures all significant points and nuances. ";
+        systemPrompt += "Create a comprehensive and thorough summary that includes all significant points, supporting details, and nuanced explanations. Use clear headings and detailed bullet points to organize the information hierarchically. ";
         break;
       default: // balanced
-        systemPrompt += "Create a balanced summary that captures the main points while maintaining good context. ";
+        systemPrompt += "Create a well-balanced summary that captures main points and important context. Use a mix of overview sections and specific details, organized with clear headings and concise bullet points. ";
     }
 
     if (userContext?.topics) {
       systemPrompt += `Pay special attention to these topics: ${userContext.topics}. `;
     }
 
+    if (userContext?.ai_preferences) {
+      systemPrompt += `Focus on these aspects: ${userContext.ai_preferences.join(', ')}. `;
+    }
+
+    systemPrompt += "Format the summary with clear headings, bullet points for key information, and maintain a professional tone. For important quotes or data, include them in a structured way.";
+
     console.log('Sending to GPT for summarization:', {
       systemPromptLength: systemPrompt.length,
       transcriptionLength: transcription.length,
+      summaryLength: userContext?.summaryLength,
       timestamp: new Date().toISOString()
     });
 
@@ -102,9 +110,10 @@ serve(async (req) => {
         model: 'gpt-4o-mini',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Please summarize this transcription: ${transcription}` }
+          { role: 'user', content: `Please summarize this transcription with clear sections and bullet points: ${transcription}` }
         ],
         max_tokens: 1000,
+        temperature: 0.7
       })
     });
 
