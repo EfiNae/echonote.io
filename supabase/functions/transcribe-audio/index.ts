@@ -20,105 +20,82 @@ function logMemoryUsage(stage: string) {
   });
 }
 
-function isValidBase64(str: string): boolean {
-  // First, remove any whitespace
-  str = str.trim();
-  // Check if the string length is valid (multiple of 4)
-  if (str.length % 4 !== 0) {
-    console.log('Invalid base64 length:', str.length);
-    return false;
-  }
-  // Check if the string contains only valid base64 characters
-  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(str)) {
-    console.log('Invalid base64 characters detected');
-    return false;
-  }
-  return true;
-}
-
 async function processBase64Audio(base64String: string): Promise<Uint8Array> {
   console.log('Starting base64 processing');
-  console.log('Input string length:', base64String.length);
   
-  // Remove data URL prefix if present
-  let base64Data = base64String;
-  if (base64String.includes('base64,')) {
-    console.log('Data URL prefix detected, removing...');
-    base64Data = base64String.split('base64,')[1];
-  }
-
-  // Clean the base64 string
-  base64Data = base64Data.trim();
-  console.log('Cleaned base64 length:', base64Data.length);
-
-  if (!isValidBase64(base64Data)) {
-    throw new Error('Invalid base64 string format');
-  }
-
-  const chunkSize = 256 * 1024; // Process 256KB at a time
-  const totalChunks = Math.ceil(base64Data.length / chunkSize);
-  console.log('Processing in chunks:', { chunkSize, totalChunks });
-
-  const chunks: Uint8Array[] = [];
-  let position = 0;
-  let totalSize = 0;
-
   try {
-    while (position < base64Data.length) {
-      const chunk = base64Data.slice(position, position + chunkSize);
+    // Check if the base64 string starts with a data URL prefix
+    if (base64String.includes(';base64,')) {
+      console.log('Data URL prefix detected, removing...');
+      const parts = base64String.split(';base64,');
+      if (parts.length !== 2) {
+        throw new Error('Invalid base64 data URL format');
+      }
+      base64String = parts[1];
+    }
+
+    // Clean up any whitespace or line breaks
+    base64String = base64String.replace(/[\n\r\s]/g, '');
+    
+    console.log('Base64 string length:', base64String.length);
+    console.log('Base64 sample (first 100 chars):', base64String.substring(0, 100));
+
+    // Ensure proper padding
+    const padding = base64String.length % 4;
+    if (padding) {
+      base64String = base64String.padEnd(base64String.length + (4 - padding), '=');
+    }
+
+    // Process in smaller chunks to avoid memory issues
+    const chunkSize = 16384; // 16KB chunks
+    const totalChunks = Math.ceil(base64String.length / chunkSize);
+    console.log(`Processing base64 in ${totalChunks} chunks`);
+
+    const chunks: Uint8Array[] = [];
+    let totalSize = 0;
+
+    for (let i = 0; i < totalChunks; i++) {
+      const start = i * chunkSize;
+      const end = Math.min(start + chunkSize, base64String.length);
+      const chunk = base64String.slice(start, end);
       
-      // Add padding if necessary
-      const padding = chunk.length % 4;
-      const paddedChunk = padding ? 
-        chunk.padEnd(chunk.length + (4 - padding), '=') : 
-        chunk;
-
-      console.log(`Processing chunk ${Math.floor(position / chunkSize) + 1}/${totalChunks}`, {
-        chunkLength: chunk.length,
-        paddedLength: paddedChunk.length
-      });
-
       try {
-        const binaryChunk = Uint8Array.from(atob(paddedChunk), c => c.charCodeAt(0));
-        totalSize += binaryChunk.length;
+        const binaryChunk = atob(chunk);
+        const bytes = new Uint8Array(binaryChunk.length);
+        for (let j = 0; j < binaryChunk.length; j++) {
+          bytes[j] = binaryChunk.charCodeAt(j);
+        }
         
+        totalSize += bytes.length;
         if (totalSize > MAX_FILE_SIZE) {
           throw new Error(`File too large: ${Math.round(totalSize / 1024 / 1024)}MB`);
         }
-
-        chunks.push(binaryChunk);
-        position += chunkSize;
         
-        console.log('Chunk processed successfully', {
-          position,
-          totalSize: Math.round(totalSize / 1024) + 'KB'
-        });
+        chunks.push(bytes);
+        console.log(`Processed chunk ${i + 1}/${totalChunks}, size: ${bytes.length} bytes`);
       } catch (e) {
-        console.error('Error processing chunk:', {
-          position,
-          chunkLength: chunk.length,
-          paddedLength: paddedChunk.length,
-          error: e.message
-        });
-        throw new Error(`Failed to decode base64 chunk at position ${position}: ${e.message}`);
+        console.error(`Error processing chunk ${i + 1}:`, e);
+        console.log('Problematic chunk sample:', chunk.substring(0, 100));
+        throw new Error(`Failed to decode base64 chunk ${i + 1}: ${e.message}`);
       }
     }
 
-    console.log('All chunks processed successfully');
-    const finalBuffer = new Uint8Array(totalSize);
+    const result = new Uint8Array(totalSize);
     let offset = 0;
     for (const chunk of chunks) {
-      finalBuffer.set(chunk, offset);
+      result.set(chunk, offset);
       offset += chunk.length;
     }
 
-    console.log('Final buffer created', {
-      size: Math.round(finalBuffer.length / 1024) + 'KB'
+    console.log('Base64 processing complete', {
+      totalSize: `${Math.round(totalSize / 1024 / 1024)}MB`,
+      chunks: chunks.length
     });
-    return finalBuffer;
-  } catch (e) {
-    console.error('Error in processBase64Audio:', e);
-    throw e;
+
+    return result;
+  } catch (error) {
+    console.error('Error in processBase64Audio:', error);
+    throw error;
   }
 }
 
@@ -134,12 +111,9 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    console.log('Starting audio processing', {
-      dataLength: audioData.length,
-      hasUserContext: !!userContext
-    });
-
+    console.log('Starting transcription process');
     logMemoryUsage('before base64 processing');
+    
     const audioBuffer = await processBase64Audio(audioData);
     logMemoryUsage('after base64 processing');
 
@@ -201,7 +175,7 @@ serve(async (req) => {
     `;
 
     const completion = await openai.createChatCompletion({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4o-mini',
       messages: [
         {
           role: 'system',
@@ -244,4 +218,3 @@ serve(async (req) => {
     );
   }
 });
-
