@@ -109,14 +109,35 @@ serve(async (req) => {
         ? [userContext.topics]
         : []
 
+    console.log('User context prepared:', {
+      userType: userContext?.userType || 'general users',
+      topics: topics,
+      field: userContext?.field,
+      hasPreferences: Boolean(userContext?.ai_preferences)
+    })
+
     // Replace placeholders in the system prompt
     const systemPrompt = promptData.content
       .replace('{userType}', userContext?.userType || 'general users')
       .replace('{topics}', topics.join(', '))
 
-    console.log('Generating summary with system prompt')
+    console.log('Final system prompt to be sent to OpenAI:', {
+      originalPrompt: promptData.content,
+      finalPrompt: systemPrompt,
+      replacements: {
+        userType: userContext?.userType || 'general users',
+        topics: topics.join(', ')
+      }
+    })
 
     // Generate summary using GPT
+    console.log('Sending chat completion request to OpenAI with the following structure:', {
+      model: 'gpt-4o-mini',
+      messageCount: 2,
+      systemPromptLength: systemPrompt.length,
+      transcriptionLength: transcriptionResult.text.length
+    })
+
     const completion = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -139,7 +160,10 @@ serve(async (req) => {
     }
 
     const summary = await completion.json()
-    console.log('Summary generated successfully')
+    console.log('Summary generated successfully:', {
+      summaryLength: summary.choices[0].message.content.length,
+      responseTokens: summary.usage?.total_tokens
+    })
 
     return new Response(
       JSON.stringify({
@@ -159,3 +183,4 @@ serve(async (req) => {
     )
   }
 })
+
