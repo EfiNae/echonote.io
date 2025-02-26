@@ -1,141 +1,135 @@
 
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { Configuration, OpenAIApi } from 'https://esm.sh/openai@3.2.1'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-const generatePrompt = (userContext: any) => {
-  console.log('Generating prompt with user context:', userContext);
-  
-  const topicsArray = typeof userContext.topics === 'string' 
-    ? userContext.topics.split(',').map(t => t.trim())
-    : userContext.topics || [];
-  
-  console.log('Topics array:', topicsArray);
-
-  const basePrompt = userContext.userType === 'student'
-    ? "You are a professional note-taker for university students. Create clear, structured summaries that highlight key concepts, definitions, and examples from lectures."
-    : "You are a professional meeting summarizer. Create clear, structured summaries that capture key decisions, action items, and important discussion points.";
-
-  const contextPrompt = `Focus on topics related to ${userContext.field || 'general subjects'}${
-    topicsArray.length > 0 ? `, especially: ${topicsArray.join(', ')}` : ''
-  }.`;
-
-  const structurePrompt = `
-    Structure your response in the following format:
-    1. KEY POINTS: List the most important takeaways in bullet points
-    2. DETAILS: Provide a more detailed explanation of each key point
-    3. ACTION ITEMS/STUDY NOTES: List specific tasks, follow-ups, or study points
-    4. RELATED TOPICS: List related subjects or concepts mentioned
-    
-    Make sure each section is clearly labeled and separated. Use markdown-style formatting with headers and bullet points.`;
-
-  const finalPrompt = `${basePrompt} ${contextPrompt} ${structurePrompt}`;
-  
-  console.log('Generated prompt:', finalPrompt);
-  return finalPrompt;
-};
+}
 
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return new Response('ok', { headers: corsHeaders })
   }
 
   try {
     console.log('Starting transcribe-audio function');
-    const { audioData, userContext } = await req.json();
+    
+    const { audioData, userContext } = await req.json()
     
     if (!audioData) {
       console.error('No audio data provided');
-      throw new Error('No audio data provided');
+      throw new Error('No audio data provided')
     }
 
-    console.log('User context:', JSON.stringify(userContext));
-    console.log('Audio data length:', audioData.length);
+    console.log('User context received:', {
+      userType: userContext?.userType,
+      field: userContext?.field,
+      hasTopics: Boolean(userContext?.topics),
+      topicsCount: userContext?.topics?.length,
+      hasPreferences: Boolean(userContext?.ai_preferences),
+    });
 
     // Convert base64 to binary
+    console.log('Converting base64 to binary');
     const binaryAudio = Uint8Array.from(atob(audioData), c => c.charCodeAt(0));
-    console.log('Successfully converted base64 to binary, size:', binaryAudio.length);
+    const audioBlob = new Blob([binaryAudio], { type: 'audio/mpeg' });
 
     // Create form data for Whisper API
-    const formData = new FormData();
-    const audioBlob = new Blob([binaryAudio], { type: 'audio/mp3' });
-    formData.append('file', audioBlob, 'audio.mp3');
-    formData.append('model', 'whisper-1');
-    
-    console.log('Sending audio to Whisper API...');
+    console.log('Preparing form data for Whisper API');
+    const formData = new FormData()
+    formData.append('file', audioBlob, 'audio.mp3')
+    formData.append('model', 'whisper-1')
 
-    // Get transcription from Whisper API
+    // Initialize OpenAI
+    const configuration = new Configuration({
+      apiKey: Deno.env.get('OPENAI_API_KEY'),
+    })
+    const openai = new OpenAIApi(configuration)
+
+    console.log('Sending request to Whisper API');
     const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
+        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
       },
       body: formData,
-    });
+    })
 
     if (!whisperResponse.ok) {
       const errorText = await whisperResponse.text();
-      console.error('Whisper API error:', errorText);
-      throw new Error(`Whisper API error: ${errorText}`);
+      console.error('Whisper API error:', {
+        status: whisperResponse.status,
+        statusText: whisperResponse.statusText,
+        error: errorText
+      });
+      throw new Error(`Whisper API error: ${whisperResponse.status} - ${errorText}`);
     }
 
-    const { text: transcription } = await whisperResponse.json();
-    console.log('Transcription received:', transcription);
+    const transcriptionResult = await whisperResponse.json()
+    console.log('Transcription received from Whisper');
 
-    // Generate system prompt based on user context
-    const systemPrompt = generatePrompt(userContext);
-    console.log('System prompt for GPT:', systemPrompt);
-
-    // Get summary using GPT API
-    const gptResponse = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: transcription }
-        ],
-        temperature: 0.7,
-        max_tokens: 800
-      }),
-    });
-
-    if (!gptResponse.ok) {
-      const errorText = await gptResponse.text();
-      console.error('GPT API error:', errorText);
-      throw new Error(`GPT API error: ${errorText}`);
+    if (!transcriptionResult.text) {
+      console.error('No transcription text received');
+      throw new Error('No transcription text received from Whisper API')
     }
 
-    const gptResult = await gptResponse.json();
+    // Generate summary with GPT
+    console.log('Generating summary with GPT');
+    const prompt = `
+      As an AI assistant specializing in ${userContext?.field || 'general'} content for ${userContext?.userType || 'users'},
+      please provide a clear and structured summary of the following transcription.
+      Focus on key points and organize them with appropriate headers and bullet points.
+      ${userContext?.topics ? `Pay special attention to these topics: ${userContext.topics.join(', ')}` : ''}
+      
+      Transcription:
+      ${transcriptionResult.text}
+    `
+
+    const completion = await openai.createChatCompletion({
+      model: 'gpt-3.5-turbo',
+      messages: [
+        {
+          role: 'system',
+          content: 'You are a professional summarizer who creates clear, well-structured summaries.'
+        },
+        {
+          role: 'user',
+          content: prompt
+        }
+      ]
+    })
+
+    if (!completion.data.choices[0].message?.content) {
+      console.error('No summary generated by GPT');
+      throw new Error('Failed to generate summary')
+    }
+
     console.log('Summary generated successfully');
 
-    const summary = gptResult.choices[0].message.content;
-    console.log('Summary:', summary);
-
     return new Response(
-      JSON.stringify({ transcription, summary }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+      JSON.stringify({
+        transcription: transcriptionResult.text,
+        summary: completion.data.choices[0].message.content
+      }),
+      {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 200
+      }
+    )
 
   } catch (error) {
-    console.error('Error in transcribe-audio function:', error);
+    console.error('Error in transcribe-audio:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({
+        error: error.message || 'An unexpected error occurred'
+      }),
       {
-        status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        status: 500
       }
-    );
+    )
   }
-});
+})
+

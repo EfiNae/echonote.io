@@ -1,3 +1,4 @@
+
 import { Upload } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from '@/integrations/supabase/client';
@@ -18,6 +19,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    console.log('File upload started:', {
+      name: file.name,
+      type: file.type,
+      size: file.size
+    });
 
     if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
       toast({
@@ -42,6 +49,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     try {
       // For video files, we need to extract the audio
       if (file.type.startsWith('video/')) {
+        console.log('Processing video file to extract audio');
         const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
         const reader = new FileReader();
         
@@ -50,33 +58,38 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
             const arrayBuffer = reader.result as ArrayBuffer;
             const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
             const audioBlob = await convertAudioBufferToWav(audioBuffer);
+            console.log('Video audio extraction complete, processing audio');
             await processAudioFile(audioBlob);
           } catch (error: any) {
+            console.error('Error processing video file:', error);
             toast({
               variant: "destructive",
               title: "Error processing video file",
               description: error.message,
             });
+            setIsUploading(false);
           }
         };
         
         reader.readAsArrayBuffer(file);
       } else {
         // For audio files, process directly
+        console.log('Processing audio file directly');
         await processAudioFile(file);
       }
     } catch (error: any) {
+      console.error('File upload error:', error);
       toast({
         variant: "destructive",
         title: "Error processing file",
         description: error.message,
       });
-    } finally {
       setIsUploading(false);
     }
   };
 
   const convertAudioBufferToWav = async (audioBuffer: AudioBuffer): Promise<Blob> => {
+    console.log('Converting AudioBuffer to WAV format');
     const numOfChannels = audioBuffer.numberOfChannels;
     const length = audioBuffer.length * numOfChannels * 2;
     const buffer = new ArrayBuffer(44 + length);
@@ -116,10 +129,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       }
     }
 
+    console.log('WAV conversion complete');
     return new Blob([buffer], { type: 'audio/wav' });
   };
 
   const processAudioFile = async (audioFile: Blob) => {
+    console.log('Starting audio file processing');
     toast({
       title: "Processing file",
       description: "Your file is being transcribed and summarized...",
@@ -135,42 +150,65 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     reader.readAsDataURL(audioFile);
     
     const base64Audio = await base64Promise;
+    console.log('Audio file converted to base64');
 
-    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-      body: {
-        audioData: base64Audio,
-        userContext: {
-          userType: profile?.user_type,
-          field: profile?.field,
-          topics: profile?.topics || [],
-          ai_preferences: profile?.ai_preferences || {}
+    try {
+      console.log('Calling transcribe-audio function');
+      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+        body: {
+          audioData: base64Audio,
+          userContext: {
+            userType: profile?.user_type,
+            field: profile?.field,
+            topics: profile?.topics || [],
+            ai_preferences: profile?.ai_preferences || {}
+          }
         }
-      }
-    });
-
-    if (error) {
-      throw error;
-    }
-
-    if (data?.transcription && data?.summary) {
-      const { error: noteError } = await supabase
-        .from('notes')
-        .insert({
-          title: `File Note ${new Date().toLocaleString()}`,
-          content: data.transcription,
-          summary: data.summary,
-          type: 'audio' as const,
-          user_id: profile?.id
-        });
-
-      if (noteError) throw noteError;
-
-      toast({
-        title: "Note created!",
-        description: "Your file has been transcribed and summarized.",
       });
 
-      onClose();
+      if (error) {
+        console.error('Transcription error:', error);
+        throw error;
+      }
+
+      console.log('Transcription complete, processing response');
+
+      if (data?.transcription && data?.summary) {
+        console.log('Creating note with transcription and summary');
+        const { error: noteError } = await supabase
+          .from('notes')
+          .insert({
+            title: `File Note ${new Date().toLocaleString()}`,
+            content: data.transcription,
+            summary: data.summary,
+            type: 'audio' as const,
+            user_id: profile?.id,
+            file_type: audioFile.type
+          });
+
+        if (noteError) {
+          console.error('Note creation error:', noteError);
+          throw noteError;
+        }
+
+        toast({
+          title: "Note created!",
+          description: "Your file has been transcribed and summarized.",
+        });
+
+        onClose();
+      } else {
+        throw new Error('No transcription or summary received');
+      }
+    } catch (error: any) {
+      console.error('Error in processAudioFile:', error);
+      toast({
+        variant: "destructive",
+        title: "Error processing audio",
+        description: error.message,
+      });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -204,3 +242,4 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
+
