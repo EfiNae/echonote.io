@@ -6,7 +6,9 @@ import AudioRecorder from './notes/AudioRecorder';
 import FileUploader from './notes/FileUploader';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from "@/hooks/use-toast";
-import { Slider } from "@/components/ui/slider";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { SUMMARY_LENGTH_OPTIONS, SummaryLengthOption } from '@/types/notes';
 
 interface CreateNoteDialogProps {
   onClose: () => void;
@@ -16,10 +18,13 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
-  const [summaryLength, setSummaryLength] = useState(50); // Default to medium length
+  const [summaryLength, setSummaryLength] = useState<SummaryLengthOption>(SUMMARY_LENGTH_OPTIONS[1]); // Default to balanced
 
   const processRecording = async (audioUrl: string | null) => {
-    console.log('processRecording started with summary length:', summaryLength);
+    console.log('processRecording started with summary option:', {
+      value: summaryLength.value,
+      instruction: summaryLength.openaiInstruction
+    });
     console.log('Profile state:', { profile, isLoading: profileLoading });
     console.log('Audio URL state:', audioUrl);
     console.log('Processing state:', isProcessing);
@@ -84,7 +89,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
         field: profile.field,
         hasTopics: Boolean(profile.topics),
         hasPreferences: Boolean(profile.ai_preferences),
-        summaryLength
+        summaryLength: summaryLength.value,
+        summaryInstruction: summaryLength.openaiInstruction
       });
 
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
@@ -95,7 +101,8 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             field: profile.field,
             topics: profile.topics || [],
             ai_preferences: profile.ai_preferences || {},
-            summaryLength
+            summaryLength: summaryLength.value,
+            summaryInstruction: summaryLength.openaiInstruction
           }
         }
       });
@@ -117,7 +124,7 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
             summary: data.summary,
             type: 'audio',
             user_id: profile.id,
-            summary_length: summaryLength
+            summary_length: summaryLength.value
           }]);
 
         if (noteError) {
@@ -163,21 +170,31 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
           
           <div className="space-y-6">
             <div className="space-y-3">
-              <label className="text-sm font-medium text-gray-700">
+              <Label className="text-sm font-medium text-gray-700">
                 Summary Length
-              </label>
-              <Slider 
-                value={[summaryLength]}
-                onValueChange={(value) => setSummaryLength(value[0])}
-                min={10}
-                max={90}
-                step={10}
-                className="w-full"
-              />
-              <div className="flex justify-between text-sm text-gray-600">
-                <span>Concise</span>
-                <span>Detailed</span>
-              </div>
+              </Label>
+              <RadioGroup
+                value={summaryLength.value}
+                onValueChange={(value) => {
+                  const option = SUMMARY_LENGTH_OPTIONS.find(opt => opt.value === value);
+                  if (option) setSummaryLength(option);
+                }}
+                className="grid gap-4"
+              >
+                {SUMMARY_LENGTH_OPTIONS.map((option) => (
+                  <div key={option.value} className="flex items-start space-x-3">
+                    <RadioGroupItem value={option.value} id={option.value} />
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={option.value} className="font-medium">
+                        {option.label}
+                      </Label>
+                      <p className="text-sm text-muted-foreground">
+                        {option.description}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </RadioGroup>
             </div>
 
             <AudioRecorder

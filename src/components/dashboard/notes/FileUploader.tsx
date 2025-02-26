@@ -1,7 +1,7 @@
 
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
-import { UserProfile } from '@/types/notes';
+import { UserProfile, SummaryLengthOption } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, handleFileTranscription, createNote } from '@/services/fileUploadService';
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ interface FileUploaderProps {
   isProcessing: boolean;
   isRecording: boolean;
   onClose: () => void;
-  summaryLength: number;
+  summaryLength: SummaryLengthOption;
 }
 
 const FileUploader = ({ profile, isProcessing, isRecording, onClose, summaryLength }: FileUploaderProps) => {
@@ -77,8 +77,13 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose, summaryLeng
     setIsUploading(true);
 
     try {
-      const { transcription, summary } = await handleFileTranscription(selectedFile, profile!);
-      await createNote(profile!, transcription, summary, selectedFile.type);
+      console.log('Starting file upload with summary option:', {
+        value: summaryLength.value,
+        instruction: summaryLength.openaiInstruction
+      });
+
+      const { transcription, summary } = await handleFileTranscription(selectedFile, profile!, summaryLength);
+      await createNote(profile!, transcription, summary, selectedFile.type, summaryLength.value);
 
       toast({
         title: "Note created!",
