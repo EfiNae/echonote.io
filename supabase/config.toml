@@ -1,26 +1,17 @@
 
 [functions.transcribe-audio]
 verify_jwt = false
-
-[functions.transcribe-audio.deploy]
 memory_size = 1024
 max_duration = 540
 
 [functions.get-recording]
 verify_jwt = false
-
-[functions.get-recording.deploy]
 memory_size = 256
 
 [functions.save-audio-chunk]
 verify_jwt = false
-
-[functions.save-audio-chunk.deploy]
 memory_size = 256
 
 [functions.check-prompts]
 verify_jwt = false
-
-[functions.check-prompts.deploy]
 memory_size = 256
-
