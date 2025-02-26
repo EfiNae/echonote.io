@@ -36,6 +36,11 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
       
       const base64Audio = await base64Promise;
 
+      toast({
+        title: "Processing audio",
+        description: "Your recording is being transcribed and summarized...",
+      });
+
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
         body: {
           audioData: base64Audio,
