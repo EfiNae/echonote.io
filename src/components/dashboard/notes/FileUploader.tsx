@@ -17,6 +17,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [isUploading, setIsUploading] = useState(false);
   const [conversionProgress, setConversionProgress] = useState<number | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [processingStage, setProcessingStage] = useState<string | null>(null);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -58,6 +59,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (!file || !profile) return;
 
     setErrorDetails(null);
+    setProcessingStage(null);
     
     console.log('File upload started:', {
       name: file.name,
@@ -73,6 +75,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     try {
       const isMp3 = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
       
+      setProcessingStage(isMp3 ? "Preparing audio file..." : "Converting to MP3 format...");
       toast({
         title: "Processing file",
         description: isMp3 
@@ -84,15 +87,20 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       const progressInterval = setInterval(() => {
         setConversionProgress(prev => {
           if (prev === null) return 10;
-          return prev >= 90 ? 90 : prev + 10;
+          // Don't go past 90% until we're actually done
+          return prev >= 90 ? 90 : prev + 5;
         });
-      }, 3000);
+      }, 2000);
 
       try {
+        // Start file processing
+        setProcessingStage("Uploading to conversion service...");
+        
         const { transcription, summary } = await handleFileTranscription(file, profile);
         
         clearInterval(progressInterval);
         setConversionProgress(100);
+        setProcessingStage("Creating note...");
         
         await createNote(profile, transcription, summary, file.type);
 
@@ -119,6 +127,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         // Set detailed error for display
         setErrorDetails(errorMessage);
         setConversionProgress(null);
+        setProcessingStage("Error occurred");
         
         toast({
           variant: "destructive",
@@ -153,8 +162,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           </div>
           <p className="text-xs text-gray-500 mt-1 text-center">
             {errorDetails 
-              ? 'Conversion failed' 
-              : (conversionProgress < 100 ? 'Converting file...' : 'Conversion complete!')}
+              ? 'Processing failed' 
+              : (processingStage || (conversionProgress < 100 ? 'Processing file...' : 'Processing complete!'))}
           </p>
         </div>
       )}
