@@ -16,22 +16,10 @@ export const transcribeAudio = async (
   });
 
   try {
-    // We still send the user profile but it won't be used for summarization
-    // This way we can easily revert back if needed
-    const userContext = {
-      userType: profile.user_type,
-      field: profile.field,
-      topics: profile.topics,
-      ai_preferences: profile.ai_preferences || {}
-    };
-
-    console.log('Sending user context (will not be used for summary):', JSON.stringify(userContext, null, 2));
-    console.log('System will use prompt from system_prompts table instead');
-
+    // We no longer need to send user context as it's not used
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: processedBase64,
-        userContext, // Still sending it for logging and easy reverting
         fileType: processMimeType,
         originalMimeType: originalMimeType,
         estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
