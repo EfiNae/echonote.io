@@ -28,14 +28,14 @@ export const handleFileTranscription = async (
   const isMp3File = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
   
   let processedBase64: string;
-  let processMimeType: string = file.type;
+  let processMimeType: string = 'audio/mpeg'; // Default to MP3 output format
   
   if (isAudioFile || isVideoFile) {
     try {
-      console.log('Processing file through convert-audio function...');
+      console.log('Getting signed URLs from convert-audio function...');
       
-      // Just pass through the edge function
-      const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
+      // Get signed URLs for CloudConvert
+      const { data: signedUrlData, error: urlError } = await supabase.functions.invoke('convert-audio', {
         body: {
           fileData: base64File,
           fileName: file.name,
@@ -43,26 +43,101 @@ export const handleFileTranscription = async (
         }
       });
 
-      if (conversionError) {
-        console.error('Conversion service error:', conversionError);
-        throw new Error(`Error calling conversion service: ${conversionError.message || 'Unknown error'}`);
+      if (urlError) {
+        console.error('Error getting signed URLs:', urlError);
+        throw new Error(`Error getting signed URLs: ${urlError.message || 'Unknown error'}`);
       }
 
-      if (!conversionData || !conversionData.convertedFile) {
-        console.error('Invalid response from conversion service:', conversionData);
-        throw new Error('No converted file received from service');
+      if (!signedUrlData || !signedUrlData.importUrl || !signedUrlData.exportUrl) {
+        console.error('Invalid response from convert-audio service:', signedUrlData);
+        throw new Error('Invalid signed URLs received');
       }
 
-      processedBase64 = conversionData.convertedFile;
-      processMimeType = conversionData.mimeType || file.type;
+      console.log('Signed URLs received:', {
+        importUrl: signedUrlData.importUrl ? 'Valid' : 'Invalid',
+        exportUrl: signedUrlData.exportUrl ? 'Valid' : 'Invalid',
+        expiresAt: signedUrlData.expiresAt
+      });
+
+      // Create file blob from base64
+      const base64Data = signedUrlData.fileData;
+      const fileBlob = base64ToBlob(base64Data, file.type);
       
-      console.log('File processed through convert-audio:', {
+      // Upload to CloudConvert import URL
+      console.log('Uploading to CloudConvert import URL...');
+      const formData = new FormData();
+      formData.append('file', fileBlob, file.name);
+      
+      const uploadResponse = await fetch(signedUrlData.importUrl, {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!uploadResponse.ok) {
+        const uploadErrorText = await uploadResponse.text();
+        console.error('CloudConvert upload error:', uploadErrorText);
+        throw new Error(`CloudConvert upload failed: ${uploadErrorText}`);
+      }
+      
+      const uploadResult = await uploadResponse.json();
+      console.log('File uploaded to CloudConvert successfully:', uploadResult);
+      
+      // Start conversion using export URL
+      console.log('Starting conversion using export URL...');
+      const exportResponse = await fetch(signedUrlData.exportUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          input: uploadResult.id
+        })
+      });
+      
+      if (!exportResponse.ok) {
+        const exportErrorText = await exportResponse.text();
+        console.error('CloudConvert export error:', exportErrorText);
+        throw new Error(`CloudConvert export failed: ${exportErrorText}`);
+      }
+      
+      const exportResult = await exportResponse.json();
+      console.log('Conversion started:', exportResult);
+      
+      if (!exportResult.data || !exportResult.data.result || !exportResult.data.result.files || !exportResult.data.result.files.length) {
+        throw new Error('No output files received from CloudConvert');
+      }
+      
+      // Get the output file URL
+      const outputFileUrl = exportResult.data.result.files[0].url;
+      
+      if (!outputFileUrl) {
+        throw new Error('No output file URL received');
+      }
+      
+      console.log('Downloading converted file from:', outputFileUrl);
+      
+      // Download the converted file
+      const downloadResponse = await fetch(outputFileUrl);
+      if (!downloadResponse.ok) {
+        throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
+      }
+      
+      // Convert to base64
+      const convertedBlob = await downloadResponse.blob();
+      processedBase64 = await blobToBase64(convertedBlob);
+      
+      // Remove data URL prefix if present
+      if (processedBase64.includes('base64,')) {
+        processedBase64 = processedBase64.split('base64,')[1];
+      }
+      
+      console.log('File converted successfully:', {
         processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
         mimeType: processMimeType
       });
     } catch (error: any) {
-      console.error('Error in file processing:', error);
-      throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
+      console.error('Error in file conversion:', error);
+      throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
     }
   } else {
     throw new Error(`Unsupported file type: ${file.type}. Please upload an audio or video file.`);
@@ -115,6 +190,7 @@ export const handleFileTranscription = async (
   }
 };
 
+// Helper function to convert File to base64
 const fileToBase64 = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -125,6 +201,40 @@ const fileToBase64 = (file: File): Promise<string> => {
       reject(error);
     };
     reader.readAsDataURL(file);
+  });
+};
+
+// Helper function to convert base64 to Blob
+const base64ToBlob = (base64: string, type: string): Blob => {
+  const byteCharacters = atob(base64);
+  const byteArrays = [];
+  
+  for (let offset = 0; offset < byteCharacters.length; offset += 512) {
+    const slice = byteCharacters.slice(offset, offset + 512);
+    
+    const byteNumbers = new Array(slice.length);
+    for (let i = 0; i < slice.length; i++) {
+      byteNumbers[i] = slice.charCodeAt(i);
+    }
+    
+    const byteArray = new Uint8Array(byteNumbers);
+    byteArrays.push(byteArray);
+  }
+  
+  return new Blob(byteArrays, { type });
+};
+
+// Helper function to convert Blob to base64
+const blobToBase64 = (blob: Blob): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(reader.result as string);
+    };
+    reader.onerror = (error) => {
+      reject(error);
+    };
+    reader.readAsDataURL(blob);
   });
 };
 

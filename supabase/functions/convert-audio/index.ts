@@ -1,10 +1,44 @@
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+import { createHash, createHmac } from "https://deno.land/std@0.114.0/node/crypto.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+// CloudConvert configuration
+const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
+const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
+
+// Create a signed URL for CloudConvert
+function createSignedUrl(operation, settings, expiresAt) {
+  const payload = {
+    operation: operation,
+    settings: settings,
+    expires_at: expiresAt
+  };
+  
+  // Create URL-safe JSON string
+  const payloadString = JSON.stringify(payload);
+  const payloadBase64 = btoa(payloadString)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  
+  // Generate signature
+  const signature = createHmac("sha256", CLOUDCONVERT_SIGNING_SECRET)
+    .update(payloadBase64)
+    .digest("base64")
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  
+  return {
+    url: `https://api.cloudconvert.com/v2/signed/${payloadBase64}/${signature}`,
+    expires_at: expiresAt
+  };
 }
 
 serve(async (req) => {
@@ -44,13 +78,34 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Return the original file data without any conversion
+    // Create expiration time (10 minutes from now)
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    
+    // Define import URL signed parameters
+    const importSignedUrl = createSignedUrl('import/upload', {}, expiresAt);
+    
+    // Define export signed parameters - convert to MP3
+    const exportSignedUrl = createSignedUrl('export/url', {
+      input: 'import',
+      output_format: 'mp3',
+      audio_codec: 'mp3',
+      audio_bitrate: 192
+    }, expiresAt);
+    
+    console.log('CloudConvert signed URLs created:', {
+      importUrl: importSignedUrl.url ? 'Valid' : 'Invalid',
+      exportUrl: exportSignedUrl.url ? 'Valid' : 'Invalid',
+      expiresAt
+    });
+
     return new Response(
       JSON.stringify({
         success: true,
-        message: "File processed successfully",
-        convertedFile: base64Data,
-        mimeType: fileType || 'audio/mpeg'
+        message: "Signed URLs generated successfully",
+        importUrl: importSignedUrl.url,
+        exportUrl: exportSignedUrl.url,
+        expiresAt: expiresAt,
+        fileData: base64Data
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

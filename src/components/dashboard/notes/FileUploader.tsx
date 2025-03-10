@@ -72,26 +72,27 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     try {
       // Provide clear feedback to user on current stage
-      setProcessingStage("Processing audio file...");
+      setProcessingStage("Converting file to MP3...");
       
       toast({
         title: "Processing file",
-        description: "Your file is being processed for transcription...",
+        description: "Your file is being converted to MP3 format...",
       });
 
       try {
         // Process the file
+        setProcessingStage("Transcribing audio...");
         const { transcription, summary } = await handleFileTranscription(file, profile);
         
         setProcessingStage("Creating note...");
         
-        await createNote(profile, transcription, summary, file.type);
+        await createNote(profile, transcription, summary, "audio/mpeg"); // Always MP3 after conversion
         
         setProcessingStage("Complete!");
 
         toast({
           title: "Note created!",
-          description: "Your file has been transcribed and summarized.",
+          description: "Your file has been converted, transcribed and summarized.",
         });
 
         // Wait a moment to show the completion state before closing
