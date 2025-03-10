@@ -68,7 +68,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (!validateFile(file)) return;
 
     setIsUploading(true);
-    setConversionProgress(0);
+    setConversionProgress(10); // Start with initial progress
 
     try {
       const isMp3 = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
@@ -86,39 +86,48 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           if (prev === null) return 10;
           return prev >= 90 ? 90 : prev + 10;
         });
-      }, 2000);
+      }, 3000);
 
-      const { transcription, summary } = await handleFileTranscription(file, profile);
-      
-      clearInterval(progressInterval);
-      setConversionProgress(100);
-      
-      await createNote(profile, transcription, summary, file.type);
+      try {
+        const { transcription, summary } = await handleFileTranscription(file, profile);
+        
+        clearInterval(progressInterval);
+        setConversionProgress(100);
+        
+        await createNote(profile, transcription, summary, file.type);
 
-      toast({
-        title: "Note created!",
-        description: "Your file has been transcribed and summarized.",
-      });
+        toast({
+          title: "Note created!",
+          description: "Your file has been transcribed and summarized.",
+        });
 
-      onClose();
-    } catch (error: any) {
-      console.error('Error processing file:', error);
-      
-      // Set detailed error for display
-      setErrorDetails(error.message || "An unexpected error occurred");
-      
-      toast({
-        variant: "destructive",
-        title: "Error processing file",
-        description: "Check the detailed error message below for more information.",
-      });
+        onClose();
+      } catch (error: any) {
+        clearInterval(progressInterval);
+        console.error('Error processing file:', error);
+        
+        // Extract the detailed error message
+        let errorMessage = error.message || "An unexpected error occurred";
+        
+        // Try to extract more detailed error from nested structure if available
+        if (error.error?.message) {
+          errorMessage = error.error.message;
+        } else if (typeof error.error === 'string') {
+          errorMessage = error.error;
+        }
+        
+        // Set detailed error for display
+        setErrorDetails(errorMessage);
+        setConversionProgress(null);
+        
+        toast({
+          variant: "destructive",
+          title: "Error processing file",
+          description: "Check the detailed error message below for more information.",
+        });
+      }
     } finally {
       setIsUploading(false);
-      
-      // Don't reset progress on error to maintain state for user
-      if (!errorDetails) {
-        setConversionProgress(null);
-      }
       
       // Clear the input so the user can select the same file again if needed
       const fileInput = document.getElementById('file-upload') as HTMLInputElement;
@@ -151,9 +160,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       )}
       
       {errorDetails && (
-        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700">
+        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
           <p className="font-semibold">Error details:</p>
-          <p className="break-words">{errorDetails}</p>
+          <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
         </div>
       )}
       

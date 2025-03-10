@@ -84,40 +84,45 @@ export const handleFileTranscription = async (
     mimeType: processMimeType
   });
 
-  const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-    body: {
-      audioData: processedBase64,
-      userContext: {
-        userType: profile.user_type,
-        field: profile.field,
-        topics: profile.topics || [],
-        ai_preferences: profile.ai_preferences || {}
-      },
-      fileType: processMimeType,
-      originalMimeType: file.type,
-      estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+  try {
+    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+      body: {
+        audioData: processedBase64,
+        userContext: {
+          userType: profile.user_type,
+          field: profile.field,
+          topics: profile.topics || [],
+          ai_preferences: profile.ai_preferences || {}
+        },
+        fileType: processMimeType,
+        originalMimeType: file.type,
+        estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+      }
+    });
+
+    if (error) {
+      console.error('Transcription service error:', error);
+      throw error;
     }
-  });
 
-  if (error) {
-    console.error('Transcription service error:', error);
-    throw error;
+    if (!data?.transcription || !data?.summary) {
+      console.error('Invalid response from transcription service:', data);
+      throw new Error('No transcription or summary received from service');
+    }
+
+    console.log('Transcription complete', {
+      transcriptionLength: data.transcription.length,
+      summaryLength: data.summary.length
+    });
+
+    return {
+      transcription: data.transcription,
+      summary: data.summary
+    };
+  } catch (error: any) {
+    console.error('Error in transcription step:', error);
+    throw new Error(`Transcription failed: ${error.message}`);
   }
-
-  if (!data?.transcription || !data?.summary) {
-    console.error('Invalid response from transcription service:', data);
-    throw new Error('No transcription or summary received from service');
-  }
-
-  console.log('Transcription complete', {
-    transcriptionLength: data.transcription.length,
-    summaryLength: data.summary.length
-  });
-
-  return {
-    transcription: data.transcription,
-    summary: data.summary
-  };
 };
 
 const fileToBase64 = (file: File): Promise<string> => {

@@ -28,15 +28,28 @@ serve(async (req) => {
     
     const { fileData, fileName, fileType } = body || {};
     
-    console.log('Processing file request:', {
-      fileName: fileName || 'unnamed',
-      fileType: fileType || 'unknown',
-      fileDataLength: fileData ? fileData.length : 'missing'
-    });
-
     if (!fileData) {
+      console.error('No file data provided in request');
       throw new Error('No file data provided');
     }
+
+    if (!fileName) {
+      console.error('No file name provided in request');
+      // Use a default name if missing
+      body.fileName = 'audio-file.mp4';
+    }
+
+    if (!fileType) {
+      console.error('No file type provided in request');
+      // Use a default type if missing
+      body.fileType = 'audio/mp4';
+    }
+    
+    console.log('Processing file request:', {
+      fileName: body.fileName || 'unnamed',
+      fileType: body.fileType || 'unknown',
+      fileDataLength: fileData ? fileData.length : 'missing'
+    });
 
     // Clean the base64 string (remove data URL prefix if present)
     const base64Data = fileData.includes('base64,') 
@@ -57,12 +70,14 @@ serve(async (req) => {
     let importData;
 
     try {
+      console.log('Sending request to CloudConvert import/upload endpoint');
       importResponse = await fetch('https://api.cloudconvert.com/v2/import/upload', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json'
-        }
+        },
+        body: JSON.stringify({}) // Empty object required for proper request formatting
       });
       
       if (!importResponse.ok) {
@@ -72,9 +87,10 @@ serve(async (req) => {
       }
       
       importData = await importResponse.json();
-      console.log('Import job response:', JSON.stringify(importData));
+      console.log('Import job response received:', JSON.stringify(importData));
       
       if (!importData || !importData.data) {
+        console.error('Invalid import response structure:', importData);
         throw new Error('Invalid import response structure: missing data property');
       }
       
@@ -92,31 +108,49 @@ serve(async (req) => {
     
     try {
       // Convert base64 to a Blob
+      console.log('Converting base64 to binary data');
       const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
-      const blob = new Blob([binaryData], { type: fileType || 'application/octet-stream' });
+      
+      if (!binaryData || binaryData.length === 0) {
+        console.error('Failed to convert base64 to binary data');
+        throw new Error('Failed to process file data');
+      }
+      
+      console.log('Binary data created, length:', binaryData.length);
+      
+      const blob = new Blob([binaryData], { type: body.fileType || 'audio/mp4' });
+      console.log('Blob created, size:', blob.size);
       
       const uploadFormData = new FormData();
       
       // Add form parameters from the import response
-      if (importData.data.form && importData.data.form.parameters) {
+      if (importData.data.form && typeof importData.data.form.parameters === 'object') {
         console.log('Adding form parameters:', JSON.stringify(importData.data.form.parameters));
         for (const [key, value] of Object.entries(importData.data.form.parameters)) {
           if (value !== null && value !== undefined) {
             uploadFormData.append(key, value.toString());
           }
         }
+      } else {
+        console.warn('No form parameters found in import response');
       }
       
-      uploadFormData.append('file', blob, fileName || 'file');
+      // Ensure file field is correctly named as expected by the server
+      uploadFormData.append('file', blob, body.fileName || 'audio-file.mp4');
       
-      console.log('Uploading file to:', importData.data.url);
+      console.log('Uploading file to CloudConvert:', importData.data.url);
       uploadResponse = await fetch(importData.data.url, {
         method: 'POST',
         body: uploadFormData
       });
       
       if (!uploadResponse.ok) {
-        const errorText = await uploadResponse.text();
+        let errorText;
+        try {
+          errorText = await uploadResponse.text();
+        } catch (e) {
+          errorText = 'Unable to get error details';
+        }
         console.error('File upload error:', uploadResponse.status, errorText);
         throw new Error(`File upload failed: ${uploadResponse.status} ${errorText}`);
       }
@@ -131,7 +165,21 @@ serve(async (req) => {
     let convertData;
     
     try {
-      const inputFormat = fileType ? (fileType.split('/')[1] || 'mp4') : 'mp4';
+      // Determine input format from file type
+      let inputFormat = 'mp4'; // Default
+      if (body.fileType) {
+        const parts = body.fileType.split('/');
+        if (parts.length > 1) {
+          inputFormat = parts[1].toLowerCase();
+          // Handle common MIME type variations
+          if (inputFormat === 'mpeg') inputFormat = 'mp3';
+          if (inputFormat === 'x-m4a') inputFormat = 'm4a';
+          if (inputFormat === 'wav') inputFormat = 'wav';
+          if (inputFormat === 'x-wav') inputFormat = 'wav';
+          if (inputFormat === 'ogg') inputFormat = 'ogg';
+        }
+      }
+      
       console.log('Creating conversion task with input format:', inputFormat);
       
       const convertResponse = await fetch('https://api.cloudconvert.com/v2/convert', {
@@ -156,7 +204,12 @@ serve(async (req) => {
       });
       
       if (!convertResponse.ok) {
-        const errorText = await convertResponse.text();
+        let errorText;
+        try {
+          errorText = await convertResponse.text();
+        } catch (e) {
+          errorText = 'Unable to get error details';
+        }
         console.error('CloudConvert conversion error:', convertResponse.status, errorText);
         throw new Error(`CloudConvert conversion failed: ${convertResponse.status} ${errorText}`);
       }
