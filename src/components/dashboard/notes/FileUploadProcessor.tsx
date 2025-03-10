@@ -58,7 +58,8 @@ const FileUploadProcessor = ({
       // Check conversion status
       if (conversionStatus === 'failed' || conversionStatus === 'error') {
         toast({
-          variant: "warning",
+          // Change from "warning" to "default" with a distinct style
+          variant: "default",
           title: "Conversion issue",
           description: "There was an issue converting your file, but we'll try to process it anyway.",
           duration: 5000,
