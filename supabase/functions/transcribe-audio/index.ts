@@ -43,6 +43,9 @@ serve(async (req) => {
       throw new Error('OpenAI API key not configured');
     }
 
+    // Log user context for debugging
+    console.log('User context received:', JSON.stringify(userContext, null, 2));
+
     console.log('Processing audio transcription request:', {
       fileType: fileType || 'audio/mpeg',
       originalType: originalMimeType || 'unknown',
@@ -95,11 +98,21 @@ serve(async (req) => {
     const whisperResult = await whisperResponse.json();
     console.log('Transcription successful, text length:', whisperResult.text.length);
 
+    // Process topics correctly whether it's a string or an array
+    let topicsText = '';
+    if (userContext && userContext.topics) {
+      if (Array.isArray(userContext.topics)) {
+        topicsText = userContext.topics.join(', ');
+      } else if (typeof userContext.topics === 'string') {
+        topicsText = userContext.topics;
+      }
+    }
+
     // Prepare the system prompt for summarization
     const systemPrompt = userContext 
-      ? `You are an AI note-taking assistant designed to help ${userContext.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext.field}. 
+      ? `You are an AI note-taking assistant designed to help ${userContext.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext.field || 'their work'}. 
         Your task is to provide a clear, well-structured summary of the following transcription.
-        Focus specifically on ${userContext.topics ? userContext.topics.join(', ') : 'the main topics'}.
+        Focus specifically on ${topicsText || 'the main topics'}.
         Format your summary with proper headings, bullet points, and paragraphs.
         Include all key information, dates, numbers, and action items mentioned.`
       : `You are an AI note-taking assistant. Summarize the following transcription into clear, well-structured notes.

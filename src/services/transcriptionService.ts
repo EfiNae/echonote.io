@@ -15,15 +15,20 @@ export const transcribeAudio = async (
   });
 
   try {
+    // Ensure the user profile is properly structured for the edge function
+    const userContext = {
+      userType: profile.user_type,
+      field: profile.field,
+      topics: profile.topics, // This will be handled in the edge function now
+      ai_preferences: profile.ai_preferences || {}
+    };
+
+    console.log('Sending user context:', JSON.stringify(userContext, null, 2));
+
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: processedBase64,
-        userContext: {
-          userType: profile.user_type,
-          field: profile.field,
-          topics: profile.topics || [],
-          ai_preferences: profile.ai_preferences || {}
-        },
+        userContext,
         fileType: processMimeType,
         originalMimeType: originalMimeType,
         estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`

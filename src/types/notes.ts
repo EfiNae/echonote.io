@@ -26,8 +26,7 @@ export interface UserProfile {
   last_name?: string;
   user_type?: UserType;
   field?: string;
-  topics?: string;
+  topics?: string; // This is stored as a string in the database
   ai_preferences?: string[];
   onboarding_completed?: boolean;
 }
-
