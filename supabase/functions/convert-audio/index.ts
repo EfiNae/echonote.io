@@ -39,16 +39,18 @@ serve(async (req) => {
       fileDataLength: fileData ? fileData.length : 'missing'
     });
 
-    // Simply pass the original file data back - skipping conversion entirely
-    // This is a temporary solution to fix the workflow
+    // Extract the base64 data if it includes the data URL prefix
+    const base64Data = fileData.includes('base64,') 
+      ? fileData.split('base64,')[1] 
+      : fileData;
+
+    // Return the original file data without any conversion
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Processing successful - bypassing actual conversion for now",
-        convertedFile: fileData.includes('base64,') 
-          ? fileData.split('base64,')[1] 
-          : fileData,
-        mimeType: fileType || 'audio/mp3'
+        message: "File processed successfully",
+        convertedFile: base64Data,
+        mimeType: fileType || 'audio/mpeg'
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

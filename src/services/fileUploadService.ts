@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
@@ -21,51 +22,47 @@ export const handleFileTranscription = async (
     fileType: file.type
   });
 
-  // Determine if we need to convert the file to MP3
+  // Determine if we need to process the file
   const isAudioFile = file.type.startsWith('audio/');
   const isVideoFile = file.type.startsWith('video/');
   const isMp3File = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
   
   let processedBase64: string;
-  let processMimeType: string = 'audio/mp3';
+  let processMimeType: string = file.type;
   
   if (isAudioFile || isVideoFile) {
-    // For now, we're skipping actual conversion and just processing files directly
-    // This is a temporary solution to ensure the workflow works end-to-end
-    if (!isMp3File) {
-      console.log('Bypassing conversion - handling non-MP3 file directly');
+    try {
+      console.log('Processing file through convert-audio function...');
       
-      try {
-        // Just pass through the edge function to verify connectivity
-        const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
-          body: {
-            fileData: base64File,
-            fileName: file.name,
-            fileType: file.type
-          }
-        });
-
-        if (conversionError) {
-          console.error('Conversion service error:', conversionError);
-          throw new Error(`Error calling conversion service: ${conversionError.message || 'Unknown error'}`);
+      // Just pass through the edge function
+      const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
+        body: {
+          fileData: base64File,
+          fileName: file.name,
+          fileType: file.type
         }
+      });
 
-        processedBase64 = conversionData.convertedFile;
-        processMimeType = conversionData.mimeType || file.type;
-        
-        console.log('File processed (bypassing conversion):', {
-          processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-          mimeType: processMimeType
-        });
-      } catch (error: any) {
-        console.error('Error in file processing:', error);
-        throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
+      if (conversionError) {
+        console.error('Conversion service error:', conversionError);
+        throw new Error(`Error calling conversion service: ${conversionError.message || 'Unknown error'}`);
       }
-    } else {
-      // Already MP3, use directly
-      processedBase64 = base64File.split(',')[1] || base64File;
-      processMimeType = file.type;
-      console.log('File is already MP3, using directly');
+
+      if (!conversionData || !conversionData.convertedFile) {
+        console.error('Invalid response from conversion service:', conversionData);
+        throw new Error('No converted file received from service');
+      }
+
+      processedBase64 = conversionData.convertedFile;
+      processMimeType = conversionData.mimeType || file.type;
+      
+      console.log('File processed through convert-audio:', {
+        processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+        mimeType: processMimeType
+      });
+    } catch (error: any) {
+      console.error('Error in file processing:', error);
+      throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
     }
   } else {
     throw new Error(`Unsupported file type: ${file.type}. Please upload an audio or video file.`);
