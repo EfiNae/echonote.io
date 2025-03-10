@@ -10,8 +10,25 @@ export async function generateSummary(
     throw new Error('OpenAI API key not configured');
   }
 
-  // System prompt that focuses on actual content without user context
-  const systemPrompt = `You are an expert note-taking assistant designed to help professionals and students.
+  try {
+    console.log('Fetching system prompt from system_prompts table...');
+    const systemPrompt = await fetchSystemPrompt();
+    console.log(`System prompt fetched successfully. Length: ${systemPrompt.length} characters.`);
+    console.log('System prompt first 100 chars:', systemPrompt.substring(0, 100) + '...');
+
+    if (transcription.length > maxChunkLength) {
+      console.log(`Transcription is long (${transcription.length} chars), processing in chunks...`);
+      return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
+    }
+
+    console.log(`Processing transcription (${transcription.length} chars) in a single request...`);
+    return await getSingleSummary(transcription, systemPrompt);
+  } catch (error) {
+    console.error('Error in generateSummary:', error);
+    console.log('Falling back to default system prompt due to error');
+    
+    // Fallback to default system prompt if fetching fails
+    const defaultSystemPrompt = `You are an expert note-taking assistant designed to help professionals and students.
 
 Your task is to create a clear, well-structured summary of the following meeting or lecture transcription.
 
@@ -26,11 +43,51 @@ Key guidelines:
 
 Your summary should be comprehensive yet concise, capturing all essential information while eliminating redundancy.`;
 
-  if (transcription.length > maxChunkLength) {
-    return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
+    console.log('Using default system prompt instead');
+    
+    if (transcription.length > maxChunkLength) {
+      return await processSummaryInChunks(transcription, defaultSystemPrompt, maxChunkLength);
+    }
+    
+    return await getSingleSummary(transcription, defaultSystemPrompt);
+  }
+}
+
+// New function to fetch the system prompt from the system_prompts table
+async function fetchSystemPrompt(): Promise<string> {
+  console.log('Connecting to Supabase to fetch system prompt...');
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  
+  if (!supabaseUrl || !supabaseKey) {
+    throw new Error('Supabase credentials not configured');
   }
 
-  return await getSingleSummary(transcription, systemPrompt);
+  console.log('Making API request to fetch system prompt...');
+  const response = await fetch(`${supabaseUrl}/rest/v1/system_prompts?name=eq.summarization`, {
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': supabaseKey,
+      'Authorization': `Bearer ${supabaseKey}`
+    }
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('Failed to fetch system prompt:', errorText);
+    throw new Error(`Failed to fetch system prompt: ${response.status} ${response.statusText}`);
+  }
+
+  const prompts = await response.json();
+  
+  if (!prompts || prompts.length === 0) {
+    console.error('No system prompt found with name "summarization"');
+    throw new Error('System prompt "summarization" not found');
+  }
+
+  const prompt = prompts[0].content;
+  console.log(`Found system prompt with ID ${prompts[0].id}`);
+  return prompt;
 }
 
 async function processSummaryInChunks(
@@ -38,7 +95,7 @@ async function processSummaryInChunks(
   systemPrompt: string,
   maxChunkLength: number
 ): Promise<string> {
-  console.log('Transcription is long, processing in chunks');
+  console.log(`Processing in chunks with system prompt (length: ${systemPrompt.length})`);
   
   // Process in chunks with overlap
   const chunks = [];
@@ -50,13 +107,15 @@ async function processSummaryInChunks(
     startIndex += maxChunkLength - 500; // Overlap by 500 chars to maintain context
   }
   
+  console.log(`Divided transcription into ${chunks.length} chunks`);
+  
   const chunkSummaries = await Promise.all(
     chunks.map((chunk, i) => getChunkSummary(chunk, systemPrompt, i + 1, chunks.length))
   );
 
   // If we have multiple summaries, combine them
   if (chunkSummaries.length > 1) {
-    console.log('Combining multiple chunk summaries');
+    console.log('Combining multiple chunk summaries into a final summary');
     const combinedSummary = chunkSummaries.join("\n\n--- Next Section ---\n\n");
     return await getFinalSummary(combinedSummary, systemPrompt);
   }
@@ -70,14 +129,18 @@ async function getChunkSummary(
   chunkNumber: number,
   totalChunks: number
 ): Promise<string> {
-  console.log(`Processing chunk ${chunkNumber}/${totalChunks}`);
+  console.log(`Processing chunk ${chunkNumber}/${totalChunks} with system prompt`);
+  
+  // Add chunk-specific context to the system prompt
+  const enhancedSystemPrompt = `${systemPrompt}\n\nThis is part ${chunkNumber} of ${totalChunks} of a longer transcription.`;
   
   // Sending chat completion request to OpenAI with logging
-  console.log(`Sending chat completion request to OpenAI with the following structure: ${JSON.stringify({
+  console.log(`Sending chat completion request to OpenAI for chunk ${chunkNumber} with the following structure: ${JSON.stringify({
     model: "gpt-4o-mini",
     messageCount: 2,
-    systemPromptLength: systemPrompt.length,
-    transcriptionLength: chunk.length
+    systemPromptLength: enhancedSystemPrompt.length,
+    transcriptionLength: chunk.length,
+    timestamp: new Date().toISOString()
   }, null, 2)}`);
 
   const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -91,7 +154,7 @@ async function getChunkSummary(
       messages: [
         {
           role: "system",
-          content: `${systemPrompt}\n\nThis is part ${chunkNumber} of ${totalChunks} of a longer transcription.`
+          content: enhancedSystemPrompt
         },
         {
           role: "user", 
@@ -110,6 +173,7 @@ async function getChunkSummary(
   }
 
   const result = await chatResponse.json();
+  console.log(`Successfully received OpenAI response for chunk ${chunkNumber}, token usage:`, result.usage);
   return result.choices[0].message.content;
 }
 
@@ -117,7 +181,7 @@ async function getFinalSummary(
   combinedSummary: string,
   systemPrompt: string
 ): Promise<string> {
-  console.log(`Sending final summary request to OpenAI`);
+  console.log(`Sending final summary request to OpenAI with system prompt (length: ${systemPrompt.length})`);
 
   const finalPrompt = `${systemPrompt}\n\nYou have been given summaries from different parts of a longer transcription. Your task is to:
 1. Combine these into one cohesive, well-structured final summary
@@ -125,6 +189,13 @@ async function getFinalSummary(
 3. Ensure all major topics and decisions are included
 4. Organize content under descriptive headings that reflect the actual discussion
 5. Highlight action items and key decisions`;
+
+  console.log(`Sending final combination request to OpenAI at ${new Date().toISOString()} with the following structure: ${JSON.stringify({
+    model: "gpt-4o-mini",
+    messageCount: 2,
+    systemPromptLength: finalPrompt.length,
+    combinedSummaryLength: combinedSummary.length
+  }, null, 2)}`);
 
   const finalChatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -156,6 +227,7 @@ async function getFinalSummary(
   }
 
   const finalResult = await finalChatResponse.json();
+  console.log('Successfully received final summary from OpenAI, token usage:', finalResult.usage);
   return finalResult.choices[0].message.content;
 }
 
@@ -163,10 +235,10 @@ async function getSingleSummary(
   transcription: string,
   systemPrompt: string
 ): Promise<string> {
-  console.log('Processing transcription in a single request');
+  console.log(`Processing transcription as single request with system prompt (length: ${systemPrompt.length})`);
   
   // Improved logging for debugging
-  console.log(`Sending chat completion request to OpenAI with the following structure: ${JSON.stringify({
+  console.log(`Sending chat completion request to OpenAI at ${new Date().toISOString()} with the following structure: ${JSON.stringify({
     model: "gpt-4o-mini",
     messageCount: 2,
     systemPromptLength: systemPrompt.length,
@@ -203,5 +275,6 @@ async function getSingleSummary(
   }
 
   const result = await chatResponse.json();
+  console.log('Successfully received summary from OpenAI, token usage:', result.usage);
   return result.choices[0].message.content;
 }

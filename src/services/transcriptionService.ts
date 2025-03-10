@@ -11,7 +11,8 @@ export const transcribeAudio = async (
   console.log('Sending to transcription service', {
     base64Length: processedBase64.length,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-    mimeType: processMimeType
+    mimeType: processMimeType,
+    timestamp: new Date().toISOString()
   });
 
   try {
@@ -25,6 +26,7 @@ export const transcribeAudio = async (
     };
 
     console.log('Sending user context (will not be used for summary):', JSON.stringify(userContext, null, 2));
+    console.log('System will use prompt from system_prompts table instead');
 
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
@@ -48,7 +50,8 @@ export const transcribeAudio = async (
 
     console.log('Transcription complete', {
       transcriptionLength: data.transcription.length,
-      summaryLength: data.summary.length
+      summaryLength: data.summary.length,
+      timestamp: new Date().toISOString()
     });
 
     return {

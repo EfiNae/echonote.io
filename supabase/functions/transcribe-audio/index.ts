@@ -16,7 +16,7 @@ serve(async (req) => {
   }
 
   try {
-    console.log('transcribe-audio function invoked');
+    console.log('transcribe-audio function invoked at', new Date().toISOString());
     
     // Parse request body
     let body;
@@ -37,12 +37,14 @@ serve(async (req) => {
 
     // Log user context for debugging but we won't use it for summarization
     console.log('User context received but not used for summary:', JSON.stringify(userContext, null, 2));
+    console.log('Using system prompt from system_prompts table instead of user context');
 
     console.log('Processing audio transcription request:', {
       fileType: fileType || 'audio/mpeg',
       originalType: originalMimeType || 'unknown',
       userContextPresent: !!userContext,
-      estimatedSize: estimatedSize || 'unknown'
+      estimatedSize: estimatedSize || 'unknown',
+      timestamp: new Date().toISOString()
     });
 
     // Calculate base64 size
@@ -58,10 +60,15 @@ serve(async (req) => {
     console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
 
     // Get transcription from Whisper
+    console.log('Starting transcription with Whisper at', new Date().toISOString());
     const whisperResult = await transcribeWithWhisper(audioData, fileType);
+    console.log('Whisper transcription completed at', new Date().toISOString());
 
-    // Generate summary using OpenAI without user context
+    // Generate summary using OpenAI with system prompt (not user context)
+    console.log('Starting summary generation at', new Date().toISOString());
+    console.log('Using system prompt from system_prompts table for summary generation');
     const summary = await generateSummary(whisperResult.text);
+    console.log('Summary generation completed at', new Date().toISOString());
 
     return new Response(
       JSON.stringify({
@@ -77,7 +84,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: error.message || 'Unknown error'
+        error: error.message || 'Unknown error',
+        timestamp: new Date().toISOString()
       }),
       { 
         status: 500, 
