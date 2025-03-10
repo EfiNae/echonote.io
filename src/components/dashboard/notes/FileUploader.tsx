@@ -16,6 +16,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
   const [conversionProgress, setConversionProgress] = useState<number | null>(null);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -56,6 +57,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     const file = event.target.files?.[0];
     if (!file || !profile) return;
 
+    setErrorDetails(null);
+    
     console.log('File upload started:', {
       name: file.name,
       type: file.type,
@@ -100,14 +103,23 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       onClose();
     } catch (error: any) {
       console.error('Error processing file:', error);
+      
+      // Set detailed error for display
+      setErrorDetails(error.message || "An unexpected error occurred");
+      
       toast({
         variant: "destructive",
         title: "Error processing file",
-        description: error.message || "An unexpected error occurred",
+        description: "Check the detailed error message below for more information.",
       });
     } finally {
       setIsUploading(false);
-      setConversionProgress(null);
+      
+      // Don't reset progress on error to maintain state for user
+      if (!errorDetails) {
+        setConversionProgress(null);
+      }
+      
       // Clear the input so the user can select the same file again if needed
       const fileInput = document.getElementById('file-upload') as HTMLInputElement;
       if (fileInput) fileInput.value = '';
@@ -126,13 +138,22 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         <div className="mt-2">
           <div className="w-full bg-gray-200 rounded-full h-2.5">
             <div 
-              className="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" 
+              className={`h-2.5 rounded-full transition-all duration-300 ${errorDetails ? 'bg-red-500' : 'bg-indigo-600'}`}
               style={{ width: `${conversionProgress}%` }}
             ></div>
           </div>
           <p className="text-xs text-gray-500 mt-1 text-center">
-            {conversionProgress < 100 ? 'Converting file...' : 'Conversion complete!'}
+            {errorDetails 
+              ? 'Conversion failed' 
+              : (conversionProgress < 100 ? 'Converting file...' : 'Conversion complete!')}
           </p>
+        </div>
+      )}
+      
+      {errorDetails && (
+        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700">
+          <p className="font-semibold">Error details:</p>
+          <p className="break-words">{errorDetails}</p>
         </div>
       )}
       

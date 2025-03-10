@@ -16,29 +16,26 @@ serve(async (req) => {
   try {
     console.log('convert-audio function invoked')
     
-    const body = await req.json().catch(err => {
-      console.error('Error parsing request body:', err)
-      throw new Error('Invalid request body')
-    })
+    // Parse request body
+    let body;
+    try {
+      body = await req.json();
+      console.log('Request body successfully parsed');
+    } catch (err) {
+      console.error('Error parsing request body:', err);
+      throw new Error('Invalid request body format');
+    }
     
-    const { fileData, fileName, fileType } = body
+    const { fileData, fileName, fileType } = body || {};
     
-    console.log('Starting file conversion:', {
+    console.log('Processing file request:', {
       fileName: fileName || 'unnamed',
       fileType: fileType || 'unknown',
       fileDataLength: fileData ? fileData.length : 'missing'
-    })
+    });
 
     if (!fileData) {
-      throw new Error('No file data provided')
-    }
-
-    if (!fileName) {
-      console.warn('No file name provided, using default')
-    }
-
-    if (!fileType) {
-      console.warn('No file type provided, using default')
+      throw new Error('No file data provided');
     }
 
     // Clean the base64 string (remove data URL prefix if present)
@@ -47,204 +44,225 @@ serve(async (req) => {
       : fileData
     
     // Check API key availability
-    const apiKey = Deno.env.get('CLOUDCONVERT_API_KEY')
+    const apiKey = Deno.env.get('CLOUDCONVERT_API_KEY');
     if (!apiKey) {
-      console.error('CloudConvert API key not configured')
-      throw new Error('CloudConvert API key not configured')
+      console.error('CloudConvert API key not configured');
+      throw new Error('CloudConvert API key not configured');
     }
 
-    console.log('Creating a job using FileImport endpoint')
+    console.log('Creating import/upload job with CloudConvert API');
     
-    // Step 1: Get upload URL from CloudConvert
-    const importResponse = await fetch('https://api.cloudconvert.com/v2/import/upload', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+    // Step 1: Request upload URL from CloudConvert
+    let importResponse;
+    let importData;
+
+    try {
+      importResponse = await fetch('https://api.cloudconvert.com/v2/import/upload', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (!importResponse.ok) {
+        const errorText = await importResponse.text();
+        console.error('CloudConvert import request failed:', importResponse.status, errorText);
+        throw new Error(`CloudConvert import failed: ${importResponse.status} ${errorText}`);
       }
-    }).catch(err => {
-      console.error('Error getting upload URL:', err)
-      throw new Error(`Failed to get upload URL: ${err.message}`)
-    })
-    
-    if (!importResponse.ok) {
-      const errorText = await importResponse.text()
-      console.error('CloudConvert import endpoint error:', errorText)
-      throw new Error(`CloudConvert import failed: ${errorText}`)
-    }
-    
-    const importData = await importResponse.json()
-    console.log('Import job created successfully:', importData.data?.id || 'no ID returned')
-    
-    if (!importData.data || !importData.data.url || !importData.data.form) {
-      console.error('Invalid response from import endpoint:', JSON.stringify(importData))
-      throw new Error('Invalid response from import endpoint')
+      
+      importData = await importResponse.json();
+      console.log('Import job response:', JSON.stringify(importData));
+      
+      if (!importData || !importData.data) {
+        throw new Error('Invalid import response structure: missing data property');
+      }
+      
+      if (!importData.data.url || !importData.data.form) {
+        console.error('Import data missing required properties:', JSON.stringify(importData));
+        throw new Error('Import data missing url or form properties');
+      }
+    } catch (error) {
+      console.error('Error in import/upload step:', error);
+      throw new Error(`Failed to create import job: ${error.message}`);
     }
     
     // Step 2: Upload the file to the provided URL
-    // Convert base64 to a Blob
-    const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0))
-    const blob = new Blob([binaryData], { type: fileType || 'application/octet-stream' })
+    let uploadResponse;
     
-    const uploadFormData = new FormData()
-    
-    // Add form parameters from the import response
-    if (importData.data.form && importData.data.form.parameters) {
-      for (const [key, value] of Object.entries(importData.data.form.parameters)) {
-        if (value !== null && value !== undefined) {
-          uploadFormData.append(key, value.toString())
+    try {
+      // Convert base64 to a Blob
+      const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+      const blob = new Blob([binaryData], { type: fileType || 'application/octet-stream' });
+      
+      const uploadFormData = new FormData();
+      
+      // Add form parameters from the import response
+      if (importData.data.form && importData.data.form.parameters) {
+        console.log('Adding form parameters:', JSON.stringify(importData.data.form.parameters));
+        for (const [key, value] of Object.entries(importData.data.form.parameters)) {
+          if (value !== null && value !== undefined) {
+            uploadFormData.append(key, value.toString());
+          }
         }
       }
+      
+      uploadFormData.append('file', blob, fileName || 'file');
+      
+      console.log('Uploading file to:', importData.data.url);
+      uploadResponse = await fetch(importData.data.url, {
+        method: 'POST',
+        body: uploadFormData
+      });
+      
+      if (!uploadResponse.ok) {
+        const errorText = await uploadResponse.text();
+        console.error('File upload error:', uploadResponse.status, errorText);
+        throw new Error(`File upload failed: ${uploadResponse.status} ${errorText}`);
+      }
+      
+      console.log('File uploaded successfully:', uploadResponse.status);
+    } catch (error) {
+      console.error('Error in file upload step:', error);
+      throw new Error(`File upload failed: ${error.message}`);
     }
-    
-    uploadFormData.append('file', blob, fileName || 'file')
-    
-    console.log('Uploading file to CloudConvert...')
-    const uploadResponse = await fetch(importData.data.url, {
-      method: 'POST',
-      body: uploadFormData
-    }).catch(err => {
-      console.error('Error uploading file:', err)
-      throw new Error(`File upload failed: ${err.message}`)
-    })
-    
-    if (!uploadResponse.ok) {
-      const errorText = await uploadResponse.text()
-      console.error('File upload error:', errorText)
-      throw new Error(`File upload failed: ${errorText}`)
-    }
-    
-    console.log('File uploaded successfully')
     
     // Step 3: Create the conversion task
-    const inputFormat = fileType ? fileType.split('/')[1] : 'mp4'
-    console.log('Creating conversion task with input format:', inputFormat)
+    let convertData;
     
-    const convertResponse = await fetch('https://api.cloudconvert.com/v2/convert', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        import: {
-          id: importData.data.id
+    try {
+      const inputFormat = fileType ? (fileType.split('/')[1] || 'mp4') : 'mp4';
+      console.log('Creating conversion task with input format:', inputFormat);
+      
+      const convertResponse = await fetch('https://api.cloudconvert.com/v2/convert', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${apiKey}`,
+          'Content-Type': 'application/json'
         },
-        input_format: inputFormat,
-        output_format: 'mp3',
-        engine: 'ffmpeg',
-        options: {
-          audio_codec: 'mp3',
-          audio_bitrate: '128',
-          audio_channels: '2'
-        }
-      })
-    }).catch(err => {
-      console.error('Error creating conversion task:', err)
-      throw new Error(`CloudConvert conversion creation failed: ${err.message}`)
-    })
-    
-    if (!convertResponse.ok) {
-      const errorText = await convertResponse.text()
-      console.error('CloudConvert conversion error:', errorText)
-      throw new Error(`CloudConvert conversion failed: ${errorText}`)
+        body: JSON.stringify({
+          import: {
+            id: importData.data.id
+          },
+          input_format: inputFormat,
+          output_format: 'mp3',
+          engine: 'ffmpeg',
+          options: {
+            audio_codec: 'mp3',
+            audio_bitrate: '128',
+            audio_channels: '2'
+          }
+        })
+      });
+      
+      if (!convertResponse.ok) {
+        const errorText = await convertResponse.text();
+        console.error('CloudConvert conversion error:', convertResponse.status, errorText);
+        throw new Error(`CloudConvert conversion failed: ${convertResponse.status} ${errorText}`);
+      }
+      
+      convertData = await convertResponse.json();
+      console.log('Convert task response:', JSON.stringify(convertData));
+      
+      if (!convertData || !convertData.data || !convertData.data.id) {
+        console.error('Invalid conversion response structure:', JSON.stringify(convertData));
+        throw new Error('Invalid conversion task response structure');
+      }
+      
+      console.log('Conversion task created with ID:', convertData.data.id);
+    } catch (error) {
+      console.error('Error in conversion creation step:', error);
+      throw new Error(`CloudConvert conversion creation failed: ${error.message}`);
     }
-    
-    const convertData = await convertResponse.json()
-    if (!convertData.data || !convertData.data.id) {
-      console.error('Invalid conversion response:', JSON.stringify(convertData))
-      throw new Error('Invalid conversion task response')
-    }
-    
-    console.log('Conversion task created:', convertData.data.id)
     
     // Step 4: Wait for the conversion to complete
-    let isComplete = false
-    let attempts = 0
-    const maxAttempts = 30
-    let convertedFileUrl = null
+    let isComplete = false;
+    let attempts = 0;
+    const maxAttempts = 30;
+    let convertedFileUrl = null;
     
     while (!isComplete && attempts < maxAttempts) {
-      attempts++
+      attempts++;
       
-      await new Promise(resolve => setTimeout(resolve, 2000))
+      await new Promise(resolve => setTimeout(resolve, 2000));
       
-      console.log(`Checking task status, attempt ${attempts}...`)
-      const statusResponse = await fetch(`https://api.cloudconvert.com/v2/tasks/${convertData.data.id}`, {
-        headers: {
-          'Authorization': `Bearer ${apiKey}`
-        }
-      }).catch(err => {
-        console.warn(`Error checking task status (attempt ${attempts}):`, err)
-        return { ok: false }
-      })
+      console.log(`Checking task status, attempt ${attempts}/${maxAttempts}`);
       
-      if (!statusResponse.ok) {
-        console.warn(`Error checking task status (attempt ${attempts}):`, await statusResponse.text().catch(() => 'Unknown error'))
-        continue
-      }
-      
-      const statusData = await statusResponse.json().catch(err => {
-        console.warn(`Error parsing status response (attempt ${attempts}):`, err)
-        return null
-      })
-      
-      if (!statusData || !statusData.data) {
-        console.warn(`Invalid status response (attempt ${attempts})`)
-        continue
-      }
-      
-      console.log(`Conversion status (attempt ${attempts}):`, statusData.data.status)
-      
-      if (statusData.data.status === 'finished') {
-        isComplete = true
+      try {
+        const statusResponse = await fetch(`https://api.cloudconvert.com/v2/tasks/${convertData.data.id}`, {
+          headers: {
+            'Authorization': `Bearer ${apiKey}`
+          }
+        });
         
-        if (statusData.data.result && statusData.data.result.files && statusData.data.result.files.length > 0) {
-          convertedFileUrl = statusData.data.result.files[0].url
-          console.log('Conversion completed, result URL:', convertedFileUrl)
-        } else {
-          console.error('Conversion completed but no result file found:', JSON.stringify(statusData.data))
-          throw new Error('Conversion completed but no result file found')
+        if (!statusResponse.ok) {
+          console.warn(`Error checking task status (attempt ${attempts}):`, statusResponse.status);
+          continue;
         }
-      } else if (statusData.data.status === 'error') {
-        console.error('Conversion failed:', statusData.data.message || 'Unknown error')
-        throw new Error(`Conversion failed: ${statusData.data.message || 'Unknown error'}`)
+        
+        const statusData = await statusResponse.json();
+        
+        if (!statusData || !statusData.data) {
+          console.warn(`Invalid status response (attempt ${attempts})`);
+          continue;
+        }
+        
+        console.log(`Conversion status (attempt ${attempts}): ${statusData.data.status}`);
+        
+        if (statusData.data.status === 'finished') {
+          isComplete = true;
+          
+          if (statusData.data.result && statusData.data.result.files && statusData.data.result.files.length > 0) {
+            convertedFileUrl = statusData.data.result.files[0].url;
+            console.log('Conversion completed, result URL:', convertedFileUrl);
+          } else {
+            console.error('Conversion completed but no result file found:', JSON.stringify(statusData.data));
+            throw new Error('Conversion completed but no result file found');
+          }
+        } else if (statusData.data.status === 'error') {
+          console.error('Conversion failed:', statusData.data.message || 'Unknown error');
+          throw new Error(`Conversion failed: ${statusData.data.message || 'Unknown error'}`);
+        }
+      } catch (error) {
+        console.warn(`Error in status check (attempt ${attempts}):`, error.message);
+        // Continue checking instead of failing the entire process
       }
     }
     
     if (!convertedFileUrl) {
-      console.error(`Conversion timed out after ${attempts} attempts`)
-      throw new Error(`Conversion timed out after ${attempts} attempts`)
+      console.error(`Conversion timed out or failed after ${attempts} attempts`);
+      throw new Error(`Conversion timed out after ${attempts} attempts`);
     }
     
     // Step 5: Download the converted file
-    console.log('Downloading converted file')
+    let fileBuffer;
     
-    const fileResponse = await fetch(convertedFileUrl).catch(err => {
-      console.error('Error downloading converted file:', err)
-      throw new Error(`Failed to download converted file: ${err.message}`)
-    })
-    
-    if (!fileResponse.ok) {
-      console.error('Failed to download converted file:', await fileResponse.text().catch(() => 'Unknown error'))
-      throw new Error('Failed to download converted file')
+    try {
+      console.log('Downloading converted file from:', convertedFileUrl);
+      
+      const fileResponse = await fetch(convertedFileUrl);
+      
+      if (!fileResponse.ok) {
+        console.error('Failed to download converted file:', fileResponse.status);
+        throw new Error(`Failed to download converted file: ${fileResponse.status}`);
+      }
+      
+      fileBuffer = await fileResponse.arrayBuffer();
+      console.log('Downloaded file size:', fileBuffer.byteLength, 'bytes');
+    } catch (error) {
+      console.error('Error downloading converted file:', error);
+      throw new Error(`Failed to download converted file: ${error.message}`);
     }
-    
-    const fileBuffer = await fileResponse.arrayBuffer().catch(err => {
-      console.error('Error reading file buffer:', err)
-      throw new Error(`Failed to read converted file: ${err.message}`)
-    })
     
     // Step 6: Convert to base64 and return
-    let fileBase64
+    let fileBase64;
     try {
-      fileBase64 = btoa(String.fromCharCode(...new Uint8Array(fileBuffer)))
+      fileBase64 = btoa(String.fromCharCode(...new Uint8Array(fileBuffer)));
+      console.log('Conversion complete! Converted file to base64, length:', fileBase64.length);
     } catch (err) {
-      console.error('Error converting to base64:', err)
-      throw new Error(`Failed to convert file to base64: ${err.message}`)
+      console.error('Error converting to base64:', err);
+      throw new Error(`Failed to convert file to base64: ${err.message}`);
     }
-    
-    console.log('Conversion and download completed successfully, file size:', fileBuffer.byteLength)
     
     return new Response(
       JSON.stringify({
@@ -255,7 +273,7 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
   } catch (error) {
-    console.error('Error in convert-audio function:', error)
+    console.error('Error in convert-audio function:', error);
     return new Response(
       JSON.stringify({ 
         success: false, 

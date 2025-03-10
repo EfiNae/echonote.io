@@ -48,9 +48,19 @@ export const handleFileTranscription = async (
       throw new Error(`Failed to convert file: ${conversionError.message}`);
     }
 
-    if (!conversionData || !conversionData.success || !conversionData.convertedFile) {
+    if (!conversionData) {
+      console.error('Conversion failed: No data received');
+      throw new Error('Failed to convert file: No data received from conversion service');
+    }
+    
+    if (!conversionData.success) {
       console.error('Conversion failed:', conversionData);
-      throw new Error('Failed to convert file: No converted data received');
+      throw new Error(`Conversion failed: ${conversionData.error || 'Unknown error'}`);
+    }
+    
+    if (!conversionData.convertedFile) {
+      console.error('Conversion failed: No converted file received');
+      throw new Error('Conversion failed: No converted file received');
     }
 
     processedBase64 = conversionData.convertedFile;
@@ -96,7 +106,7 @@ export const handleFileTranscription = async (
 
   if (!data?.transcription || !data?.summary) {
     console.error('Invalid response from transcription service:', data);
-    throw new Error('No transcription or summary received');
+    throw new Error('No transcription or summary received from service');
   }
 
   console.log('Transcription complete', {
