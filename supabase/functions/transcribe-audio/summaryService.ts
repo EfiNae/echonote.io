@@ -28,16 +28,20 @@ export async function generateSummary(
     }
   }
 
-  // Prepare the system prompt for summarization
-  const systemPrompt = userContext 
-    ? `You are an AI note-taking assistant designed to help ${userContext.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext.field || 'their work'}. 
-      Your task is to provide a clear, well-structured summary of the following transcription.
-      Focus specifically on ${topicsText || 'the main topics'}.
-      Format your summary with proper headings, bullet points, and paragraphs.
-      Include all key information, dates, numbers, and action items mentioned.`
-    : `You are an AI note-taking assistant. Summarize the following transcription into clear, well-structured notes.
-      Format with proper headings, bullet points, and paragraphs.
-      Include all key information, dates, numbers, and action items mentioned.`;
+  // Enhanced system prompt with better guidance for natural summarization
+  const systemPrompt = `You are an expert note-taking assistant designed to help ${userContext?.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext?.field || 'their work'}.
+
+Your task is to create a clear, well-structured summary of the following meeting or lecture transcription.
+
+Key guidelines:
+1. Identify and organize the ACTUAL topics discussed in the transcription - do NOT force categorization into predefined topics.
+2. Extract the most important information, decisions, action items, and key points.
+3. Only mention topics that are genuinely present in the discussion.
+4. Format with proper headings, bullet points, and numbered lists for clarity.
+5. Maintain the original tone and terminology used in the meeting.
+${topicsText ? `6. Pay special attention to these topics if they appear: ${topicsText}` : ''}
+
+Your summary should be comprehensive yet concise, capturing all essential information while eliminating redundancy.`;
 
   if (transcription.length > maxChunkLength) {
     return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
@@ -85,6 +89,14 @@ async function getChunkSummary(
 ): Promise<string> {
   console.log(`Processing chunk ${chunkNumber}/${totalChunks}`);
   
+  // Sending chat completion request to OpenAI with logging
+  console.log(`Sending chat completion request to OpenAI with the following structure: ${JSON.stringify({
+    model: "gpt-4o-mini",
+    messageCount: 2,
+    systemPromptLength: systemPrompt.length,
+    transcriptionLength: chunk.length
+  }, null, 2)}`);
+
   const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -92,7 +104,7 @@ async function getChunkSummary(
       'Authorization': `Bearer ${OPENAI_API_KEY}`
     },
     body: JSON.stringify({
-      model: 'gpt-3.5-turbo-16k',
+      model: 'gpt-4o-mini',
       messages: [
         {
           role: "system",
@@ -122,6 +134,15 @@ async function getFinalSummary(
   combinedSummary: string,
   systemPrompt: string
 ): Promise<string> {
+  console.log(`Sending final summary request to OpenAI`);
+
+  const finalPrompt = `${systemPrompt}\n\nYou have been given summaries from different parts of a longer transcription. Your task is to:
+1. Combine these into one cohesive, well-structured final summary
+2. Eliminate any redundancy or repetition
+3. Ensure all major topics and decisions are included
+4. Organize content under descriptive headings that reflect the actual discussion
+5. Highlight action items and key decisions`;
+
   const finalChatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -129,18 +150,18 @@ async function getFinalSummary(
       'Authorization': `Bearer ${OPENAI_API_KEY}`
     },
     body: JSON.stringify({
-      model: 'gpt-3.5-turbo-16k',
+      model: 'gpt-4o-mini',
       messages: [
         {
           role: "system",
-          content: `${systemPrompt}\n\nYou have been given summaries from different parts of a longer transcription. Combine these into a cohesive, well-structured final summary with no redundancy.`
+          content: finalPrompt
         },
         {
           role: "user", 
           content: combinedSummary
         }
       ],
-      temperature: 0.5,
+      temperature: 0.4,
       max_tokens: 4000
     })
   });
@@ -161,6 +182,14 @@ async function getSingleSummary(
 ): Promise<string> {
   console.log('Processing transcription in a single request');
   
+  // Improved logging for debugging
+  console.log(`Sending chat completion request to OpenAI with the following structure: ${JSON.stringify({
+    model: "gpt-4o-mini",
+    messageCount: 2,
+    systemPromptLength: systemPrompt.length,
+    transcriptionLength: transcription.length
+  }, null, 2)}`);
+  
   const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -168,7 +197,7 @@ async function getSingleSummary(
       'Authorization': `Bearer ${OPENAI_API_KEY}`
     },
     body: JSON.stringify({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4o-mini',
       messages: [
         {
           role: "system",
@@ -180,7 +209,7 @@ async function getSingleSummary(
         }
       ],
       temperature: 0.3,
-      max_tokens: 2000
+      max_tokens: 4000
     })
   });
 
