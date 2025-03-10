@@ -1,9 +1,9 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
-import { extractAudioFromVideo, processAudioInChunks } from '@/utils/audioProcessing';
+import { processAudioInChunks } from '@/utils/audioProcessing';
 
-export const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB limit
+export const MAX_FILE_SIZE = 100 * 1024 * 1024; // Increased to 100MB since CloudConvert can handle larger files
 
 export const handleFileTranscription = async (
   file: File,
@@ -15,40 +15,74 @@ export const handleFileTranscription = async (
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
   });
 
-  let audioBlob: Blob;
-  
-  if (file.type.startsWith('video/')) {
-    console.log('Extracting audio from video file');
-    audioBlob = await extractAudioFromVideo(file);
-    console.log('Audio extraction complete', {
-      extractedSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
-      mimeType: audioBlob.type
-    });
-  } else {
-    audioBlob = file;
-  }
-
-  console.log('Processing audio file', {
-    blobSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
-    blobType: audioBlob.type
+  // Convert file to base64
+  const base64File = await fileToBase64(file);
+  console.log('File converted to base64:', {
+    base64Length: base64File.length,
+    fileName: file.name,
+    fileType: file.type
   });
 
-  const base64Audio = await processAudioInChunks(audioBlob);
+  // Check if we need to convert the file
+  const needsConversion = !file.type.includes('audio/mp3') && (file.type.startsWith('audio/') || file.type.startsWith('video/'));
+  
+  let processedBase64: string;
+  let processMimeType: string = 'audio/mp3';
+  
+  if (needsConversion) {
+    console.log('Converting file to MP3 using CloudConvert');
+    // Use CloudConvert to convert the file to MP3
+    const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
+      body: {
+        fileData: base64File,
+        fileName: file.name,
+        fileType: file.type
+      }
+    });
+
+    if (conversionError) {
+      console.error('Conversion error:', conversionError);
+      throw new Error(`Failed to convert file: ${conversionError.message}`);
+    }
+
+    if (!conversionData.success || !conversionData.convertedFile) {
+      console.error('Conversion failed:', conversionData);
+      throw new Error('Failed to convert file: No converted data received');
+    }
+
+    processedBase64 = conversionData.convertedFile;
+    processMimeType = conversionData.mimeType || 'audio/mp3';
+    
+    console.log('File converted successfully', {
+      processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+      mimeType: processMimeType
+    });
+  } else if (file.type === 'audio/mp3') {
+    // File is already MP3, just use it directly
+    processedBase64 = base64File.split(',')[1]; // Remove data URL prefix if present
+    console.log('File is already MP3, using directly');
+  } else {
+    throw new Error(`Unsupported file type: ${file.type}`);
+  }
 
   console.log('Sending to transcription service', {
-    base64Length: base64Audio.length,
-    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+    base64Length: processedBase64.length,
+    estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+    mimeType: processMimeType
   });
 
   const { data, error } = await supabase.functions.invoke('transcribe-audio', {
     body: {
-      audioData: base64Audio,
+      audioData: processedBase64,
       userContext: {
         userType: profile.user_type,
         field: profile.field,
         topics: profile.topics || [],
         ai_preferences: profile.ai_preferences || {}
-      }
+      },
+      fileType: processMimeType,
+      originalMimeType: file.type,
+      estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
     }
   });
 
@@ -71,6 +105,19 @@ export const handleFileTranscription = async (
     transcription: data.transcription,
     summary: data.summary
   };
+};
+
+const fileToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(reader.result as string);
+    };
+    reader.onerror = (error) => {
+      reject(error);
+    };
+    reader.readAsDataURL(file);
+  });
 };
 
 export const createNote = async (
@@ -109,4 +156,3 @@ export const createNote = async (
     throw error;
   }
 };
-

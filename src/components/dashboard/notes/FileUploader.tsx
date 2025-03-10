@@ -15,17 +15,19 @@ interface FileUploaderProps {
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [conversionProgress, setConversionProgress] = useState<number | null>(null);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
       toast({
         variant: "destructive",
         title: "File too large",
-        description: `Maximum file size is 25MB. Your file is ${Math.round(file.size / 1024 / 1024)}MB`,
+        description: `Maximum file size is ${Math.round(MAX_FILE_SIZE / 1024 / 1024)}MB. Your file is ${Math.round(file.size / 1024 / 1024)}MB`,
       });
       return false;
     }
 
+    // Accept both audio and video files that CloudConvert can process
     if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
       toast({
         variant: "destructive",
@@ -60,9 +62,29 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (!validateFile(file)) return;
 
     setIsUploading(true);
+    setConversionProgress(0);
 
     try {
+      toast({
+        title: "Processing file",
+        description: file.type.includes('audio/mp3') 
+          ? "Audio file is being prepared for transcription..." 
+          : "Converting your file to MP3 format...",
+      });
+
+      // Simulate progress for better user experience
+      const progressInterval = setInterval(() => {
+        setConversionProgress(prev => {
+          if (prev === null) return 10;
+          return prev >= 90 ? 90 : prev + 10;
+        });
+      }, 2000);
+
       const { transcription, summary } = await handleFileTranscription(file, profile);
+      
+      clearInterval(progressInterval);
+      setConversionProgress(100);
+      
       await createNote(profile, transcription, summary, file.type);
 
       toast({
@@ -80,6 +102,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       });
     } finally {
       setIsUploading(false);
+      setConversionProgress(null);
     }
   };
 
@@ -90,6 +113,21 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         isUploading={isUploading}
         onClick={() => document.getElementById('file-upload')?.click()}
       />
+      
+      {conversionProgress !== null && (
+        <div className="mt-2">
+          <div className="w-full bg-gray-200 rounded-full h-2.5">
+            <div 
+              className="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" 
+              style={{ width: `${conversionProgress}%` }}
+            ></div>
+          </div>
+          <p className="text-xs text-gray-500 mt-1 text-center">
+            {conversionProgress < 100 ? 'Converting file...' : 'Conversion complete!'}
+          </p>
+        </div>
+      )}
+      
       <input
         type="file"
         id="file-upload"
@@ -103,4 +141,3 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
-
