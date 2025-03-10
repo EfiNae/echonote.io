@@ -35,8 +35,8 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    // Log user context for debugging
-    console.log('User context received:', JSON.stringify(userContext, null, 2));
+    // Log user context for debugging but we won't use it for summarization
+    console.log('User context received but not used for summary:', JSON.stringify(userContext, null, 2));
 
     console.log('Processing audio transcription request:', {
       fileType: fileType || 'audio/mpeg',
@@ -60,8 +60,8 @@ serve(async (req) => {
     // Get transcription from Whisper
     const whisperResult = await transcribeWithWhisper(audioData, fileType);
 
-    // Generate summary using OpenAI
-    const summary = await generateSummary(whisperResult.text, userContext);
+    // Generate summary using OpenAI without user context
+    const summary = await generateSummary(whisperResult.text);
 
     return new Response(
       JSON.stringify({

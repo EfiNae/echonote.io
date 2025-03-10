@@ -15,20 +15,21 @@ export const transcribeAudio = async (
   });
 
   try {
-    // Ensure the user profile is properly structured for the edge function
+    // We still send the user profile but it won't be used for summarization
+    // This way we can easily revert back if needed
     const userContext = {
       userType: profile.user_type,
       field: profile.field,
-      topics: profile.topics, // This will be handled in the edge function now
+      topics: profile.topics,
       ai_preferences: profile.ai_preferences || {}
     };
 
-    console.log('Sending user context:', JSON.stringify(userContext, null, 2));
+    console.log('Sending user context (will not be used for summary):', JSON.stringify(userContext, null, 2));
 
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: processedBase64,
-        userContext,
+        userContext, // Still sending it for logging and easy reverting
         fileType: processMimeType,
         originalMimeType: originalMimeType,
         estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`

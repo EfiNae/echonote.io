@@ -30,9 +30,9 @@ export async function transcribeWithWhisper(
   formData.append('response_format', 'json');
   formData.append('language', 'en'); // Default to English for better accuracy
   
-  // Add parameters for better transcription quality
+  // Enhanced parameters for better transcription quality
   formData.append('temperature', '0.0'); // Lower temperature for more focused output
-  formData.append('prompt', 'This is a business meeting or lecture recording. Please transcribe accurately including speaker transitions.'); // Provide context
+  formData.append('prompt', 'This is a business meeting or lecture recording. The transcription should include proper paragraph breaks for different topics, and identify when different people are speaking. Please transcribe accurately including speaker transitions and maintain the natural flow of conversation.'); // Enhanced context
 
   console.log('Sending request to OpenAI Whisper API');
 

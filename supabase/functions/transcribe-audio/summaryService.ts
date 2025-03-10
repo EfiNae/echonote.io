@@ -2,44 +2,27 @@
 // Handles getting summaries from OpenAI Chat API
 const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')
 
-interface UserContext {
-  userType?: string;
-  field?: string;
-  topics?: string[] | string;
-  ai_preferences?: Record<string, unknown>;
-}
-
 export async function generateSummary(
   transcription: string,
-  userContext: UserContext | null,
   maxChunkLength = 14000
 ): Promise<string> {
   if (!OPENAI_API_KEY) {
     throw new Error('OpenAI API key not configured');
   }
 
-  // Process topics correctly whether it's a string or an array
-  let topicsText = '';
-  if (userContext?.topics) {
-    if (Array.isArray(userContext.topics)) {
-      topicsText = userContext.topics.join(', ');
-    } else if (typeof userContext.topics === 'string') {
-      topicsText = userContext.topics;
-    }
-  }
-
-  // Enhanced system prompt with better guidance for natural summarization
-  const systemPrompt = `You are an expert note-taking assistant designed to help ${userContext?.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext?.field || 'their work'}.
+  // System prompt that focuses on actual content without user context
+  const systemPrompt = `You are an expert note-taking assistant designed to help professionals and students.
 
 Your task is to create a clear, well-structured summary of the following meeting or lecture transcription.
 
 Key guidelines:
-1. Identify and organize the ACTUAL topics discussed in the transcription - do NOT force categorization into predefined topics.
+1. Identify and organize ONLY the topics ACTUALLY discussed in the transcription - do NOT force topics into predefined categories.
 2. Extract the most important information, decisions, action items, and key points.
 3. Only mention topics that are genuinely present in the discussion.
 4. Format with proper headings, bullet points, and numbered lists for clarity.
 5. Maintain the original tone and terminology used in the meeting.
-${topicsText ? `6. Pay special attention to these topics if they appear: ${topicsText}` : ''}
+6. Avoid creating categories or sections that aren't directly mentioned in the conversation.
+7. Focus on capturing the actual structure of the meeting or discussion rather than imposing a structure.
 
 Your summary should be comprehensive yet concise, capturing all essential information while eliminating redundancy.`;
 
