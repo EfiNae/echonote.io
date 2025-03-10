@@ -26,17 +26,22 @@ export const transcribeAudio = async (
       throw new Error('Profile missing required fields');
     }
 
+    // Handle both audio/mp3 and audio/mpeg as MP3 format to prevent unnecessary conversion
+    const normalizedFileType = fileType.includes('audio/mpeg') ? 'audio/mp3' : fileType;
+
     console.log('Invoking transcribe-audio function with context:', {
       userType: profile.user_type,
       field: profile.field,
       hasTopics: Boolean(profile.topics),
-      fileType: fileType
+      originalFileType: fileType,
+      normalizedFileType: normalizedFileType
     });
 
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: base64Audio,
-        fileType: fileType,
+        fileType: normalizedFileType,
+        originalMimeType: fileType,
         userContext: {
           userType: profile.user_type,
           field: profile.field,

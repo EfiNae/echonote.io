@@ -49,8 +49,9 @@ const FileUploadProcessor = ({
         
         onStatusChange('Uploading and preparing file...');
         
-        // Check if file is not MP3
-        if (!file.type.includes('audio/mp3') && !file.type.includes('audio/mpeg')) {
+        // Check if file needs conversion
+        const needsConversion = !file.type.includes('audio/mp3') && !file.type.includes('audio/mpeg');
+        if (needsConversion) {
           onStatusChange('Converting file format using CloudConvert...');
           toast({
             variant: "default",
@@ -58,6 +59,8 @@ const FileUploadProcessor = ({
             description: "Your file is being converted to MP3 format. This may take a moment.",
             duration: 10000, // Show for 10 seconds
           });
+        } else {
+          console.log('File is already in MP3/MPEG format, skipping conversion notice');
         }
         
         onStatusChange('Transcribing audio...');

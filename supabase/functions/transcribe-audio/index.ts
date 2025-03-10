@@ -21,7 +21,7 @@ serve(async (req) => {
 
   try {
     logWithTimestamp('Processing request body');
-    const { audioData, userContext, fileType } = await req.json();
+    const { audioData, userContext, fileType, originalMimeType } = await req.json();
     
     logWithTimestamp('Received request with context', {
       userType: userContext?.userType,
@@ -29,6 +29,7 @@ serve(async (req) => {
       hasTopics: Boolean(userContext?.topics),
       audioDataLength: audioData?.length,
       fileType,
+      originalMimeType: originalMimeType || fileType,
       estimatedSize: audioData ? `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB` : 'unknown'
     });
 
@@ -40,10 +41,18 @@ serve(async (req) => {
     let audioMimeType = 'audio/mp3';
     let conversionStatus = 'not_needed';
 
-    // If file is not already MP3 and needs conversion
-    if (fileType && !fileType.includes('audio/mp3') && !fileType.includes('audio/mpeg')) {
+    // Check if the file is already an MP3 format (both mp3 and mpeg are acceptable)
+    const isAlreadyMp3 = fileType === 'audio/mp3' || 
+                          fileType === 'audio/mpeg' || 
+                          (originalMimeType && (
+                            originalMimeType === 'audio/mp3' || 
+                            originalMimeType === 'audio/mpeg'
+                          ));
+
+    // Only convert if not already MP3/MPEG
+    if (!isAlreadyMp3) {
       logWithTimestamp('File needs conversion', { 
-        originalType: fileType,
+        originalType: originalMimeType || fileType,
         dataLength: audioData.length,
         estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
       });
@@ -51,7 +60,7 @@ serve(async (req) => {
       conversionStatus = 'started';
       try {
         logWithTimestamp('Starting CloudConvert conversion process');
-        const cloudConvertResult = await convertUsingCloudConvert(audioData, fileType);
+        const cloudConvertResult = await convertUsingCloudConvert(audioData, originalMimeType || fileType);
         
         if (cloudConvertResult) {
           logWithTimestamp('CloudConvert conversion successful', {
@@ -72,6 +81,8 @@ serve(async (req) => {
         logWithTimestamp('Continuing with original audio format');
         conversionStatus = 'error';
       }
+    } else {
+      logWithTimestamp('File is already in MP3/MPEG format, skipping conversion');
     }
 
     logWithTimestamp(`Conversion status: ${conversionStatus}`);

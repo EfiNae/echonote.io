@@ -37,17 +37,25 @@ export const prepareAudioForTranscription = async (file: File): Promise<{ base64
     blobType: audioBlob.type
   });
 
+  // Normalize MPEG type to MP3 if needed - both are essentially the same format
+  let fileType = file.type;
+  if (fileType === 'audio/mpeg' || fileType === 'audio/x-mpeg') {
+    console.log('Normalizing MPEG file type to MP3 for consistent handling');
+    fileType = 'audio/mp3';
+  }
+
   // Convert to base64 for sending to the edge function
   const base64Audio = await processAudioInChunks(audioBlob);
 
   console.log('Audio preparation complete', {
     base64Length: base64Audio.length,
     estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-    originalFileType: file.type
+    originalFileType: file.type,
+    normalizedFileType: fileType
   });
 
   return {
     base64Audio,
-    fileType: file.type
+    fileType
   };
 };
