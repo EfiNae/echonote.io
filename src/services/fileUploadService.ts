@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
@@ -26,56 +25,48 @@ export const handleFileTranscription = async (
   const isAudioFile = file.type.startsWith('audio/');
   const isVideoFile = file.type.startsWith('video/');
   const isMp3File = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
-  const needsConversion = (isAudioFile || isVideoFile) && !isMp3File;
   
   let processedBase64: string;
   let processMimeType: string = 'audio/mp3';
   
-  if (needsConversion) {
-    console.log('Converting file to MP3 using CloudConvert');
-    
-    try {
-      // Use the simplified conversion edge function
-      const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
-        body: {
-          fileData: base64File,
-          fileName: file.name,
-          fileType: file.type
+  if (isAudioFile || isVideoFile) {
+    // For now, we're skipping actual conversion and just processing files directly
+    // This is a temporary solution to ensure the workflow works end-to-end
+    if (!isMp3File) {
+      console.log('Bypassing conversion - handling non-MP3 file directly');
+      
+      try {
+        // Just pass through the edge function to verify connectivity
+        const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
+          body: {
+            fileData: base64File,
+            fileName: file.name,
+            fileType: file.type
+          }
+        });
+
+        if (conversionError) {
+          console.error('Conversion service error:', conversionError);
+          throw new Error(`Error calling conversion service: ${conversionError.message || 'Unknown error'}`);
         }
-      });
 
-      if (conversionError) {
-        console.error('Conversion service error:', conversionError);
-        throw new Error(`Failed to convert file: ${conversionError.message || 'Unknown error'}`);
+        processedBase64 = conversionData.convertedFile;
+        processMimeType = conversionData.mimeType || file.type;
+        
+        console.log('File processed (bypassing conversion):', {
+          processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+          mimeType: processMimeType
+        });
+      } catch (error: any) {
+        console.error('Error in file processing:', error);
+        throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
       }
-
-      if (!conversionData) {
-        console.error('Conversion failed: No data received');
-        throw new Error('Failed to convert file: No data received from conversion service');
-      }
-      
-      if (!conversionData.success) {
-        console.error('Conversion failed:', conversionData);
-        throw new Error(`Conversion failed: ${conversionData.error || 'Unknown error'}`);
-      }
-      
-      // For now, we're reusing the original file for testing purposes
-      // since CloudConvert integration is simplified
-      processedBase64 = conversionData.convertedFile || base64File.split(',')[1];
-      processMimeType = conversionData.mimeType || 'audio/mp3';
-      
-      console.log('File converted successfully', {
-        processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-        mimeType: processMimeType
-      });
-    } catch (error: any) {
-      console.error('Error in file conversion:', error);
-      throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
+    } else {
+      // Already MP3, use directly
+      processedBase64 = base64File.split(',')[1] || base64File;
+      processMimeType = file.type;
+      console.log('File is already MP3, using directly');
     }
-  } else if (isMp3File) {
-    // File is already MP3, just use it directly
-    processedBase64 = base64File.split(',')[1] || base64File; // Remove data URL prefix if present
-    console.log('File is already MP3, using directly');
   } else {
     throw new Error(`Unsupported file type: ${file.type}. Please upload an audio or video file.`);
   }

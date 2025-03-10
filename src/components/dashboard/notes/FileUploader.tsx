@@ -15,9 +15,8 @@ interface FileUploaderProps {
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
-  const [conversionProgress, setConversionProgress] = useState<number | null>(null);
-  const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [processingStage, setProcessingStage] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -29,7 +28,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return false;
     }
 
-    // Accept both audio and video files that CloudConvert can process
+    // Accept both audio and video files
     const isAudioFile = file.type.startsWith('audio/');
     const isVideoFile = file.type.startsWith('video/');
     
@@ -70,46 +69,24 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (!validateFile(file)) return;
 
     setIsUploading(true);
-    setConversionProgress(5); // Start with initial progress
-
+    
     try {
-      const isMp3 = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
-      
-      setProcessingStage(isMp3 
-        ? "Processing audio file..." 
-        : "Converting to MP3 format...");
+      // Provide clear feedback to user on current stage
+      setProcessingStage("Processing audio file...");
       
       toast({
         title: "Processing file",
-        description: isMp3 
-          ? "Audio file is being prepared for transcription..." 
-          : "Converting your file to MP3 format using CloudConvert...",
+        description: "Your file is being processed for transcription...",
       });
 
-      // Simulate progress for better user experience
-      const progressInterval = setInterval(() => {
-        setConversionProgress(prev => {
-          if (prev === null) return 5;
-          // Increase progress gradually up to 85%
-          return prev >= 85 ? 85 : prev + 3;
-        });
-      }, 2000);
-
       try {
-        // Start file processing
-        if (!isMp3) {
-          setProcessingStage("Uploading to conversion service...");
-        }
-        
+        // Process the file
         const { transcription, summary } = await handleFileTranscription(file, profile);
         
-        clearInterval(progressInterval);
-        setConversionProgress(90);
         setProcessingStage("Creating note...");
         
         await createNote(profile, transcription, summary, file.type);
         
-        setConversionProgress(100);
         setProcessingStage("Complete!");
 
         toast({
@@ -122,7 +99,6 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           onClose();
         }, 1000);
       } catch (error: any) {
-        clearInterval(progressInterval);
         console.error('Error processing file:', error);
         
         // Extract the detailed error message
@@ -135,9 +111,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           errorMessage = error.error;
         }
         
-        // Set detailed error for display
         setErrorDetails(errorMessage);
-        setConversionProgress(null);
         setProcessingStage("Error occurred");
         
         toast({
@@ -163,27 +137,10 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         onClick={() => document.getElementById('file-upload')?.click()}
       />
       
-      {conversionProgress !== null && (
+      {processingStage && (
         <div className="mt-2">
-          <div className="w-full bg-gray-200 rounded-full h-2.5">
-            <div 
-              className={`h-2.5 rounded-full transition-all duration-300 ${
-                errorDetails ? 'bg-red-500' : 
-                conversionProgress === 100 ? 'bg-green-500' : 'bg-indigo-600'
-              }`}
-              style={{ width: `${conversionProgress}%` }}
-            ></div>
-          </div>
           <p className="text-xs text-gray-500 mt-1 text-center">
-            {errorDetails 
-              ? 'Processing failed' 
-              : (processingStage || (
-                  conversionProgress < 100 
-                    ? `Processing file (${conversionProgress}%)...` 
-                    : 'Processing complete!'
-                )
-              )
-            }
+            {errorDetails ? 'Processing failed' : processingStage}
           </p>
         </div>
       )}
