@@ -20,7 +20,7 @@ const FileUploaderButton = ({ isDisabled, isUploading, onClick }: FileUploaderBu
       <div className="text-left">
         <h4 className="font-medium text-gray-900">Upload File</h4>
         <p className="text-sm text-gray-500">
-          {isUploading ? "Processing your file..." : "Upload audio or video file (max 25MB)"}
+          {isUploading ? "Processing your file..." : "Upload audio or video file (up to 100MB)"}
         </p>
       </div>
     </button>
@@ -28,4 +28,3 @@ const FileUploaderButton = ({ isDisabled, isUploading, onClick }: FileUploaderBu
 };
 
 export default FileUploaderButton;
-

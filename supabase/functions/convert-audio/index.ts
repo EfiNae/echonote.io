@@ -56,6 +56,7 @@ serve(async (req) => {
     const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
     console.log('Creating job directly with CloudConvert API');
 
+    // Enhanced audio compression settings for significant file size reduction
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: {
@@ -72,7 +73,10 @@ serve(async (req) => {
             input: 'upload-my-file',
             output_format: 'mp3',
             audio_codec: 'mp3',
-            audio_bitrate: 192
+            audio_bitrate: 64,        // Reduced to 64kbps
+            audio_channels: 1,         // Convert to mono
+            audio_frequency: 22050,    // Lower sample rate
+            normalize: true            // Normalize audio levels
           },
           'export-my-file': {
             operation: 'export/url',

@@ -50,14 +50,17 @@ serve(async (req) => {
       estimatedSize: estimatedSize || 'unknown'
     });
 
-    // Check file size - add a size check to prevent extremely large files
+    // Calculate base64 size - removed the arbitrary 24MB limit
     const base64Size = audioData.length * 0.75; // Approximate actual size in bytes
-    const MAX_SIZE = 24 * 1024 * 1024; // 24MB limit (OpenAI's Whisper has a 25MB limit)
+    const MAX_SIZE = 25 * 1024 * 1024; // 25MB limit (OpenAI's Whisper API has a 25MB limit)
     
     if (base64Size > MAX_SIZE) {
-      console.error(`File too large: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
-      throw new Error(`Audio file too large: ${Math.round(base64Size / 1024 / 1024)}MB exceeds our ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
+      console.error(`File too large for OpenAI API: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
+      throw new Error(`Audio file too large for OpenAI's Whisper API: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit. The file was compressed but is still too large.`);
     }
+
+    // Log compression results
+    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
 
     // Create a blob from the Base64 data
     const binaryString = atob(audioData);

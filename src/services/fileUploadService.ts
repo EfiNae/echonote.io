@@ -4,7 +4,7 @@ import { convertAudioFile } from './fileConversionService';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
 
-export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
+export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
 
 export const handleFileTranscription = async (
   file: File,
@@ -22,10 +22,10 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Convert the file to MP3 using CloudConvert
+      // Convert the file to compressed MP3 using CloudConvert
       const { processedBase64, processMimeType } = await convertAudioFile(file);
       
-      // Transcribe the audio using OpenAI Whisper API
+      // Transcribe the compressed audio using OpenAI Whisper API
       return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
