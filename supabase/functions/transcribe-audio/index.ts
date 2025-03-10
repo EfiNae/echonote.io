@@ -1,186 +1,266 @@
 
+// Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// OpenAI API Key
+const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')
+
 serve(async (req) => {
+  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { audioData, userContext } = await req.json()
+    console.log('transcribe-audio function invoked');
     
-    console.log('Received request with context:', {
-      userType: userContext?.userType,
-      field: userContext?.field,
-      hasTopics: Boolean(userContext?.topics),
-      audioDataLength: audioData?.length
-    })
-
-    if (!audioData) {
-      throw new Error('No audio data provided')
-    }
-
-    // Clean up the base64 string
-    const base64Clean = audioData.replace(/[\n\r\s]/g, '')
-    
-    console.log('Cleaned base64 string:', {
-      length: base64Clean.length,
-      start: base64Clean.substring(0, 100),
-      end: base64Clean.substring(base64Clean.length - 100)
-    })
-
-    // Add padding if necessary
-    const padding = base64Clean.length % 4
-    const paddedBase64 = padding ? 
-      base64Clean.padEnd(base64Clean.length + (4 - padding), '=') : 
-      base64Clean
-
-    // Test base64 decoding
+    // Parse request body
+    let body;
     try {
-      const decodedSize = atob(paddedBase64).length
-      console.log('Successfully converted base64 to binary, size:', decodedSize)
-    } catch (e) {
-      console.error('Base64 decoding error:', e)
-      throw new Error(`Invalid base64 encoding: ${e.message}`)
+      body = await req.json();
+      console.log('Request body successfully parsed');
+    } catch (err) {
+      console.error('Error parsing request body:', err);
+      throw new Error('Invalid request body format');
+    }
+    
+    const { audioData, userContext, fileType = 'audio/mpeg', originalMimeType, estimatedSize } = body || {};
+    
+    if (!audioData) {
+      console.error('No audio data provided in request');
+      throw new Error('No audio data provided');
     }
 
-    // Prepare form data for OpenAI
-    const formData = new FormData()
-    const blob = new Blob([Uint8Array.from(atob(paddedBase64), c => c.charCodeAt(0))], { type: 'audio/mp3' })
-    formData.append('file', blob, 'audio.mp3')
-    formData.append('model', 'whisper-1')
+    if (!OPENAI_API_KEY) {
+      console.error('OpenAI API key not configured');
+      throw new Error('OpenAI API key not configured');
+    }
 
-    console.log('Sending request to OpenAI Whisper API')
-    const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
+    console.log('Processing audio transcription request:', {
+      fileType: fileType || 'audio/mpeg',
+      originalType: originalMimeType || 'unknown',
+      userContextPresent: !!userContext,
+      estimatedSize: estimatedSize || 'unknown'
+    });
+
+    // Check file size - add a size check to prevent extremely large files
+    const base64Size = audioData.length * 0.75; // Approximate actual size in bytes
+    const MAX_SIZE = 24 * 1024 * 1024; // 24MB limit (OpenAI's Whisper has a 25MB limit)
+    
+    if (base64Size > MAX_SIZE) {
+      console.error(`File too large: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
+      throw new Error(`Audio file too large: ${Math.round(base64Size / 1024 / 1024)}MB exceeds our ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
+    }
+
+    // Create a blob from the Base64 data
+    const binaryString = atob(audioData);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    
+    // Create form data for the OpenAI API request
+    const formData = new FormData();
+    formData.append('file', new Blob([bytes], { type: fileType }), 'audio.mp3');
+    formData.append('model', 'whisper-1');
+    formData.append('response_format', 'json');
+    
+    console.log('Sending request to OpenAI Whisper API');
+    
+    // Make request to OpenAI Whisper API
+    const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
+        'Authorization': `Bearer ${OPENAI_API_KEY}`
       },
       body: formData
-    })
+    });
 
-    if (!response.ok) {
-      const error = await response.text()
-      console.error('OpenAI API error:', error)
-      throw new Error(`OpenAI API error: ${error}`)
+    if (!whisperResponse.ok) {
+      const whisperError = await whisperResponse.text();
+      console.error('OpenAI Whisper API error:', whisperError);
+      throw new Error(`OpenAI Whisper API error: ${whisperError}`);
     }
 
-    const transcriptionResult = await response.json()
+    const whisperResult = await whisperResponse.json();
+    console.log('Transcription successful, text length:', whisperResult.text.length);
+
+    // Prepare the system prompt for summarization
+    const systemPrompt = userContext 
+      ? `You are an AI note-taking assistant designed to help ${userContext.userType === 'student' ? 'students' : 'professionals'} in the field of ${userContext.field}. 
+        Your task is to provide a clear, well-structured summary of the following transcription.
+        Focus specifically on ${userContext.topics ? userContext.topics.join(', ') : 'the main topics'}.
+        Format your summary with proper headings, bullet points, and paragraphs.
+        Include all key information, dates, numbers, and action items mentioned.`
+      : `You are an AI note-taking assistant. Summarize the following transcription into clear, well-structured notes.
+        Format with proper headings, bullet points, and paragraphs.
+        Include all key information, dates, numbers, and action items mentioned.`;
+
+    // Split the transcription into chunks if it's long to avoid context length issues
+    const MAX_CHUNK_LENGTH = 14000; // Characters per chunk (OpenAI can handle about 16K tokens)
+    const transcription = whisperResult.text;
     
-    if (!transcriptionResult.text) {
-      throw new Error('No transcription received from OpenAI')
-    }
-
-    console.log('Transcription received, fetching system prompt')
-
-    // Create Supabase client
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
-
-    // Fetch the system prompt
-    const { data: promptData, error: promptError } = await supabaseClient
-      .from('system_prompts')
-      .select('content')
-      .eq('id', 'summarization')
-      .single()
-
-    if (promptError) {
-      console.error('Error fetching system prompt:', promptError)
-      throw new Error(`Failed to fetch system prompt: ${promptError.message}`)
-    }
-
-    if (!promptData?.content) {
-      throw new Error('System prompt not found')
-    }
-
-    // Process user topics into an array if it's a string
-    const topics = Array.isArray(userContext?.topics) 
-      ? userContext.topics 
-      : typeof userContext?.topics === 'string' 
-        ? [userContext.topics]
-        : []
-
-    console.log('User context prepared:', {
-      userType: userContext?.userType || 'general users',
-      topics: topics,
-      field: userContext?.field,
-      hasPreferences: Boolean(userContext?.ai_preferences)
-    })
-
-    // Replace placeholders in the system prompt
-    const systemPrompt = promptData.content
-      .replace('{userType}', userContext?.userType || 'general users')
-      .replace('{topics}', topics.join(', '))
-
-    console.log('Final system prompt to be sent to OpenAI:', {
-      originalPrompt: promptData.content,
-      finalPrompt: systemPrompt,
-      replacements: {
-        userType: userContext?.userType || 'general users',
-        topics: topics.join(', ')
+    let summary = '';
+    
+    if (transcription.length > MAX_CHUNK_LENGTH) {
+      console.log('Transcription is long, processing in chunks');
+      
+      // Process in chunks with overlap
+      const chunks = [];
+      let startIndex = 0;
+      
+      while (startIndex < transcription.length) {
+        const endIndex = Math.min(startIndex + MAX_CHUNK_LENGTH, transcription.length);
+        chunks.push(transcription.substring(startIndex, endIndex));
+        startIndex += MAX_CHUNK_LENGTH - 500; // Overlap by 500 chars to maintain context
       }
-    })
-
-    // Generate summary using GPT
-    console.log('Sending chat completion request to OpenAI with the following structure:', {
-      model: 'gpt-4o-mini',
-      messageCount: 2,
-      systemPromptLength: systemPrompt.length,
-      transcriptionLength: transcriptionResult.text.length
-    })
-
-    const completion = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${Deno.env.get('OPENAI_API_KEY')}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'gpt-4o-mini',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Please summarize this transcription:\n\n${transcriptionResult.text}` }
-        ]
-      })
-    })
-
-    if (!completion.ok) {
-      const error = await completion.text()
-      console.error('OpenAI API error (summary):', error)
-      throw new Error(`OpenAI summary error: ${error}`)
+      
+      let chunkSummaries = [];
+      
+      for (let i = 0; i < chunks.length; i++) {
+        console.log(`Processing chunk ${i+1}/${chunks.length}`);
+        
+        const message = {
+          role: "system",
+          content: `${systemPrompt}\n\nThis is part ${i+1} of ${chunks.length} of a longer transcription.`
+        };
+        
+        const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${OPENAI_API_KEY}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-3.5-turbo-16k',
+            messages: [
+              message,
+              {
+                role: "user", 
+                content: chunks[i]
+              }
+            ],
+            temperature: 0.3,
+            max_tokens: 4000
+          })
+        });
+        
+        if (!chatResponse.ok) {
+          const chatError = await chatResponse.text();
+          console.error(`OpenAI Chat API error for chunk ${i+1}:`, chatError);
+          throw new Error(`OpenAI Chat API error: ${chatError}`);
+        }
+        
+        const result = await chatResponse.json();
+        chunkSummaries.push(result.choices[0].message.content);
+      }
+      
+      // If we have multiple summaries, combine them
+      if (chunkSummaries.length > 1) {
+        console.log('Combining multiple chunk summaries');
+        
+        const combinedSummary = chunkSummaries.join("\n\n--- Next Section ---\n\n");
+        
+        const finalChatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${OPENAI_API_KEY}`
+          },
+          body: JSON.stringify({
+            model: 'gpt-3.5-turbo-16k',
+            messages: [
+              {
+                role: "system",
+                content: `${systemPrompt}\n\nYou have been given summaries from different parts of a longer transcription. Combine these into a cohesive, well-structured final summary with no redundancy.`
+              },
+              {
+                role: "user", 
+                content: combinedSummary
+              }
+            ],
+            temperature: 0.5,
+            max_tokens: 4000
+          })
+        });
+        
+        if (!finalChatResponse.ok) {
+          const finalChatError = await finalChatResponse.text();
+          console.error('OpenAI Chat API error for final summary:', finalChatError);
+          throw new Error(`OpenAI Chat API error: ${finalChatError}`);
+        }
+        
+        const finalResult = await finalChatResponse.json();
+        summary = finalResult.choices[0].message.content;
+      } else {
+        summary = chunkSummaries[0];
+      }
+    } else {
+      // For shorter transcriptions, just use a single API call
+      console.log('Processing transcription in a single request');
+      
+      const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${OPENAI_API_KEY}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-3.5-turbo',
+          messages: [
+            {
+              role: "system",
+              content: systemPrompt
+            },
+            {
+              role: "user", 
+              content: transcription
+            }
+          ],
+          temperature: 0.3,
+          max_tokens: 2000
+        })
+      });
+      
+      if (!chatResponse.ok) {
+        const chatError = await chatResponse.text();
+        console.error('OpenAI Chat API error:', chatError);
+        throw new Error(`OpenAI Chat API error: ${chatError}`);
+      }
+      
+      const result = await chatResponse.json();
+      summary = result.choices[0].message.content;
     }
-
-    const summary = await completion.json()
-    console.log('Summary generated successfully:', {
-      summaryLength: summary.choices[0].message.content.length,
-      responseTokens: summary.usage?.total_tokens
-    })
+    
+    console.log('Summary generation complete, length:', summary.length);
 
     return new Response(
       JSON.stringify({
-        transcription: transcriptionResult.text,
-        summary: summary.choices[0].message.content
+        success: true,
+        transcription: transcription,
+        summary: summary
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    );
+    
   } catch (error) {
-    console.error('Error in transcribe-audio:', error)
+    console.error('Error in transcribe-audio function:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        success: false, 
+        error: error.message || 'Unknown error'
+      }),
       { 
         status: 500, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       }
-    )
+    );
   }
-})
-
+});
