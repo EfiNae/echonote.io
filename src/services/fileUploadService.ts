@@ -17,13 +17,20 @@ export const handleFileTranscription = async (
 
   let audioBlob: Blob;
   
+  // For videos, we'll still do local extraction as a fallback
+  // but the edge function will handle the main conversion via CloudConvert
   if (file.type.startsWith('video/')) {
-    console.log('Extracting audio from video file');
-    audioBlob = await extractAudioFromVideo(file);
-    console.log('Audio extraction complete', {
-      extractedSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
-      mimeType: audioBlob.type
-    });
+    console.log('Extracting audio from video file as fallback');
+    try {
+      audioBlob = await extractAudioFromVideo(file);
+      console.log('Audio extraction complete', {
+        extractedSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
+        mimeType: audioBlob.type
+      });
+    } catch (err) {
+      console.log('Local extraction failed, will rely on CloudConvert');
+      audioBlob = file;
+    }
   } else {
     audioBlob = file;
   }
@@ -37,12 +44,15 @@ export const handleFileTranscription = async (
 
   console.log('Sending to transcription service', {
     base64Length: base64Audio.length,
-    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+    originalFileType: file.type
   });
 
+  // Pass the original file type to the edge function for proper CloudConvert handling
   const { data, error } = await supabase.functions.invoke('transcribe-audio', {
     body: {
       audioData: base64Audio,
+      fileType: file.type,
       userContext: {
         userType: profile.user_type,
         field: profile.field,
@@ -109,4 +119,3 @@ export const createNote = async (
     throw error;
   }
 };
-

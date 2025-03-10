@@ -15,7 +15,8 @@ interface FileUploaderProps {
 const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
-
+  const [status, setStatus] = useState<string>('');
+  
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
       toast({
@@ -26,11 +27,15 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return false;
     }
 
-    if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
+    // Now we support both audio and video files thanks to CloudConvert
+    const validAudioTypes = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/flac', 'audio/webm'];
+    const validVideoTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
+    
+    if (!validAudioTypes.includes(file.type) && !validVideoTypes.includes(file.type)) {
       toast({
         variant: "destructive",
-        title: "Invalid file type",
-        description: "Please upload an audio or video file",
+        title: "Unsupported file type",
+        description: "Please upload an audio (MP3, WAV, OGG, etc.) or video (MP4, MOV, etc.) file",
       });
       return false;
     }
@@ -60,9 +65,23 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     if (!validateFile(file)) return;
 
     setIsUploading(true);
-
+    
     try {
+      setStatus('Uploading and preparing file...');
+      
+      // Check if file needs conversion
+      if (!file.type.includes('audio/mp3')) {
+        setStatus('Converting file format...');
+        toast({
+          title: "Converting file",
+          description: "Your file is being converted to MP3 format. This may take a moment.",
+        });
+      }
+      
+      setStatus('Transcribing audio...');
       const { transcription, summary } = await handleFileTranscription(file, profile);
+      
+      setStatus('Creating note...');
       await createNote(profile, transcription, summary, file.type);
 
       toast({
@@ -80,6 +99,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       });
     } finally {
       setIsUploading(false);
+      setStatus('');
     }
   };
 
@@ -88,6 +108,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       <FileUploaderButton
         isDisabled={isProcessing || isRecording || isUploading}
         isUploading={isUploading}
+        uploadStatus={status}
         onClick={() => document.getElementById('file-upload')?.click()}
       />
       <input
@@ -103,4 +124,3 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 };
 
 export default FileUploader;
-
