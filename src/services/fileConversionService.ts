@@ -1,12 +1,11 @@
 
 import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
-import {
-  setupCloudConvertJob,
-  uploadToCloudConvert,
-  checkCloudConvertJobStatus,
-  downloadConvertedFile
-} from './cloudConvertService';
+import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvertJobService';
+import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
 
+/**
+ * Converts an audio or video file to MP3 format using CloudConvert
+ */
 export const convertAudioFile = async (
   file: File
 ): Promise<{ processedBase64: string; processMimeType: string }> => {
