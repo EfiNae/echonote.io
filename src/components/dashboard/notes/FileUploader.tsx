@@ -64,18 +64,21 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     console.log('File upload started:', {
       name: file.name,
       type: file.type,
-      size: file.size
+      size: `${(file.size / 1024 / 1024).toFixed(2)}MB`
     });
 
     if (!validateFile(file)) return;
 
     setIsUploading(true);
-    setConversionProgress(10); // Start with initial progress
+    setConversionProgress(5); // Start with initial progress
 
     try {
       const isMp3 = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
       
-      setProcessingStage(isMp3 ? "Preparing audio file..." : "Converting to MP3 format...");
+      setProcessingStage(isMp3 
+        ? "Processing audio file..." 
+        : "Converting to MP3 format...");
+      
       toast({
         title: "Processing file",
         description: isMp3 
@@ -86,30 +89,38 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       // Simulate progress for better user experience
       const progressInterval = setInterval(() => {
         setConversionProgress(prev => {
-          if (prev === null) return 10;
-          // Don't go past 90% until we're actually done
-          return prev >= 90 ? 90 : prev + 5;
+          if (prev === null) return 5;
+          // Increase progress gradually up to 85%
+          return prev >= 85 ? 85 : prev + 3;
         });
       }, 2000);
 
       try {
         // Start file processing
-        setProcessingStage("Uploading to conversion service...");
+        if (!isMp3) {
+          setProcessingStage("Uploading to conversion service...");
+        }
         
         const { transcription, summary } = await handleFileTranscription(file, profile);
         
         clearInterval(progressInterval);
-        setConversionProgress(100);
+        setConversionProgress(90);
         setProcessingStage("Creating note...");
         
         await createNote(profile, transcription, summary, file.type);
+        
+        setConversionProgress(100);
+        setProcessingStage("Complete!");
 
         toast({
           title: "Note created!",
           description: "Your file has been transcribed and summarized.",
         });
 
-        onClose();
+        // Wait a moment to show the completion state before closing
+        setTimeout(() => {
+          onClose();
+        }, 1000);
       } catch (error: any) {
         clearInterval(progressInterval);
         console.error('Error processing file:', error);
@@ -156,14 +167,23 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         <div className="mt-2">
           <div className="w-full bg-gray-200 rounded-full h-2.5">
             <div 
-              className={`h-2.5 rounded-full transition-all duration-300 ${errorDetails ? 'bg-red-500' : 'bg-indigo-600'}`}
+              className={`h-2.5 rounded-full transition-all duration-300 ${
+                errorDetails ? 'bg-red-500' : 
+                conversionProgress === 100 ? 'bg-green-500' : 'bg-indigo-600'
+              }`}
               style={{ width: `${conversionProgress}%` }}
             ></div>
           </div>
           <p className="text-xs text-gray-500 mt-1 text-center">
             {errorDetails 
               ? 'Processing failed' 
-              : (processingStage || (conversionProgress < 100 ? 'Processing file...' : 'Processing complete!'))}
+              : (processingStage || (
+                  conversionProgress < 100 
+                    ? `Processing file (${conversionProgress}%)...` 
+                    : 'Processing complete!'
+                )
+              )
+            }
           </p>
         </div>
       )}

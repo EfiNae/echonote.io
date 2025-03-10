@@ -34,42 +34,48 @@ export const handleFileTranscription = async (
   
   if (needsConversion) {
     console.log('Converting file to MP3 using CloudConvert');
-    // Use CloudConvert to convert the file to MP3
-    const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
-      body: {
-        fileData: base64File,
-        fileName: file.name,
-        fileType: file.type
+    
+    try {
+      // Use CloudConvert to convert the file to MP3
+      const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
+        body: {
+          fileData: base64File,
+          fileName: file.name,
+          fileType: file.type
+        }
+      });
+
+      if (conversionError) {
+        console.error('Conversion service error:', conversionError);
+        throw new Error(`Failed to convert file: ${conversionError.message || 'Unknown error'}`);
       }
-    });
 
-    if (conversionError) {
-      console.error('Conversion error:', conversionError);
-      throw new Error(`Failed to convert file: ${conversionError.message}`);
-    }
+      if (!conversionData) {
+        console.error('Conversion failed: No data received');
+        throw new Error('Failed to convert file: No data received from conversion service');
+      }
+      
+      if (!conversionData.success) {
+        console.error('Conversion failed:', conversionData);
+        throw new Error(`Conversion failed: ${conversionData.error || 'Unknown error'}`);
+      }
+      
+      if (!conversionData.convertedFile) {
+        console.error('Conversion failed: No converted file received');
+        throw new Error('Conversion failed: No converted file received');
+      }
 
-    if (!conversionData) {
-      console.error('Conversion failed: No data received');
-      throw new Error('Failed to convert file: No data received from conversion service');
+      processedBase64 = conversionData.convertedFile;
+      processMimeType = conversionData.mimeType || 'audio/mp3';
+      
+      console.log('File converted successfully', {
+        processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+        mimeType: processMimeType
+      });
+    } catch (error: any) {
+      console.error('Error in file conversion:', error);
+      throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
     }
-    
-    if (!conversionData.success) {
-      console.error('Conversion failed:', conversionData);
-      throw new Error(`Conversion failed: ${conversionData.error || 'Unknown error'}`);
-    }
-    
-    if (!conversionData.convertedFile) {
-      console.error('Conversion failed: No converted file received');
-      throw new Error('Conversion failed: No converted file received');
-    }
-
-    processedBase64 = conversionData.convertedFile;
-    processMimeType = conversionData.mimeType || 'audio/mp3';
-    
-    console.log('File converted successfully', {
-      processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-      mimeType: processMimeType
-    });
   } else if (isMp3File) {
     // File is already MP3, just use it directly
     processedBase64 = base64File.split(',')[1] || base64File; // Remove data URL prefix if present
@@ -121,7 +127,7 @@ export const handleFileTranscription = async (
     };
   } catch (error: any) {
     console.error('Error in transcription step:', error);
-    throw new Error(`Transcription failed: ${error.message}`);
+    throw new Error(`Transcription failed: ${error.message || 'Unknown error'}`);
   }
 };
 

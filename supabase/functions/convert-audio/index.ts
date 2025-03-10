@@ -34,14 +34,12 @@ serve(async (req) => {
     }
 
     if (!fileName) {
-      console.error('No file name provided in request');
-      // Use a default name if missing
+      console.warn('No file name provided in request, using default');
       body.fileName = 'audio-file.mp4';
     }
 
     if (!fileType) {
-      console.error('No file type provided in request');
-      // Use a default type if missing
+      console.warn('No file type provided in request, using default');
       body.fileType = 'audio/mp4';
     }
     
@@ -80,22 +78,11 @@ serve(async (req) => {
     
     console.log('Using input format:', inputFormat);
 
-    // Convert base64 to binary
-    console.log('Converting base64 to binary');
-    const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
-    
-    if (!binaryData || binaryData.length === 0) {
-      console.error('Failed to convert base64 to binary data');
-      throw new Error('Failed to process file data');
-    }
-    
-    console.log('Binary data created, length:', binaryData.length);
-
-    // Step 1: Use Direct Upload with Signed URL approach
-    console.log('Creating direct upload job with CloudConvert API');
-    
     try {
-      // Create a job definition for direct upload and conversion
+      // Using the Jobs API with direct upload
+      console.log('Creating job with CloudConvert API');
+      
+      // Step 1: Create a job with import/upload, convert, and export tasks
       const createJobResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
         method: 'POST',
         headers: {
@@ -104,73 +91,82 @@ serve(async (req) => {
         },
         body: JSON.stringify({
           tasks: {
-            'upload-my-file': {
+            'upload-task': {
               operation: 'import/upload'
             },
-            'convert-my-file': {
+            'convert-task': {
               operation: 'convert',
-              input: 'upload-my-file',
+              input: 'upload-task',
               output_format: 'mp3',
               engine: 'ffmpeg',
               options: {
                 audio_codec: 'mp3',
-                audio_bitrate: '128',
-                audio_channels: '2'
+                audio_bitrate: '128k',
+                audio_channels: 2
               }
             },
-            'export-my-file': {
+            'export-task': {
               operation: 'export/url',
-              input: 'convert-my-file'
+              input: 'convert-task'
             }
-          }
+          },
+          tag: 'echonote-conversion'
         })
       });
       
       if (!createJobResponse.ok) {
         const errorText = await createJobResponse.text();
-        console.error('CloudConvert job creation failed:', createJobResponse.status, errorText);
-        throw new Error(`CloudConvert job creation failed: ${createJobResponse.status} ${errorText}`);
+        console.error('Failed to create CloudConvert job:', createJobResponse.status, errorText);
+        throw new Error(`CloudConvert job creation failed: ${createJobResponse.status} - ${errorText}`);
       }
       
       const jobData = await createJobResponse.json();
-      console.log('Job created successfully, job data:', JSON.stringify(jobData));
+      console.log('Job created successfully:', jobData.data.id);
       
-      // Find the upload task to get the upload URL
-      const uploadTask = jobData.data.tasks.find(task => task.name === 'upload-my-file');
+      // Step 2: Get the upload task details
+      const uploadTask = jobData.data.tasks.find(task => task.name === 'upload-task');
       
       if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-        console.error('Invalid job response structure:', JSON.stringify(jobData));
-        throw new Error('Could not find upload task in job response');
+        console.error('Invalid upload task in response:', JSON.stringify(uploadTask));
+        throw new Error('Could not find valid upload task in job response');
       }
       
-      const uploadUrl = uploadTask.result.form.url;
-      const parameters = uploadTask.result.form.parameters;
+      // Step 3: Get the signed URL and form data
+      const formUrl = uploadTask.result.form.url;
+      const formParams = uploadTask.result.form.parameters;
       
-      if (!uploadUrl) {
-        console.error('No upload URL in response:', JSON.stringify(uploadTask));
-        throw new Error('No upload URL provided');
+      if (!formUrl) {
+        console.error('No form URL found in upload task');
+        throw new Error('Missing form URL for file upload');
       }
       
-      console.log('Got upload URL and form parameters:', uploadUrl, parameters);
+      console.log('Got signed upload URL:', formUrl);
       
-      // Upload the file
+      // Step 4: Convert base64 to binary for upload
+      const binaryData = Uint8Array.from(atob(base64Data), c => c.charCodeAt(0));
+      console.log('Converted base64 to binary, length:', binaryData.length);
+      
+      // Step 5: Create FormData for upload
       const formData = new FormData();
       
-      // Add form parameters from the response
-      if (parameters) {
-        Object.entries(parameters).forEach(([key, value]) => {
+      // Add form parameters
+      if (formParams) {
+        Object.entries(formParams).forEach(([key, value]) => {
           if (value !== null && value !== undefined) {
-            formData.append(key, value.toString());
+            console.log(`Adding form parameter: ${key}`);
+            formData.append(key, String(value));
           }
         });
       }
       
-      // Create blob from binary data
+      // Create blob and add file to form
       const blob = new Blob([binaryData], { type: body.fileType || 'audio/mp4' });
       formData.append('file', blob, body.fileName || 'audio-file.mp4');
       
-      console.log('Uploading file to:', uploadUrl);
-      const uploadResponse = await fetch(uploadUrl, {
+      // Step 6: Upload the file to CloudConvert
+      console.log('Uploading file to signed URL...');
+      
+      const uploadResponse = await fetch(formUrl, {
         method: 'POST',
         body: formData
       });
@@ -182,25 +178,29 @@ serve(async (req) => {
         } catch (e) {
           errorText = 'Unable to get error details';
         }
-        console.error('File upload error:', uploadResponse.status, errorText);
-        throw new Error(`File upload failed: ${uploadResponse.status} ${errorText}`);
+        
+        console.error('File upload to CloudConvert failed:', uploadResponse.status, errorText);
+        throw new Error(`File upload failed: ${uploadResponse.status} - ${errorText}`);
       }
       
-      console.log('File uploaded successfully, waiting for processing...');
-      
-      // Wait for the job to complete
+      console.log('File uploaded successfully to CloudConvert');
+
+      // Step 7: Wait for the conversion job to complete
       const jobId = jobData.data.id;
+      console.log('Waiting for job completion:', jobId);
+      
       let isComplete = false;
       let attempts = 0;
       const maxAttempts = 30;
-      let exportTask = null;
+      let downloadUrl = null;
       
+      // Poll for job completion
       while (!isComplete && attempts < maxAttempts) {
         attempts++;
+        console.log(`Checking job status (attempt ${attempts}/${maxAttempts})...`);
         
+        // Wait between polling attempts
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        console.log(`Checking job status, attempt ${attempts}/${maxAttempts}`);
         
         try {
           const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobId}`, {
@@ -210,70 +210,61 @@ serve(async (req) => {
           });
           
           if (!statusResponse.ok) {
-            console.warn(`Error checking job status (attempt ${attempts}):`, statusResponse.status);
+            console.warn(`Job status check failed (attempt ${attempts}):`, statusResponse.status);
             continue;
           }
           
           const statusData = await statusResponse.json();
-          
-          if (!statusData || !statusData.data) {
-            console.warn(`Invalid status response (attempt ${attempts})`);
-            continue;
-          }
-          
           console.log(`Job status (attempt ${attempts}):`, statusData.data.status);
           
-          // Check if the export task is complete
-          exportTask = statusData.data.tasks.find(task => task.name === 'export-my-file');
+          // Check for errors
+          if (statusData.data.status === 'error') {
+            console.error('Job failed:', statusData.data.message || 'Unknown error');
+            throw new Error(`Conversion job failed: ${statusData.data.message || 'Unknown error'}`);
+          }
           
+          // Check if export task is complete
+          const exportTask = statusData.data.tasks.find(task => task.name === 'export-task');
           if (exportTask && exportTask.status === 'finished') {
-            isComplete = true;
             console.log('Export task completed');
-          } else if (statusData.data.status === 'error' || (exportTask && exportTask.status === 'error')) {
-            const errorMessage = exportTask ? exportTask.message : statusData.data.message;
-            console.error('Job failed:', errorMessage || 'Unknown error');
-            throw new Error(`Conversion failed: ${errorMessage || 'Unknown error'}`);
+            
+            if (exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
+              downloadUrl = exportTask.result.files[0].url;
+              console.log('Download URL found:', downloadUrl);
+              isComplete = true;
+            } else {
+              console.error('Export task completed but no download URL found');
+              throw new Error('Export task completed but no files were generated');
+            }
           }
         } catch (error) {
           console.warn(`Error in status check (attempt ${attempts}):`, error.message);
-          // Continue checking instead of failing the entire process
+          // Continue polling instead of failing the entire process
         }
       }
       
-      if (!isComplete) {
-        console.error(`Job timed out after ${attempts} attempts`);
-        throw new Error(`Conversion timed out after ${attempts} attempts`);
+      if (!isComplete || !downloadUrl) {
+        console.error('Job did not complete successfully within the timeout period');
+        throw new Error('Conversion timed out or failed to produce download URL');
       }
       
-      if (!exportTask || !exportTask.result || !exportTask.result.files || !exportTask.result.files.length) {
-        console.error('No result files found in export task:', exportTask);
-        throw new Error('No result files found');
-      }
-      
-      const fileUrl = exportTask.result.files[0].url;
-      
-      if (!fileUrl) {
-        console.error('No file URL in export task result:', exportTask.result);
-        throw new Error('No file URL in result');
-      }
-      
-      console.log('Downloaded file URL:', fileUrl);
-      
-      // Download the converted file
-      const fileResponse = await fetch(fileUrl);
+      // Step 8: Download the converted file
+      console.log('Downloading converted file...');
+      const fileResponse = await fetch(downloadUrl);
       
       if (!fileResponse.ok) {
         console.error('Failed to download converted file:', fileResponse.status);
         throw new Error(`Failed to download converted file: ${fileResponse.status}`);
       }
       
+      // Convert the downloaded file to base64
       const fileBuffer = await fileResponse.arrayBuffer();
       console.log('Downloaded file size:', fileBuffer.byteLength, 'bytes');
       
-      // Convert to base64
       const fileBase64 = btoa(String.fromCharCode(...new Uint8Array(fileBuffer)));
       console.log('Conversion complete! Converted file to base64, length:', fileBase64.length);
       
+      // Return success response with the converted file
       return new Response(
         JSON.stringify({
           success: true,
@@ -285,7 +276,7 @@ serve(async (req) => {
       
     } catch (error) {
       console.error('Error in CloudConvert processing:', error);
-      throw error;
+      throw new Error(`CloudConvert processing failed: ${error.message}`);
     }
     
   } catch (error) {
