@@ -12,10 +12,8 @@ const corsHeaders = {
 
 // CloudConvert configuration
 const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
-const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
 console.log('CloudConvert API Key present:', !!CLOUDCONVERT_API_KEY);
-console.log('CloudConvert Signing Secret present:', !!CLOUDCONVERT_SIGNING_SECRET);
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -54,11 +52,10 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Instead of using our own signed URL creation method, we'll create a direct job with the API
+    // Create a job using the CloudConvert REST API directly
     const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
     console.log('Creating job directly with CloudConvert API');
 
-    // Create a job using the CloudConvert REST API directly
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: {
