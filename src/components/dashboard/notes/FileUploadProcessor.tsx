@@ -22,11 +22,22 @@ const FileUploadProcessor = ({
 }: FileUploadProcessorProps) => {
   const { toast } = useToast();
   const processingRef = useRef(false);
+  // Add a file ID ref to track the current file being processed
+  const currentFileRef = useRef<string>('');
   
   useEffect(() => {
-    // Guard against duplicate processing
+    // Create a unique identifier for this file upload
+    const fileId = `${file.name}-${file.size}-${file.lastModified}`;
+    
+    // Guard against duplicate processing of the same file
     if (processingRef.current) {
-      console.log('Preventing duplicate file processing');
+      console.log('Preventing duplicate file processing - already processing');
+      return;
+    }
+    
+    // Check if this is the same file as the one we're already processing
+    if (currentFileRef.current === fileId) {
+      console.log('Preventing duplicate file processing - same file ID', fileId);
       return;
     }
     
@@ -36,8 +47,9 @@ const FileUploadProcessor = ({
         return;
       }
       
-      // Set processing flag to prevent duplicate executions
+      // Set processing flag and current file ID to prevent duplicate executions
       processingRef.current = true;
+      currentFileRef.current = fileId;
       
       const validation = validateFileUpload(file, profile);
       if (!validation.isValid) {
@@ -55,7 +67,8 @@ const FileUploadProcessor = ({
         console.log('Starting file upload processing', {
           fileName: file.name,
           fileType: file.type,
-          fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+          fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+          fileId
         });
         
         onStatusChange('Uploading and preparing file...');
@@ -81,7 +94,8 @@ const FileUploadProcessor = ({
         console.log('Transcription complete', {
           transcriptionLength: transcription.length,
           summaryLength: summary.length,
-          conversionStatus
+          conversionStatus,
+          fileId
         });
         
         // Check conversion status
@@ -96,7 +110,7 @@ const FileUploadProcessor = ({
         
         onStatusChange('Creating note...');
         await createNote(profile, transcription, summary, file.type);
-        console.log('Note creation complete');
+        console.log('Note creation complete for file ID:', fileId);
 
         toast({
           title: "Note created!",
@@ -105,7 +119,7 @@ const FileUploadProcessor = ({
         
         onSuccess();
       } catch (error: any) {
-        console.error('Error processing file:', error);
+        console.error('Error processing file:', error, 'File ID:', fileId);
         
         let errorMessage = error.message || "An unexpected error occurred";
         
@@ -126,6 +140,7 @@ const FileUploadProcessor = ({
       } finally {
         // Reset processing flag in finally block to ensure it's always reset
         processingRef.current = false;
+        // We don't reset the file ID here because we want to prevent the same file from being processed again
       }
     };
 

@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
@@ -17,10 +17,16 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [isUploading, setIsUploading] = useState(false);
   const [status, setStatus] = useState<string>('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+
+    // Clear the input value to allow selecting the same file again
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
 
     console.log('File selected:', {
       name: file.name,
@@ -79,11 +85,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         isDisabled={isProcessing || isRecording || isUploading}
         isUploading={isUploading}
         uploadStatus={status}
-        onClick={() => document.getElementById('file-upload')?.click()}
+        onClick={() => fileInputRef.current?.click()}
       />
       <input
         type="file"
         id="file-upload"
+        ref={fileInputRef}
         accept="audio/*,video/*"
         onChange={handleFileSelect}
         className="hidden"
