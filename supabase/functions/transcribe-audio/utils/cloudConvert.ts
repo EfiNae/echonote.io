@@ -1,3 +1,4 @@
+
 /**
  * Gets file extension from MIME type
  */
@@ -69,9 +70,9 @@ export async function convertUsingCloudConvert(base64Data: string, originalType:
     });
 
     if (!createJobResponse.ok) {
-      const errorText = await createJobResponse.text();
-      console.error('CloudConvert job creation failed:', errorText);
-      throw new Error(`CloudConvert job creation failed: ${errorText}`);
+      const errorData = await createJobResponse.text();
+      console.error('CloudConvert job creation failed:', errorData);
+      throw new Error(`CloudConvert job creation failed: ${errorData}`);
     }
 
     const jobData = await createJobResponse.json();
