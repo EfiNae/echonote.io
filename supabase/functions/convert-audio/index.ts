@@ -17,51 +17,6 @@ const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 console.log('CloudConvert API Key present:', !!CLOUDCONVERT_API_KEY);
 console.log('CloudConvert Signing Secret present:', !!CLOUDCONVERT_SIGNING_SECRET);
 
-async function createSignUrl(jobType: string, settings: any) {
-  console.log('Creating signed URL for job type:', jobType);
-  
-  // Set expiration to 10 minutes from now
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-
-  const payload = {
-    operation: jobType,
-    settings: settings,
-    expires_at: expiresAt
-  };
-
-  const payloadStr = JSON.stringify(payload);
-  const payloadBase64 = btoa(payloadStr)
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-  // Create HMAC signature using native crypto
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET!),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"]
-  );
-  
-  const signatureBuffer = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(payloadBase64)
-  );
-  
-  // Convert the signature to base64 and make it URL safe
-  const signature = base64Encode(new Uint8Array(signatureBuffer))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-
-  return {
-    url: `https://api.cloudconvert.com/v2/signed/${payloadBase64}/${signature}`,
-    expires_at: expiresAt
-  };
-}
-
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -88,7 +43,7 @@ serve(async (req) => {
       throw new Error('No file data provided');
     }
 
-    console.log('Starting file conversion:', {
+    console.log('Processing file conversion request:', {
       fileName: fileName || 'unnamed',
       fileType: fileType || 'unknown',
       fileDataLength: fileData ? fileData.length : 0
@@ -99,29 +54,60 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Create import URL
-    const importUrl = await createSignUrl('import/upload', {});
-    
-    // Create export URL for MP3 conversion
-    const exportUrl = await createSignUrl('export/url', {
-      input: 'import',
-      output_format: 'mp3',
-      audio_codec: 'mp3',
-      audio_bitrate: 192
+    // Instead of using our own signed URL creation method, we'll create a direct job with the API
+    const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
+    console.log('Creating job directly with CloudConvert API');
+
+    // Create a job using the CloudConvert REST API directly
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
+      },
+      body: JSON.stringify({
+        tasks: {
+          'upload-my-file': {
+            operation: 'import/upload'
+          },
+          'convert-my-file': {
+            operation: 'convert',
+            input: 'upload-my-file',
+            output_format: 'mp3',
+            audio_codec: 'mp3',
+            audio_bitrate: 192
+          },
+          'export-my-file': {
+            operation: 'export/url',
+            input: 'convert-my-file'
+          }
+        }
+      })
     });
 
-    console.log('URLs generated successfully:', {
-      importUrl: importUrl.url ? 'valid' : 'invalid',
-      exportUrl: exportUrl.url ? 'valid' : 'invalid'
-    });
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('CloudConvert job creation error:', errorText);
+      throw new Error(`CloudConvert job creation failed: ${errorText}`);
+    }
+
+    const result = await response.json();
+    console.log('CloudConvert job created successfully:', result);
+
+    // Get the upload task details
+    const uploadTask = result.data.tasks.find((task: any) => task.name === 'upload-my-file');
+    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+      throw new Error('No upload form found in CloudConvert response');
+    }
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "Signed URLs generated successfully",
-        importUrl: importUrl.url,
-        exportUrl: exportUrl.url,
-        expiresAt: importUrl.expires_at,
+        message: "CloudConvert job created successfully",
+        jobId: result.data.id,
+        uploadTask: uploadTask,
+        uploadUrl: uploadTask.result.form.url,
+        uploadFormData: uploadTask.result.form.parameters,
         fileData: base64Data
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

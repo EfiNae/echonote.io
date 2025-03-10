@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
@@ -32,10 +31,10 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      console.log('Getting signed URLs from convert-audio function...');
+      console.log('Setting up CloudConvert job...');
       
-      // Get signed URLs for CloudConvert
-      const { data: signedUrlData, error: urlError } = await supabase.functions.invoke('convert-audio', {
+      // Get CloudConvert job setup from edge function
+      const { data: jobData, error: setupError } = await supabase.functions.invoke('convert-audio', {
         body: {
           fileData: base64File,
           fileName: file.name,
@@ -43,81 +42,94 @@ export const handleFileTranscription = async (
         }
       });
 
-      if (urlError) {
-        console.error('Error getting signed URLs:', urlError);
-        throw new Error(`Error getting signed URLs: ${urlError.message || 'Unknown error'}`);
+      if (setupError) {
+        console.error('Error setting up CloudConvert job:', setupError);
+        throw new Error(`Error setting up CloudConvert job: ${setupError.message || 'Unknown error'}`);
       }
 
-      if (!signedUrlData || !signedUrlData.importUrl || !signedUrlData.exportUrl) {
-        console.error('Invalid response from convert-audio service:', signedUrlData);
-        throw new Error('Invalid signed URLs received');
+      if (!jobData || !jobData.uploadUrl || !jobData.uploadFormData) {
+        console.error('Invalid response from convert-audio service:', jobData);
+        throw new Error('Invalid CloudConvert job setup received');
       }
 
-      console.log('Signed URLs received:', {
-        importUrl: signedUrlData.importUrl ? 'Valid' : 'Invalid',
-        exportUrl: signedUrlData.exportUrl ? 'Valid' : 'Invalid',
-        expiresAt: signedUrlData.expiresAt
+      console.log('CloudConvert job created:', {
+        jobId: jobData.jobId,
+        uploadUrl: jobData.uploadUrl ? 'Valid' : 'Invalid',
       });
 
       // Create file blob from base64
-      const base64Data = signedUrlData.fileData;
+      const base64Data = jobData.fileData;
       const fileBlob = base64ToBlob(base64Data, file.type);
       
-      // Upload to CloudConvert import URL
-      console.log('Uploading to CloudConvert import URL...');
+      // Upload to CloudConvert using form data approach
+      console.log('Uploading to CloudConvert...');
       const formData = new FormData();
+      
+      // Add all the parameters from the form first
+      for (const [key, value] of Object.entries(jobData.uploadFormData)) {
+        formData.append(key, value as string);
+      }
+      
+      // Add the file last
       formData.append('file', fileBlob, file.name);
       
-      const uploadResponse = await fetch(signedUrlData.importUrl, {
+      const uploadResponse = await fetch(jobData.uploadUrl, {
         method: 'POST',
         body: formData
       });
       
       if (!uploadResponse.ok) {
-        const uploadErrorText = await uploadResponse.text();
+        let uploadErrorText = await uploadResponse.text();
+        try {
+          // Try to parse as JSON for better error reporting
+          const errorJson = JSON.parse(uploadErrorText);
+          uploadErrorText = JSON.stringify(errorJson);
+        } catch (e) {
+          // Keep as text if not JSON
+        }
         console.error('CloudConvert upload error:', uploadErrorText);
         throw new Error(`CloudConvert upload failed: ${uploadErrorText}`);
       }
       
-      const uploadResult = await uploadResponse.json();
-      console.log('File uploaded to CloudConvert successfully:', uploadResult);
+      console.log('File uploaded to CloudConvert successfully');
       
-      // Start conversion using export URL
-      console.log('Starting conversion using export URL...');
-      const exportResponse = await fetch(signedUrlData.exportUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          input: uploadResult.id
-        })
-      });
+      // Wait for the job to complete and get the file
+      const pollTimeout = 60000; // 1 minute timeout
+      const startTime = Date.now();
+      let convertedFileUrl = null;
       
-      if (!exportResponse.ok) {
-        const exportErrorText = await exportResponse.text();
-        console.error('CloudConvert export error:', exportErrorText);
-        throw new Error(`CloudConvert export failed: ${exportErrorText}`);
+      while (!convertedFileUrl && Date.now() - startTime < pollTimeout) {
+        // Poll job status
+        const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
+          body: {
+            jobId: jobData.jobId
+          }
+        });
+        
+        if (statusError) {
+          console.error('Error checking job status:', statusError);
+          throw new Error(`Error checking job status: ${statusError.message}`);
+        }
+        
+        if (statusData.status === 'finished' && statusData.exportUrl) {
+          convertedFileUrl = statusData.exportUrl;
+          break;
+        } else if (statusData.status === 'error') {
+          throw new Error(`File conversion failed: ${statusData.message || 'Unknown error'}`);
+        }
+        
+        // Wait before polling again
+        await new Promise(resolve => setTimeout(resolve, 2000));
       }
       
-      const exportResult = await exportResponse.json();
-      console.log('Conversion started:', exportResult);
-      
-      if (!exportResult.data || !exportResult.data.result || !exportResult.data.result.files || !exportResult.data.result.files.length) {
-        throw new Error('No output files received from CloudConvert');
+      if (!convertedFileUrl) {
+        throw new Error('Conversion timed out after 60 seconds');
       }
       
-      // Get the output file URL
-      const outputFileUrl = exportResult.data.result.files[0].url;
-      
-      if (!outputFileUrl) {
-        throw new Error('No output file URL received');
-      }
-      
-      console.log('Downloading converted file from:', outputFileUrl);
+      console.log('Downloading converted file from:', convertedFileUrl);
       
       // Download the converted file
-      const downloadResponse = await fetch(outputFileUrl);
+      const downloadResponse = await fetch(convertedFileUrl);
       if (!downloadResponse.ok) {
         throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
       }
