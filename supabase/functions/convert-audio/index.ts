@@ -13,22 +13,25 @@ const corsHeaders = {
 const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
 const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
-// Create a signed URL for CloudConvert
-async function createSignedUrl(operation: string, settings: any, expiresAt: string) {
+async function createSignUrl(jobType: string, settings: any) {
+  console.log('Creating signed URL for job type:', jobType);
+  
+  // Set expiration to 10 minutes from now
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
   const payload = {
-    operation: operation,
+    operation: jobType,
     settings: settings,
     expires_at: expiresAt
   };
-  
-  // Create URL-safe JSON string
-  const payloadString = JSON.stringify(payload);
-  const payloadBase64 = btoa(payloadString)
+
+  const payloadStr = JSON.stringify(payload);
+  const payloadBase64 = btoa(payloadStr)
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-  
-  // Generate signature using HMAC-SHA256
+
+  // Create HMAC signature
   const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET!);
   const message = new TextEncoder().encode(payloadBase64);
   const hmac = new HmacSha256(key);
@@ -37,7 +40,7 @@ async function createSignedUrl(operation: string, settings: any, expiresAt: stri
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
-  
+
   return {
     url: `https://api.cloudconvert.com/v2/signed/${payloadBase64}/${signature}`,
     expires_at: expiresAt
@@ -47,11 +50,11 @@ async function createSignedUrl(operation: string, settings: any, expiresAt: stri
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    console.log('convert-audio function invoked')
+    console.log('convert-audio function invoked');
     
     // Parse request body
     let body;
@@ -70,44 +73,31 @@ serve(async (req) => {
       throw new Error('No file data provided');
     }
 
-    console.log('Processing file request:', {
-      fileName: fileName || 'unnamed',
-      fileType: fileType || 'unknown',
-      fileDataLength: fileData ? fileData.length : 'missing'
-    });
-
     // Extract the base64 data if it includes the data URL prefix
     const base64Data = fileData.includes('base64,') 
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Create expiration time (10 minutes from now)
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    // Create import URL
+    const importUrl = await createSignUrl('import/upload', {});
     
-    // Define import URL signed parameters
-    const importSignedUrl = await createSignedUrl('import/upload', {}, expiresAt);
-    
-    // Define export signed parameters - convert to MP3
-    const exportSignedUrl = await createSignedUrl('export/url', {
+    // Create export URL for MP3 conversion
+    const exportUrl = await createSignUrl('export/url', {
       input: 'import',
       output_format: 'mp3',
       audio_codec: 'mp3',
       audio_bitrate: 192
-    }, expiresAt);
-    
-    console.log('CloudConvert signed URLs created:', {
-      importUrl: importSignedUrl.url ? 'Valid' : 'Invalid',
-      exportUrl: exportSignedUrl.url ? 'Valid' : 'Invalid',
-      expiresAt
     });
+
+    console.log('URLs generated successfully');
 
     return new Response(
       JSON.stringify({
         success: true,
         message: "Signed URLs generated successfully",
-        importUrl: importSignedUrl.url,
-        exportUrl: exportSignedUrl.url,
-        expiresAt: expiresAt,
+        importUrl: importUrl.url,
+        exportUrl: exportUrl.url,
+        expiresAt: importUrl.expires_at,
         fileData: base64Data
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
