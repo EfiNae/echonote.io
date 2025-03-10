@@ -1,6 +1,8 @@
 
+import React from 'react';
 import { Mic, Play, Pause, X, Send, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import AudioIndicator from './AudioIndicator';
 
 interface AudioRecorderControlsProps {
   isRecording: boolean;
@@ -115,12 +117,9 @@ const AudioRecorderControls = ({
       )}
 
       {/* Recording Indicator */}
-      {isRecording && !isPaused && (
-        <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse ml-2" />
-      )}
+      <AudioIndicator isRecording={isRecording} isPaused={isPaused} />
     </div>
   );
 };
 
 export default AudioRecorderControls;
-
