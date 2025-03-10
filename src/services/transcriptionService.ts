@@ -9,10 +9,11 @@ export const transcribeAudio = async (
   base64Audio: string,
   fileType: string,
   profile: UserProfile,
-): Promise<{ transcription: string; summary: string }> => {
+): Promise<{ transcription: string; summary: string; conversionStatus?: string }> => {
   console.log('Sending to transcription service', {
     base64Length: base64Audio.length,
-    fileType: fileType
+    fileType: fileType,
+    estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
   });
 
   const { data, error } = await supabase.functions.invoke('transcribe-audio', {
@@ -40,11 +41,13 @@ export const transcribeAudio = async (
 
   console.log('Transcription complete', {
     transcriptionLength: data.transcription.length,
-    summaryLength: data.summary.length
+    summaryLength: data.summary.length,
+    conversionStatus: data.conversionStatus || 'unknown'
   });
 
   return {
     transcription: data.transcription,
-    summary: data.summary
+    summary: data.summary,
+    conversionStatus: data.conversionStatus
   };
 };

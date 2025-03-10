@@ -48,11 +48,22 @@ const FileUploadProcessor = ({
         toast({
           title: "Converting file",
           description: "Your file is being converted to MP3 format. This may take a moment.",
+          duration: 10000, // Show for 10 seconds
         });
       }
       
       onStatusChange('Transcribing audio...');
-      const { transcription, summary } = await handleFileTranscription(file, profile);
+      const { transcription, summary, conversionStatus } = await handleFileTranscription(file, profile);
+      
+      // Check conversion status
+      if (conversionStatus === 'failed' || conversionStatus === 'error') {
+        toast({
+          variant: "warning",
+          title: "Conversion issue",
+          description: "There was an issue converting your file, but we'll try to process it anyway.",
+          duration: 5000,
+        });
+      }
       
       onStatusChange('Creating note...');
       await createNote(profile, transcription, summary, file.type);
@@ -69,6 +80,7 @@ const FileUploadProcessor = ({
         variant: "destructive",
         title: "Error processing file",
         description: error.message || "An unexpected error occurred",
+        duration: 10000, // Show for longer for errors
       });
       onError(error);
     }

@@ -1,4 +1,3 @@
-
 /**
  * Gets file extension from MIME type
  */
@@ -28,14 +27,19 @@ function getExtensionFromMimeType(mimeType: string): string {
  */
 export async function convertUsingCloudConvert(base64Data: string, originalType: string): Promise<string | null> {
   try {
-    console.log('Starting CloudConvert process');
+    console.log('Starting CloudConvert process', { originalFileType: originalType });
     const apiKey = Deno.env.get('CLOUDCONVERT_API_KEY');
     
     if (!apiKey) {
       throw new Error('CloudConvert API key not configured');
     }
 
+    // Determine input file extension
+    const inputExt = getExtensionFromMimeType(originalType);
+    console.log(`Input file determined as .${inputExt} format`);
+
     // 1. Create job
+    console.log('Creating CloudConvert job...');
     const createJobResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
       method: 'POST',
       headers: {
@@ -47,7 +51,7 @@ export async function convertUsingCloudConvert(base64Data: string, originalType:
           'upload-file': {
             operation: 'import/base64',
             file: base64Data,
-            filename: 'input.' + getExtensionFromMimeType(originalType)
+            filename: `input.${inputExt}`
           },
           'convert-task': {
             operation: 'convert',
@@ -71,17 +75,24 @@ export async function convertUsingCloudConvert(base64Data: string, originalType:
     }
 
     const jobData = await createJobResponse.json();
-    console.log('CloudConvert job created:', jobData.data.id);
+    const jobId = jobData.data.id;
+    console.log(`CloudConvert job created with ID: ${jobId}`);
 
-    // 2. Wait for job to complete (poll status)
-    let jobStatus = 'waiting';
+    // 2. Track the progress of each task
+    let allTasksCompleted = false;
     let downloadTask = null;
-    let maxRetries = 30; // 30 retries * 2 seconds = 60 seconds max wait time
+    let errorTask = null;
+    const MAX_ATTEMPTS = 30;
+    const POLLING_DELAY = 3000; // 3 seconds between polls
+    let attempts = 0;
     
-    while (jobStatus !== 'finished' && maxRetries > 0) {
-      await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds
+    while (!allTasksCompleted && attempts < MAX_ATTEMPTS) {
+      attempts++;
+      console.log(`Checking job status (attempt ${attempts}/${MAX_ATTEMPTS})...`);
       
-      const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobData.data.id}`, {
+      await new Promise(resolve => setTimeout(resolve, POLLING_DELAY));
+      
+      const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobId}`, {
         headers: {
           'Authorization': `Bearer ${apiKey}`
         }
@@ -89,32 +100,98 @@ export async function convertUsingCloudConvert(base64Data: string, originalType:
       
       if (!statusResponse.ok) {
         const errorText = await statusResponse.text();
-        console.error('CloudConvert status check failed:', errorText);
-        throw new Error(`CloudConvert status check failed: ${errorText}`);
+        console.error(`CloudConvert status check failed on attempt ${attempts}:`, errorText);
+        
+        // If we're at the max attempts, throw an error
+        if (attempts >= MAX_ATTEMPTS) {
+          throw new Error(`CloudConvert status check failed after ${MAX_ATTEMPTS} attempts: ${errorText}`);
+        }
+        
+        // Otherwise, try again
+        continue;
       }
       
       const statusData = await statusResponse.json();
-      jobStatus = statusData.data.status;
-      console.log('CloudConvert job status:', jobStatus);
+      const jobStatus = statusData.data.status;
+      console.log(`Job status: ${jobStatus} (attempt ${attempts}/${MAX_ATTEMPTS})`);
       
-      // Find the download task
+      // Log the status of each task
       const tasks = statusData.data.tasks;
-      for (const task of tasks) {
-        if (task.name === 'download-file' && task.status === 'finished') {
-          downloadTask = task;
+      if (Array.isArray(tasks)) {
+        let taskStatusSummary = 'Task statuses:\n';
+        let hasErrors = false;
+        let allFinished = true;
+        
+        for (const task of tasks) {
+          taskStatusSummary += `- ${task.name}: ${task.status}`;
+          
+          // Add more details if available
+          if (task.percent) {
+            taskStatusSummary += ` (${task.percent}%)`;
+          }
+          
+          if (task.status === 'error' && task.message) {
+            taskStatusSummary += ` - Error: ${task.message}`;
+            hasErrors = true;
+            errorTask = task;
+          }
+          
+          if (task.status !== 'finished' && task.status !== 'error') {
+            allFinished = false;
+          }
+          
+          taskStatusSummary += '\n';
+          
+          // Check if this is the download task and it's finished
+          if (task.name === 'download-file' && task.status === 'finished') {
+            downloadTask = task;
+          }
+        }
+        
+        console.log(taskStatusSummary);
+        
+        // If we have a finished download task, we're done
+        if (downloadTask) {
+          console.log('Download task completed successfully');
+          allTasksCompleted = true;
           break;
         }
+        
+        // If we've found an error, stop checking
+        if (hasErrors) {
+          console.error('Error detected in tasks');
+          throw new Error(`CloudConvert task failed: ${errorTask?.message || 'Unknown error'}`);
+        }
+        
+        // If all tasks are finished but we don't have a download task, something went wrong
+        if (allFinished && !downloadTask) {
+          console.error('All tasks finished but no download task found');
+          throw new Error('CloudConvert process completed but no download task was found');
+        }
+      } else {
+        console.warn('No tasks array found in response');
       }
       
-      if (downloadTask) break;
-      maxRetries--;
+      // Check if the job is completed or has failed
+      if (jobStatus === 'error') {
+        console.error('Job failed with error');
+        throw new Error('CloudConvert job failed with status: error');
+      }
+    }
+    
+    // If we've reached max attempts and didn't complete, throw an error
+    if (!allTasksCompleted) {
+      console.error(`Job did not complete after ${MAX_ATTEMPTS} attempts`);
+      throw new Error(`CloudConvert conversion timed out after ${MAX_ATTEMPTS * POLLING_DELAY / 1000} seconds`);
     }
     
     if (!downloadTask) {
-      throw new Error('CloudConvert conversion timed out or failed');
+      console.error('No download task found after job completed');
+      throw new Error('CloudConvert completed but no download task was available');
     }
     
-    // 3. Get the result
+    // 3. Get the result from the download task
+    console.log(`Fetching conversion result for task ID: ${downloadTask.id}`);
     const resultResponse = await fetch(`https://api.cloudconvert.com/v2/tasks/${downloadTask.id}/result`, {
       headers: {
         'Authorization': `Bearer ${apiKey}`
@@ -128,9 +205,19 @@ export async function convertUsingCloudConvert(base64Data: string, originalType:
     }
     
     const resultData = await resultResponse.json();
-    const base64Mp3 = resultData.data.base64;
     
-    console.log('CloudConvert conversion completed successfully');
+    if (!resultData.data || !resultData.data.base64) {
+      console.error('No base64 data found in result:', resultData);
+      throw new Error('CloudConvert returned empty result data');
+    }
+    
+    const base64Mp3 = resultData.data.base64;
+    const outputSize = Math.round((base64Mp3.length * 3) / 4);
+    
+    console.log('CloudConvert conversion completed successfully', {
+      outputSize: `${(outputSize / 1024 / 1024).toFixed(2)}MB`
+    });
+    
     return base64Mp3;
   } catch (error) {
     console.error('CloudConvert conversion error:', error);

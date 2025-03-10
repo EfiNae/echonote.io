@@ -10,7 +10,7 @@ export { MAX_FILE_SIZE };
 export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
-): Promise<{ transcription: string; summary: string }> => {
+): Promise<{ transcription: string; summary: string; conversionStatus?: string }> => {
   console.log('Starting file transcription process:', {
     fileName: file.name,
     fileType: file.type,

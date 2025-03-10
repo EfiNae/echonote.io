@@ -20,7 +20,8 @@ serve(async (req) => {
       field: userContext?.field,
       hasTopics: Boolean(userContext?.topics),
       audioDataLength: audioData?.length,
-      fileType
+      fileType,
+      estimatedSize: audioData ? `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB` : 'unknown'
     })
 
     if (!audioData) {
@@ -29,26 +30,43 @@ serve(async (req) => {
 
     let audioToProcess = audioData;
     let audioMimeType = 'audio/mp3';
+    let conversionStatus = 'not_needed';
 
     // If file is not already MP3 and needs conversion
     if (fileType && !fileType.includes('audio/mp3') && !fileType.includes('audio/mpeg')) {
-      console.log('File needs conversion. Converting using CloudConvert...', { originalType: fileType })
+      console.log('File needs conversion:', { 
+        originalType: fileType,
+        dataLength: audioData.length,
+        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+      });
       
+      conversionStatus = 'started';
       try {
+        console.log('Starting CloudConvert conversion process...');
         const cloudConvertResult = await convertUsingCloudConvert(audioData, fileType);
+        
         if (cloudConvertResult) {
-          console.log('CloudConvert conversion successful');
+          console.log('CloudConvert conversion successful', {
+            resultLength: cloudConvertResult.length,
+            estimatedSize: `${(cloudConvertResult.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+          });
           audioToProcess = cloudConvertResult;
+          conversionStatus = 'success';
         } else {
           console.warn('CloudConvert conversion failed, falling back to original audio');
+          conversionStatus = 'failed';
         }
       } catch (conversionError) {
         console.error('Error during CloudConvert conversion:', conversionError);
         console.log('Continuing with original audio format');
+        conversionStatus = 'error';
       }
     }
 
+    console.log(`Conversion status: ${conversionStatus}`);
+
     // Clean and validate base64 data
+    console.log('Cleaning and validating base64 data...');
     const paddedBase64 = validateAndCleanBase64(audioToProcess);
 
     // Create Supabase client
@@ -58,10 +76,12 @@ serve(async (req) => {
     )
 
     // Transcribe audio with Whisper API
-    console.log('Sending request to OpenAI Whisper API');
+    console.log('Sending request to OpenAI Whisper API...');
     const transcription = await transcribeWithWhisper(paddedBase64, audioMimeType);
+    console.log('Transcription complete', { length: transcription.length });
 
     // Fetch the system prompt
+    console.log('Fetching system prompt from database...');
     const { data: promptData, error: promptError } = await supabaseClient
       .from('system_prompts')
       .select('content')
@@ -102,19 +122,25 @@ serve(async (req) => {
     });
 
     // Generate summary using GPT
+    console.log('Generating summary with OpenAI...');
     const summary = await summarizeWithGPT(systemPrompt, transcription);
+    console.log('Summary generation complete', { length: summary.length });
 
     return new Response(
       JSON.stringify({
         transcription: transcription,
-        summary: summary
+        summary: summary,
+        conversionStatus: conversionStatus
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
     console.error('Error in transcribe-audio:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ 
+        error: error.message,
+        stack: error.stack
+      }),
       { 
         status: 500, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
