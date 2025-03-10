@@ -27,15 +27,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return false;
     }
 
-    // Now we support both audio and video files thanks to CloudConvert
-    const validAudioTypes = ['audio/mp3', 'audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/aac', 'audio/flac', 'audio/webm'];
-    const validVideoTypes = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
-    
-    if (!validAudioTypes.includes(file.type) && !validVideoTypes.includes(file.type)) {
+    // We'll allow most audio and video formats as CloudConvert can handle them
+    if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
       toast({
         variant: "destructive",
         title: "Unsupported file type",
-        description: "Please upload an audio (MP3, WAV, OGG, etc.) or video (MP4, MOV, etc.) file",
+        description: "Please upload an audio or video file (MP3, MP4, WAV, MOV, MPEG, etc.)",
       });
       return false;
     }
@@ -69,9 +66,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     try {
       setStatus('Uploading and preparing file...');
       
-      // Check if file needs conversion
-      if (!file.type.includes('audio/mp3')) {
-        setStatus('Converting file format...');
+      // Check if file is not MP3
+      if (!file.type.includes('audio/mp3') && !file.type.includes('audio/mpeg')) {
+        setStatus('Converting file format using CloudConvert...');
         toast({
           title: "Converting file",
           description: "Your file is being converted to MP3 format. This may take a moment.",

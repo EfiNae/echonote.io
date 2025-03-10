@@ -17,7 +17,7 @@ export const handleFileTranscription = async (
 
   let audioBlob: Blob;
   
-  // For videos, we'll still do local extraction as a fallback
+  // We'll still do local extraction as a fallback
   // but the edge function will handle the main conversion via CloudConvert
   if (file.type.startsWith('video/')) {
     console.log('Extracting audio from video file as fallback');

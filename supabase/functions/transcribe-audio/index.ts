@@ -32,7 +32,7 @@ serve(async (req) => {
     let audioMimeType = 'audio/mp3';
 
     // If file is not already MP3 and needs conversion
-    if (fileType && !fileType.includes('audio/mp3')) {
+    if (fileType && !fileType.includes('audio/mp3') && !fileType.includes('audio/mpeg')) {
       console.log('File needs conversion. Converting using CloudConvert...', { originalType: fileType })
       
       try {
@@ -333,6 +333,7 @@ function getExtensionFromMimeType(mimeType: string): string {
     'video/quicktime': 'mov',
     'video/x-msvideo': 'avi',
     'video/webm': 'webm',
+    'video/mpeg': 'mpg',
     'audio/mpeg': 'mp3',
     'audio/wav': 'wav',
     'audio/ogg': 'ogg',

@@ -23,7 +23,7 @@ const FileUploaderButton = ({ isDisabled, isUploading, uploadStatus, onClick }: 
         <p className="text-sm text-gray-500">
           {isUploading 
             ? (uploadStatus || "Processing your file...") 
-            : "Upload audio or video file (max 25MB)"}
+            : "Upload audio or video file (MP3, MP4, WAV, MOV, etc.)"}
         </p>
       </div>
       {isUploading && (
