@@ -28,7 +28,21 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       size: file.size
     });
     
-    setSelectedFile(file);
+    // Create a new File object with normalized type if needed
+    let processedFile = file;
+    if (file.type === 'audio/mpeg' || file.type === 'audio/x-mpeg' || file.type.includes('mpeg')) {
+      console.log('Creating a new File object with normalized MP3 type for MPEG file');
+      try {
+        // Create a new File object with the same content but normalized type
+        processedFile = new File([file], file.name, { type: 'audio/mp3' });
+      } catch (err) {
+        console.error('Error normalizing file type:', err);
+        // Continue with original file if this fails
+        processedFile = file;
+      }
+    }
+    
+    setSelectedFile(processedFile);
     setIsUploading(true);
     setStatus('Preparing file...');
   };

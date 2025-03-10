@@ -26,8 +26,11 @@ export const transcribeAudio = async (
       throw new Error('Profile missing required fields');
     }
 
-    // Handle both audio/mp3 and audio/mpeg as MP3 format to prevent unnecessary conversion
-    const normalizedFileType = fileType.includes('audio/mpeg') ? 'audio/mp3' : fileType;
+    // Ensure consistent handling of MP3/MPEG formats
+    let normalizedFileType = fileType;
+    if (fileType.includes('mpeg')) {
+      normalizedFileType = 'audio/mp3';
+    }
 
     console.log('Invoking transcribe-audio function with context:', {
       userType: profile.user_type,

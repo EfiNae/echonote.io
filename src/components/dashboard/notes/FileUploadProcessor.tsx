@@ -1,5 +1,5 @@
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import { handleFileTranscription, createNote } from '@/services/fileUploadService';
@@ -21,13 +21,23 @@ const FileUploadProcessor = ({
   onStatusChange
 }: FileUploadProcessorProps) => {
   const { toast } = useToast();
+  const processingRef = useRef(false);
   
   useEffect(() => {
+    // Guard against duplicate processing
+    if (processingRef.current) {
+      console.log('Preventing duplicate file processing');
+      return;
+    }
+    
     const processFile = async () => {
       if (!profile) {
         onError(new Error("Profile not loaded"));
         return;
       }
+      
+      // Set processing flag to prevent duplicate executions
+      processingRef.current = true;
       
       const validation = validateFileUpload(file, profile);
       if (!validation.isValid) {
@@ -37,6 +47,7 @@ const FileUploadProcessor = ({
           description: validation.errorMessage,
         });
         onError(new Error(validation.errorMessage));
+        processingRef.current = false;
         return;
       }
 
@@ -112,10 +123,18 @@ const FileUploadProcessor = ({
           duration: 10000, // Show for longer for errors
         });
         onError(error);
+      } finally {
+        // Reset processing flag in finally block to ensure it's always reset
+        processingRef.current = false;
       }
     };
 
     processFile();
+    
+    // Cleanup function to reset processing flag if component unmounts during processing
+    return () => {
+      processingRef.current = false;
+    };
   }, [file, profile, onSuccess, onError, onStatusChange, toast]);
 
   // This component doesn't render anything, it just processes the file
