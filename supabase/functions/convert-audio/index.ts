@@ -14,12 +14,14 @@ serve(async (req) => {
   }
 
   try {
+    console.log('convert-audio function invoked')
+    
     const { fileData, fileName, fileType } = await req.json()
     
     console.log('Starting file conversion:', {
       fileName,
       fileType,
-      fileDataLength: fileData.length
+      fileDataLength: fileData ? fileData.length : 'missing'
     })
 
     if (!fileData) {
@@ -34,6 +36,7 @@ serve(async (req) => {
     // Creating an import job in CloudConvert
     const apiKey = Deno.env.get('CLOUDCONVERT_API_KEY')
     if (!apiKey) {
+      console.error('CloudConvert API key not configured')
       throw new Error('CloudConvert API key not configured')
     }
 
@@ -69,15 +72,18 @@ serve(async (req) => {
     })
 
     if (!jobResponse.ok) {
-      const error = await jobResponse.text()
-      console.error('CloudConvert job creation error:', error)
-      throw new Error(`CloudConvert job creation failed: ${error}`)
+      const errorText = await jobResponse.text()
+      console.error('CloudConvert job creation error:', errorText)
+      throw new Error(`CloudConvert job creation failed: ${errorText}`)
     }
 
     const jobData = await jobResponse.json()
+    console.log('Job created successfully:', jobData.data.id)
+    
     const uploadTask = jobData.data.tasks.find(task => task.name === 'upload-file')
     
     if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+      console.error('Upload task information not found in response:', JSON.stringify(jobData))
       throw new Error('Upload task information not found in response')
     }
 
@@ -103,10 +109,12 @@ serve(async (req) => {
     })
     
     if (!uploadResponse.ok) {
-      const error = await uploadResponse.text()
-      console.error('CloudConvert file upload error:', error)
-      throw new Error(`CloudConvert file upload failed: ${error}`)
+      const errorText = await uploadResponse.text()
+      console.error('CloudConvert file upload error:', errorText)
+      throw new Error(`CloudConvert file upload failed: ${errorText}`)
     }
+    
+    console.log('File uploaded successfully')
     
     // Step 3: Wait for the job to complete
     console.log('Waiting for conversion to complete')
@@ -129,24 +137,35 @@ serve(async (req) => {
       })
       
       if (!statusResponse.ok) {
-        console.error(`Error checking job status (attempt ${attempts}):`, await statusResponse.text())
+        const errorText = await statusResponse.text()
+        console.error(`Error checking job status (attempt ${attempts}):`, errorText)
         continue
       }
       
       const statusData = await statusResponse.json()
+      console.log(`Job status (attempt ${attempts}):`, statusData.data.status)
       
       // Check if the export task is completed
       const exportTask = statusData.data.tasks.find(task => task.name === 'export-file')
+      const convertTask = statusData.data.tasks.find(task => task.name === 'convert-file')
       
       if (exportTask && exportTask.status === 'finished' && exportTask.result && exportTask.result.files) {
         isComplete = true
         resultUrl = exportTask.result.files[0].url
-      } else if (statusData.data.status === 'error') {
-        throw new Error(`Conversion failed: ${JSON.stringify(statusData.data.tasks)}`)
+        console.log('Conversion completed, result URL:', resultUrl)
+      } else if (statusData.data.status === 'error' || (convertTask && convertTask.status === 'error')) {
+        const taskErrors = statusData.data.tasks
+          .filter(task => task.status === 'error' && task.message)
+          .map(task => `${task.name}: ${task.message}`)
+          .join('; ')
+        
+        console.error('Conversion failed:', taskErrors || JSON.stringify(statusData.data.tasks))
+        throw new Error(`Conversion failed: ${taskErrors || 'Unknown error'}`)
       }
     }
     
     if (!resultUrl) {
+      console.error(`Conversion timed out after ${attempts} attempts`)
       throw new Error(`Conversion timed out or failed after ${attempts} attempts`)
     }
     
@@ -156,13 +175,15 @@ serve(async (req) => {
     const fileResponse = await fetch(resultUrl)
     
     if (!fileResponse.ok) {
-      throw new Error(`Failed to download converted file: ${await fileResponse.text()}`)
+      const errorText = await fileResponse.text()
+      console.error('Failed to download converted file:', errorText)
+      throw new Error(`Failed to download converted file: ${errorText}`)
     }
     
     const fileBuffer = await fileResponse.arrayBuffer()
     const fileBase64 = btoa(String.fromCharCode(...new Uint8Array(fileBuffer)))
     
-    console.log('Conversion completed successfully')
+    console.log('Conversion completed successfully, file size:', fileBuffer.byteLength)
     
     return new Response(
       JSON.stringify({

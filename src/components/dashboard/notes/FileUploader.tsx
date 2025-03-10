@@ -28,7 +28,10 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     }
 
     // Accept both audio and video files that CloudConvert can process
-    if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
+    const isAudioFile = file.type.startsWith('audio/');
+    const isVideoFile = file.type.startsWith('video/');
+    
+    if (!isAudioFile && !isVideoFile) {
       toast({
         variant: "destructive",
         title: "Invalid file type",
@@ -65,9 +68,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setConversionProgress(0);
 
     try {
+      const isMp3 = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
+      
       toast({
         title: "Processing file",
-        description: file.type.includes('audio/mp3') 
+        description: isMp3 
           ? "Audio file is being prepared for transcription..." 
           : "Converting your file to MP3 format...",
       });
@@ -103,6 +108,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     } finally {
       setIsUploading(false);
       setConversionProgress(null);
+      // Clear the input so the user can select the same file again if needed
+      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+      if (fileInput) fileInput.value = '';
     }
   };
 

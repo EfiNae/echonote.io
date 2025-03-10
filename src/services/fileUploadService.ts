@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 import { processAudioInChunks } from '@/utils/audioProcessing';
 
-export const MAX_FILE_SIZE = 100 * 1024 * 1024; // Increased to 100MB since CloudConvert can handle larger files
+export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
 
 export const handleFileTranscription = async (
   file: File,
@@ -23,8 +23,11 @@ export const handleFileTranscription = async (
     fileType: file.type
   });
 
-  // Check if we need to convert the file
-  const needsConversion = !file.type.includes('audio/mp3') && (file.type.startsWith('audio/') || file.type.startsWith('video/'));
+  // Determine if we need to convert the file to MP3
+  const isAudioFile = file.type.startsWith('audio/');
+  const isVideoFile = file.type.startsWith('video/');
+  const isMp3File = file.type === 'audio/mp3' || file.type === 'audio/mpeg';
+  const needsConversion = (isAudioFile || isVideoFile) && !isMp3File;
   
   let processedBase64: string;
   let processMimeType: string = 'audio/mp3';
@@ -45,7 +48,7 @@ export const handleFileTranscription = async (
       throw new Error(`Failed to convert file: ${conversionError.message}`);
     }
 
-    if (!conversionData.success || !conversionData.convertedFile) {
+    if (!conversionData || !conversionData.success || !conversionData.convertedFile) {
       console.error('Conversion failed:', conversionData);
       throw new Error('Failed to convert file: No converted data received');
     }
@@ -57,12 +60,12 @@ export const handleFileTranscription = async (
       processedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
       mimeType: processMimeType
     });
-  } else if (file.type === 'audio/mp3') {
+  } else if (isMp3File) {
     // File is already MP3, just use it directly
-    processedBase64 = base64File.split(',')[1]; // Remove data URL prefix if present
+    processedBase64 = base64File.split(',')[1] || base64File; // Remove data URL prefix if present
     console.log('File is already MP3, using directly');
   } else {
-    throw new Error(`Unsupported file type: ${file.type}`);
+    throw new Error(`Unsupported file type: ${file.type}. Please upload an audio or video file.`);
   }
 
   console.log('Sending to transcription service', {
