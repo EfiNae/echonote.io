@@ -13,8 +13,8 @@ export const prepareAudioForTranscription = async (file: File): Promise<{ base64
 
   let audioBlob: Blob;
   
-  // We'll still do local extraction as a fallback
-  // but the edge function will handle the main conversion via CloudConvert
+  // Extract audio locally for video files as a fallback
+  // The edge function will handle the main conversion via CloudConvert
   if (file.type.startsWith('video/')) {
     console.log('Extracting audio from video file as fallback');
     try {
@@ -24,7 +24,8 @@ export const prepareAudioForTranscription = async (file: File): Promise<{ base64
         mimeType: audioBlob.type
       });
     } catch (err) {
-      console.log('Local extraction failed, will rely on CloudConvert');
+      console.log('Local extraction failed, will rely on CloudConvert instead', err);
+      // If local extraction fails, use the original file for CloudConvert
       audioBlob = file;
     }
   } else {
@@ -36,6 +37,7 @@ export const prepareAudioForTranscription = async (file: File): Promise<{ base64
     blobType: audioBlob.type
   });
 
+  // Convert to base64 for sending to the edge function
   const base64Audio = await processAudioInChunks(audioBlob);
 
   console.log('Audio preparation complete', {

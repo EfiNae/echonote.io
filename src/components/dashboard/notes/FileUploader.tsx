@@ -30,9 +30,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     setSelectedFile(file);
     setIsUploading(true);
+    setStatus('Preparing file...');
   };
 
   const handleUploadSuccess = () => {
+    console.log('File upload and processing completed successfully');
     setIsUploading(false);
     setStatus('');
     setSelectedFile(null);
@@ -40,12 +42,20 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   };
 
   const handleUploadError = (error: Error) => {
+    console.error('File upload error:', error);
     setIsUploading(false);
     setStatus('');
     setSelectedFile(null);
+    
+    toast({
+      variant: "destructive",
+      title: "Upload failed",
+      description: error.message || "Something went wrong during file processing",
+    });
   };
 
   const handleStatusChange = (newStatus: string) => {
+    console.log('Upload status update:', newStatus);
     setStatus(newStatus);
   };
 

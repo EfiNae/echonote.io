@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import { handleFileTranscription, createNote } from '@/services/fileUploadService';
@@ -58,7 +58,6 @@ const FileUploadProcessor = ({
       // Check conversion status
       if (conversionStatus === 'failed' || conversionStatus === 'error') {
         toast({
-          // Change from "warning" to "default" with a distinct style
           variant: "default",
           title: "Conversion issue",
           description: "There was an issue converting your file, but we'll try to process it anyway.",
@@ -87,10 +86,12 @@ const FileUploadProcessor = ({
     }
   };
 
-  // Start processing immediately when component mounts
-  useState(() => {
+  // Fix: Use useEffect instead of useState to process the file when component mounts
+  useEffect(() => {
     processFile();
-  });
+    // We only want this to run once when the component mounts
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // This component doesn't render anything, it just processes the file
   return null;
