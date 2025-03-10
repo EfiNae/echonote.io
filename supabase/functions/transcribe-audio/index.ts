@@ -8,24 +8,32 @@ import { convertUsingCloudConvert } from './utils/cloudConvert.ts'
 import { transcribeWithWhisper, summarizeWithGPT } from './services/openai.ts'
 
 serve(async (req) => {
+  // Add timestamp to all logs for better debugging
+  const logWithTimestamp = (message, data = {}) => {
+    console.log(`[${new Date().toISOString()}] ${message}`, data);
+  };
+
+  logWithTimestamp('Request received');
+
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders })
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { audioData, userContext, fileType } = await req.json()
+    logWithTimestamp('Processing request body');
+    const { audioData, userContext, fileType } = await req.json();
     
-    console.log('Received request with context:', {
+    logWithTimestamp('Received request with context', {
       userType: userContext?.userType,
       field: userContext?.field,
       hasTopics: Boolean(userContext?.topics),
       audioDataLength: audioData?.length,
       fileType,
       estimatedSize: audioData ? `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB` : 'unknown'
-    })
+    });
 
     if (!audioData) {
-      throw new Error('No audio data provided')
+      throw new Error('No audio data provided');
     }
 
     let audioToProcess = audioData;
@@ -34,7 +42,7 @@ serve(async (req) => {
 
     // If file is not already MP3 and needs conversion
     if (fileType && !fileType.includes('audio/mp3') && !fileType.includes('audio/mpeg')) {
-      console.log('File needs conversion:', { 
+      logWithTimestamp('File needs conversion', { 
         originalType: fileType,
         dataLength: audioData.length,
         estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
@@ -42,54 +50,57 @@ serve(async (req) => {
       
       conversionStatus = 'started';
       try {
-        console.log('Starting CloudConvert conversion process...');
+        logWithTimestamp('Starting CloudConvert conversion process');
         const cloudConvertResult = await convertUsingCloudConvert(audioData, fileType);
         
         if (cloudConvertResult) {
-          console.log('CloudConvert conversion successful', {
+          logWithTimestamp('CloudConvert conversion successful', {
             resultLength: cloudConvertResult.length,
             estimatedSize: `${(cloudConvertResult.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
           });
           audioToProcess = cloudConvertResult;
           conversionStatus = 'success';
         } else {
-          console.warn('CloudConvert conversion failed, falling back to original audio');
+          logWithTimestamp('CloudConvert conversion failed, falling back to original audio');
           conversionStatus = 'failed';
         }
       } catch (conversionError) {
-        console.error('Error during CloudConvert conversion:', conversionError);
-        console.log('Continuing with original audio format');
+        logWithTimestamp('Error during CloudConvert conversion', {
+          error: conversionError.message,
+          stack: conversionError.stack
+        });
+        logWithTimestamp('Continuing with original audio format');
         conversionStatus = 'error';
       }
     }
 
-    console.log(`Conversion status: ${conversionStatus}`);
+    logWithTimestamp(`Conversion status: ${conversionStatus}`);
 
     // Clean and validate base64 data
-    console.log('Cleaning and validating base64 data...');
+    logWithTimestamp('Cleaning and validating base64 data');
     const paddedBase64 = validateAndCleanBase64(audioToProcess);
 
     // Create Supabase client
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    );
 
     // Transcribe audio with Whisper API
-    console.log('Sending request to OpenAI Whisper API...');
+    logWithTimestamp('Sending request to OpenAI Whisper API');
     const transcription = await transcribeWithWhisper(paddedBase64, audioMimeType);
-    console.log('Transcription complete', { length: transcription.length });
+    logWithTimestamp('Transcription complete', { length: transcription.length });
 
     // Fetch the system prompt
-    console.log('Fetching system prompt from database...');
+    logWithTimestamp('Fetching system prompt from database');
     const { data: promptData, error: promptError } = await supabaseClient
       .from('system_prompts')
       .select('content')
       .eq('id', 'summarization')
-      .single()
+      .single();
 
     if (promptError) {
-      console.error('Error fetching system prompt:', promptError);
+      logWithTimestamp('Error fetching system prompt', promptError);
       throw new Error(`Failed to fetch system prompt: ${promptError.message}`);
     }
 
@@ -104,7 +115,7 @@ serve(async (req) => {
         ? [userContext.topics]
         : [];
 
-    console.log('User context prepared:', {
+    logWithTimestamp('User context prepared', {
       userType: userContext?.userType || 'general users',
       topics: topics,
       field: userContext?.field,
@@ -116,16 +127,17 @@ serve(async (req) => {
       .replace('{userType}', userContext?.userType || 'general users')
       .replace('{topics}', topics.join(', '));
 
-    console.log('Final system prompt to be sent to OpenAI:', {
+    logWithTimestamp('Final system prompt to be sent to OpenAI', {
       promptLength: systemPrompt.length,
       transcriptionLength: transcription.length
     });
 
     // Generate summary using GPT
-    console.log('Generating summary with OpenAI...');
+    logWithTimestamp('Generating summary with OpenAI');
     const summary = await summarizeWithGPT(systemPrompt, transcription);
-    console.log('Summary generation complete', { length: summary.length });
+    logWithTimestamp('Summary generation complete', { length: summary.length });
 
+    logWithTimestamp('Processing completed successfully, returning response');
     return new Response(
       JSON.stringify({
         transcription: transcription,
@@ -135,7 +147,10 @@ serve(async (req) => {
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   } catch (error) {
-    console.error('Error in transcribe-audio:', error);
+    logWithTimestamp('Error in transcribe-audio function', {
+      message: error.message,
+      stack: error.stack
+    });
     return new Response(
       JSON.stringify({ 
         error: error.message,

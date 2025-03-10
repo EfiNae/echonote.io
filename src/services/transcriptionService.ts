@@ -16,38 +16,74 @@ export const transcribeAudio = async (
     estimatedSize: `${(base64Audio.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
   });
 
-  const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-    body: {
-      audioData: base64Audio,
-      fileType: fileType,
-      userContext: {
-        userType: profile.user_type,
-        field: profile.field,
-        topics: profile.topics || [],
-        ai_preferences: profile.ai_preferences || {}
-      }
+  try {
+    // Validate inputs before sending
+    if (!base64Audio || base64Audio.length < 100) {
+      throw new Error('Invalid audio data: too short or empty');
     }
-  });
 
-  if (error) {
+    if (!profile.user_type || !profile.field) {
+      throw new Error('Profile missing required fields');
+    }
+
+    console.log('Invoking transcribe-audio function with context:', {
+      userType: profile.user_type,
+      field: profile.field,
+      hasTopics: Boolean(profile.topics),
+      fileType: fileType
+    });
+
+    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+      body: {
+        audioData: base64Audio,
+        fileType: fileType,
+        userContext: {
+          userType: profile.user_type,
+          field: profile.field,
+          topics: profile.topics || [],
+          ai_preferences: profile.ai_preferences || {}
+        }
+      }
+    });
+
+    if (error) {
+      console.error('Transcription service error:', error);
+      throw error;
+    }
+
+    // Log detailed information about the response
+    console.log('Transcription function response received', {
+      hasData: !!data,
+      hasTranscription: !!data?.transcription,
+      hasSummary: !!data?.summary,
+      conversionStatus: data?.conversionStatus || 'unknown',
+      error: data?.error
+    });
+
+    // If there's an error message in the response data
+    if (data?.error) {
+      console.error('Error in function response:', data.error);
+      throw new Error(`Transcription failed: ${data.error}`);
+    }
+
+    if (!data?.transcription || !data?.summary) {
+      console.error('Invalid response from transcription service:', data);
+      throw new Error('No transcription or summary received');
+    }
+
+    console.log('Transcription complete', {
+      transcriptionLength: data.transcription.length,
+      summaryLength: data.summary.length,
+      conversionStatus: data.conversionStatus || 'unknown'
+    });
+
+    return {
+      transcription: data.transcription,
+      summary: data.summary,
+      conversionStatus: data.conversionStatus
+    };
+  } catch (error) {
     console.error('Transcription service error:', error);
     throw error;
   }
-
-  if (!data?.transcription || !data?.summary) {
-    console.error('Invalid response from transcription service:', data);
-    throw new Error('No transcription or summary received');
-  }
-
-  console.log('Transcription complete', {
-    transcriptionLength: data.transcription.length,
-    summaryLength: data.summary.length,
-    conversionStatus: data.conversionStatus || 'unknown'
-  });
-
-  return {
-    transcription: data.transcription,
-    summary: data.summary,
-    conversionStatus: data.conversionStatus
-  };
 };
