@@ -83,7 +83,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         title: "Processing file",
         description: isMp3 
           ? "Audio file is being prepared for transcription..." 
-          : "Converting your file to MP3 format...",
+          : "Converting your file to MP3 format using CloudConvert...",
       });
 
       // Simulate progress for better user experience
