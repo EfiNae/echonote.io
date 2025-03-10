@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { MAX_FILE_SIZE, handleFileTranscription, createNote } from '@/services/fileUploadService';
+import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
+import { createNote } from '@/services/noteService';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
