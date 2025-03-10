@@ -9,9 +9,10 @@ import { useToast } from "@/hooks/use-toast";
 
 interface CreateNoteDialogProps {
   onClose: () => void;
+  onNoteCreated?: () => void;
 }
 
-const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
+const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
@@ -125,7 +126,12 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
           description: "Your recording has been transcribed and summarized.",
         });
 
-        onClose();
+        // Call the onNoteCreated callback if provided
+        if (onNoteCreated) {
+          onNoteCreated();
+        } else {
+          onClose();
+        }
       } else {
         throw new Error('No transcription or summary received');
       }
@@ -184,4 +190,3 @@ const CreateNoteDialog = ({ onClose }: CreateNoteDialogProps) => {
 };
 
 export default CreateNoteDialog;
-
