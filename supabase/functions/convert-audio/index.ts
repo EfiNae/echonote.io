@@ -1,7 +1,8 @@
 
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { createHash, createHmac } from "https://deno.land/std@0.114.0/node/crypto.ts";
+import { HmacSha256 } from "https://deno.land/std@0.208.0/crypto/hmac.ts";
+import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -13,7 +14,7 @@ const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
 const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
 // Create a signed URL for CloudConvert
-function createSignedUrl(operation, settings, expiresAt) {
+async function createSignedUrl(operation: string, settings: any, expiresAt: string) {
   const payload = {
     operation: operation,
     settings: settings,
@@ -27,10 +28,12 @@ function createSignedUrl(operation, settings, expiresAt) {
     .replace(/\//g, '_')
     .replace(/=+$/, '');
   
-  // Generate signature
-  const signature = createHmac("sha256", CLOUDCONVERT_SIGNING_SECRET)
-    .update(payloadBase64)
-    .digest("base64")
+  // Generate signature using HMAC-SHA256
+  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET!);
+  const message = new TextEncoder().encode(payloadBase64);
+  const hmac = new HmacSha256(key);
+  hmac.update(message);
+  const signature = base64Encode(hmac.digest())
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
@@ -82,10 +85,10 @@ serve(async (req) => {
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     
     // Define import URL signed parameters
-    const importSignedUrl = createSignedUrl('import/upload', {}, expiresAt);
+    const importSignedUrl = await createSignedUrl('import/upload', {}, expiresAt);
     
     // Define export signed parameters - convert to MP3
-    const exportSignedUrl = createSignedUrl('export/url', {
+    const exportSignedUrl = await createSignedUrl('export/url', {
       input: 'import',
       output_format: 'mp3',
       audio_codec: 'mp3',
