@@ -14,7 +14,12 @@ export const useNotes = (selectedGroup: string) => {
 
       const { data, error } = await query;
 
-      if (error) throw error;
+      if (error) {
+        console.error('Error fetching notes:', error);
+        throw error;
+      }
+      
+      console.log('Fetched notes:', data);
       return data as Note[];
     },
   });

@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from '@/integrations/supabase/client';
@@ -13,6 +12,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { useNotes } from '@/hooks/useNotes';
 import type { Note } from '@/types/notes';
+import { useQueryClient } from '@tanstack/react-query';
 
 const Dashboard = () => {
   const { toast } = useToast();
@@ -20,6 +20,7 @@ const Dashboard = () => {
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [expandedNote, setExpandedNote] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const queryClient = useQueryClient();
 
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
@@ -83,6 +84,16 @@ const Dashboard = () => {
     }
   };
 
+  const handleNoteCreated = async () => {
+    console.log('Note created, refreshing notes...');
+    await queryClient.invalidateQueries({ queryKey: ['notes'] });
+    setShowNewNoteDialog(false);
+    toast({
+      title: "Note created",
+      description: "Your note has been created successfully.",
+    });
+  };
+
   const currentNote = expandedNote ? notes.find(note => note.id === expandedNote) : null;
 
   return (
@@ -126,7 +137,10 @@ const Dashboard = () => {
       </div>
       
       {showNewNoteDialog && (
-        <CreateNoteDialog onClose={() => setShowNewNoteDialog(false)} />
+        <CreateNoteDialog 
+          onClose={() => setShowNewNoteDialog(false)} 
+          onNoteCreated={handleNoteCreated}
+        />
       )}
       
       {expandedNote && currentNote && (
