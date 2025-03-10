@@ -45,4 +45,5 @@ export const convertAudioFile = async (
 };
 
 // Re-export base64 utilities for backward compatibility
-export { fileToBase64, base64ToBlob, blobToBase64 } from '@/utils/base64Utils';
+export { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
+export { blobToBase64 } from '@/utils/base64Utils';
