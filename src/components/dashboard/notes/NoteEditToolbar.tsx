@@ -1,9 +1,8 @@
-
 import React, { useState } from 'react';
 import { 
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, 
   Heading1, Heading2, TextQuote, List, ListOrdered, 
-  ArrowUpRight, ArrowDownRight, Paintbrush
+  ArrowUpRight, ArrowDownRight, Paintbrush, Undo, Redo
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -14,11 +13,15 @@ type AlignType = 'left' | 'center' | 'right';
 interface NoteEditToolbarProps {
   executeCommand: (command: string, value?: string) => void;
   isRTL?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
 }
 
 const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({ 
   executeCommand,
-  isRTL = false
+  isRTL = false,
+  onUndo,
+  onRedo
 }) => {
   const [currentFormat, setCurrentFormat] = useState({
     bold: false,
@@ -103,6 +106,47 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
   return (
     <div className="bg-white border rounded-md mb-4 sticky top-0 z-10 shadow-sm">
       <div className="flex flex-wrap items-center gap-1 p-2">
+        {/* Undo/Redo Buttons */}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onUndo}
+                disabled={!onUndo}
+              >
+                <Undo size={16} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              <p>Undo</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onRedo}
+                disabled={!onRedo}
+              >
+                <Redo size={16} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              <p>Redo</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+
+        <div className="h-6 w-px bg-gray-300 mx-1"></div>
+        
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -158,6 +202,7 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
         </TooltipProvider>
         
         <div className="h-6 w-px bg-gray-300 mx-1"></div>
+        
         
         <TooltipProvider>
           <Tooltip>
@@ -215,6 +260,7 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
         
         <div className="h-6 w-px bg-gray-300 mx-1"></div>
         
+        
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -270,6 +316,7 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
         </TooltipProvider>
         
         <div className="h-6 w-px bg-gray-300 mx-1"></div>
+        
         
         <TooltipProvider>
           <Tooltip>

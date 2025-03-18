@@ -30,6 +30,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [editedContent, setEditedContent] = useState(note.content);
   const [editedTitle, setEditedTitle] = useState(note.title);
   
+  // Add history for undo/redo functionality
+  const [contentHistory, setContentHistory] = useState<string[]>([note.content]);
+  const [historyIndex, setHistoryIndex] = useState(0);
+  
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const contentEditableRef = useRef<HTMLDivElement>(null);
@@ -47,6 +51,14 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       document.body.style.overflow = 'auto';
     };
   }, [isExpanded]);
+
+  // Reset history when note changes
+  useEffect(() => {
+    setContentHistory([note.content]);
+    setHistoryIndex(0);
+    setEditedContent(note.content);
+    setEditedTitle(note.title);
+  }, [note]);
 
   // Function to format the transcript for preview
   const formatTranscriptPreview = (transcript: string) => {
@@ -137,6 +149,58 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     return { __html: formattedSummary };
   };
 
+  // Handle content change with history tracking
+  const handleContentChange = () => {
+    if (contentEditableRef.current) {
+      const newContent = contentEditableRef.current.innerHTML;
+      
+      // Only add to history if content has changed
+      if (newContent !== editedContent) {
+        setEditedContent(newContent);
+        
+        // Add new content to history, removing any "future" states if we're not at the end
+        const newHistory = contentHistory.slice(0, historyIndex + 1);
+        newHistory.push(newContent);
+        
+        // Limit history size to prevent memory issues (optional)
+        if (newHistory.length > 50) {
+          newHistory.shift();
+        }
+        
+        setContentHistory(newHistory);
+        setHistoryIndex(newHistory.length - 1);
+      }
+    }
+  };
+
+  // Undo function
+  const handleUndo = () => {
+    if (historyIndex > 0) {
+      const newIndex = historyIndex - 1;
+      setHistoryIndex(newIndex);
+      setEditedContent(contentHistory[newIndex]);
+      
+      // Update the contentEditable div
+      if (contentEditableRef.current) {
+        contentEditableRef.current.innerHTML = contentHistory[newIndex];
+      }
+    }
+  };
+
+  // Redo function
+  const handleRedo = () => {
+    if (historyIndex < contentHistory.length - 1) {
+      const newIndex = historyIndex + 1;
+      setHistoryIndex(newIndex);
+      setEditedContent(contentHistory[newIndex]);
+      
+      // Update the contentEditable div
+      if (contentEditableRef.current) {
+        contentEditableRef.current.innerHTML = contentHistory[newIndex];
+      }
+    }
+  };
+
   const handleSaveNote = async () => {
     try {
       // If we're editing, get content from the contentEditable div
@@ -153,6 +217,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       // Reset editing state and update local state
       setIsEditing(false);
       setEditedContent(updatedContent);
+      
+      // Reset history with the new content
+      setContentHistory([updatedContent]);
+      setHistoryIndex(0);
       
       // Refresh notes data
       await queryClient.invalidateQueries({ queryKey: ['notes'] });
@@ -181,14 +249,18 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     if (contentEditableRef.current) {
       contentEditableRef.current.innerHTML = note.content;
     }
+    
+    // Reset history
+    setContentHistory([note.content]);
+    setHistoryIndex(0);
   };
   
   // Function to apply formatting commands to the editable content
   const executeCommand = (command: string, value: string | undefined = undefined) => {
     document.execCommand(command, false, value);
-    if (contentEditableRef.current) {
-      setEditedContent(contentEditableRef.current.innerHTML);
-    }
+    
+    // After executing command, get the updated content and add to history
+    handleContentChange();
   };
 
   return (
@@ -303,10 +375,14 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           </div>
           
           {isEditing && (
-            <NoteEditToolbar 
-              executeCommand={executeCommand}
-              isRTL={isRTL(note.content)}
-            />
+            <div className="sticky top-0 z-20 bg-white shadow-md rounded-md">
+              <NoteEditToolbar 
+                executeCommand={executeCommand}
+                isRTL={isRTL(note.content)}
+                onUndo={historyIndex > 0 ? handleUndo : undefined}
+                onRedo={historyIndex < contentHistory.length - 1 ? handleRedo : undefined}
+              />
+            </div>
           )}
           
           <Collapsible 
@@ -347,16 +423,14 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
                   ref={contentEditableRef}
                   contentEditable={true}
                   suppressContentEditableWarning={true}
-                  className={`mt-4 prose max-w-none outline-none p-2 ${
+                  className={`mt-4 prose max-w-none outline-none p-2 min-h-[200px] ${
                     isRTL(note.content) ? 'text-right' : 'text-left'
                   }`}
                   dir={isRTL(note.content) ? 'rtl' : 'ltr'}
-                  dangerouslySetInnerHTML={formatFullTranscript(note.content)}
-                  onInput={() => {
-                    if (contentEditableRef.current) {
-                      setEditedContent(contentEditableRef.current.innerHTML);
-                    }
-                  }}
+                  dangerouslySetInnerHTML={{ __html: editedContent }}
+                  onInput={handleContentChange}
+                  onBlur={handleContentChange}
+                  onKeyUp={handleContentChange}
                 />
               ) : (
                 <div 
