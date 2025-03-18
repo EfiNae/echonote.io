@@ -55,13 +55,79 @@
   }
 }
 
-/* WYSIWYG Editor Styles */
+/* Quill Editor Custom Styling */
+.quill-editor-container {
+  @apply w-full;
+}
+
+/* Hide the toolbar in read-only mode */
+.quill-view-only .ql-toolbar {
+  @apply hidden;
+}
+
+/* Make the read-only editor look like regular content */
+.quill-view-only .ql-container {
+  @apply border-none;
+}
+
+.quill-view-only .ql-editor {
+  @apply p-0;
+}
+
+/* Consistent styling between edit and view modes */
+.ql-editor {
+  @apply text-gray-700 min-h-[150px];
+  font-family: inherit;
+}
+
+.ql-editor p {
+  @apply mb-2;
+}
+
+.ql-editor h1 {
+  @apply text-2xl font-bold mt-4 mb-2 text-gray-900;
+}
+
+.ql-editor h2 {
+  @apply text-xl font-semibold mt-4 mb-2 text-gray-900;
+}
+
+.ql-editor h3 {
+  @apply text-lg font-semibold mt-4 mb-2 text-gray-900;
+}
+
+.ql-editor ul {
+  @apply list-disc pl-6 mb-2;
+}
+
+.ql-editor ol {
+  @apply list-decimal pl-6 mb-2;
+}
+
+.ql-editor li {
+  @apply mb-1;
+}
+
+.ql-editor blockquote {
+  @apply border-l-4 border-gray-300 pl-4 italic;
+}
+
+/* RTL specific overrides */
+[dir="rtl"] .ql-editor blockquote {
+  @apply border-l-0 border-r-4 pr-4 pl-0;
+}
+
+[dir="rtl"] .ql-editor ul,
+[dir="rtl"] .ql-editor ol {
+  @apply pl-0 pr-6;
+}
+
+/* Keep existing WYSIWYG Editor Styles for backward compatibility */
 .wysiwyg-editor, .wysiwyg-content {
   width: 100%;
   font-family: inherit;
 }
 
-/* Consistent styling for both view and edit modes */
 .wysiwyg-editor h1, .wysiwyg-content h1 {
   font-size: 1.5rem;
   font-weight: 700;
@@ -103,7 +169,6 @@
   margin-bottom: 0.25rem;
 }
 
-/* Make the editor look identical to the view mode */
 .wysiwyg-editor {
   outline: none;
   padding: 0.25rem;
@@ -112,7 +177,6 @@
   min-height: 100px;
 }
 
-/* Preserve whitespace in code blocks */
 .wysiwyg-editor pre, .wysiwyg-content pre {
   white-space: pre-wrap;
   background-color: rgba(0, 0, 0, 0.05);
@@ -122,7 +186,6 @@
   font-family: monospace;
 }
 
-/* Consistent blockquote styling */
 .wysiwyg-editor blockquote, .wysiwyg-content blockquote {
   border-left: 4px solid rgba(0, 0, 0, 0.1);
   padding-left: 1rem;
@@ -131,7 +194,6 @@
   margin-bottom: 0.5rem;
 }
 
-/* RTL specific styles */
 [dir="rtl"] .wysiwyg-editor blockquote, 
 [dir="rtl"] .wysiwyg-content blockquote {
   border-left: none;

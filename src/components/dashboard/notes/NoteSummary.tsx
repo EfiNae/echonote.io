@@ -1,6 +1,7 @@
 
 import { useRef } from 'react';
-import { formatSummary, isRTL } from './dialog-utils';
+import { isRTL } from './dialog-utils';
+import QuillEditor from './QuillEditor';
 
 interface NoteSummaryProps {
   summary: string;
@@ -18,38 +19,32 @@ const NoteSummary = ({
   onSummaryChange
 }: NoteSummaryProps) => {
   const isRtlSummary = isRTL(summary);
-  const formattedSummary = formatSummary(summary);
+  
+  // Handle summary change from Quill editor
+  const handleSummaryChange = (value: string) => {
+    if (summaryEditableRef?.current) {
+      summaryEditableRef.current.innerHTML = value;
+    }
+    onSummaryChange?.();
+  };
 
   return (
     <div className="bg-gray-50 p-6 rounded-lg mb-6">
       <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
       
       {isEditing ? (
-        <div 
-          ref={summaryEditableRef}
-          contentEditable={true}
-          suppressContentEditableWarning={true}
-          className="prose max-w-none text-gray-600 wysiwyg-editor"
-          dir={isRtlSummary ? 'rtl' : 'ltr'}
-          dangerouslySetInnerHTML={{ __html: editedSummary || formattedSummary }}
-          onInput={onSummaryChange}
-          onBlur={onSummaryChange}
-          onKeyUp={onSummaryChange}
-          style={{ 
-            outline: 'none',
-            textAlign: isRtlSummary ? 'right' : 'left',
-          }}
-        />
-      ) : (
-        <div 
-          className="prose max-w-none text-gray-600 wysiwyg-content"
-          dir={isRtlSummary ? 'rtl' : 'ltr'}
-          dangerouslySetInnerHTML={{ __html: formattedSummary }}
-          style={{ 
-            textAlign: isRtlSummary ? 'right' : 'left',
-          }}
-        />
-      )}
+        <div ref={summaryEditableRef} className="hidden">
+          {/* This hidden div stores the HTML content for the parent component to access */}
+        </div>
+      ) : null}
+      
+      <QuillEditor
+        value={isEditing ? (editedSummary || summary) : summary}
+        onChange={handleSummaryChange}
+        readOnly={!isEditing}
+        isRTL={isRtlSummary}
+        minHeight="150px"
+      />
     </div>
   );
 };

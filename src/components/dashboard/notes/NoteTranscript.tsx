@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatTranscriptPreview, formatFullTranscript, isRTL } from './dialog-utils';
+import QuillEditor from './QuillEditor';
 
 interface NoteTranscriptProps {
   content: string;
@@ -24,7 +25,14 @@ const NoteTranscript = ({
   onContentChange
 }: NoteTranscriptProps) => {
   const isRtlContent = isRTL(content);
-  const formattedFullTranscript = formatFullTranscript(content);
+  
+  // Handle content change from Quill editor
+  const handleContentChange = (value: string) => {
+    if (contentEditableRef?.current) {
+      contentEditableRef.current.innerHTML = value;
+    }
+    onContentChange();
+  };
 
   return (
     <Collapsible 
@@ -53,7 +61,7 @@ const NoteTranscript = ({
         )}
       </div>
       
-      <div className="mt-2 pb-2 text-gray-700 whitespace-pre-wrap" 
+      <div className="mt-2 pb-2 text-gray-700" 
            dir={isRtlContent ? 'rtl' : 'ltr'}
            style={{ textAlign: isRtlContent ? 'right' : 'left' }}>
         {!isTranscriptOpen && !isEditing && (
@@ -62,33 +70,23 @@ const NoteTranscript = ({
       </div>
       
       <CollapsibleContent forceMount={isEditing ? true : undefined}>
+        {/* Hidden div to store the HTML content for the parent component */}
         {isEditing ? (
           <div 
             ref={contentEditableRef}
-            contentEditable={true}
-            suppressContentEditableWarning={true}
-            className="mt-4 prose max-w-none text-gray-700 wysiwyg-editor"
-            dir={isRtlContent ? 'rtl' : 'ltr'}
-            dangerouslySetInnerHTML={{ __html: editedContent || formattedFullTranscript }}
-            onInput={onContentChange}
-            onBlur={onContentChange}
-            onKeyUp={onContentChange}
-            style={{ 
-              outline: 'none',
-              textAlign: isRtlContent ? 'right' : 'left',
-              minHeight: '200px',
-            }}
+            className="hidden"
           />
-        ) : (
-          <div 
-            className="mt-4 prose max-w-none text-gray-700 wysiwyg-content"
-            dir={isRtlContent ? 'rtl' : 'ltr'}
-            dangerouslySetInnerHTML={{ __html: formattedFullTranscript }}
-            style={{ 
-              textAlign: isRtlContent ? 'right' : 'left',
-            }}
+        ) : null}
+        
+        <div className="mt-4">
+          <QuillEditor
+            value={isEditing ? (editedContent || content) : content}
+            onChange={handleContentChange}
+            readOnly={!isEditing}
+            isRTL={isRtlContent}
+            minHeight="200px"
           />
-        )}
+        </div>
       </CollapsibleContent>
     </Collapsible>
   );
