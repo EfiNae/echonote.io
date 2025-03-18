@@ -18,6 +18,7 @@ const NoteSummary = ({
   onSummaryChange
 }: NoteSummaryProps) => {
   const isRtlSummary = isRTL(summary);
+  const formattedSummary = formatSummary(summary);
 
   return (
     <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
@@ -30,19 +31,20 @@ const NoteSummary = ({
           ref={summaryEditableRef}
           contentEditable={true}
           suppressContentEditableWarning={true}
-          className={`prose max-w-none outline-none p-2 text-gray-600 ${
+          className={`prose max-w-none p-2 text-gray-600 ${
             isRtlSummary ? 'text-right' : 'text-left'
           }`}
           dir={isRtlSummary ? 'rtl' : 'ltr'}
-          dangerouslySetInnerHTML={{ __html: editedSummary || summary }}
+          dangerouslySetInnerHTML={{ __html: editedSummary || formattedSummary }}
           onInput={onSummaryChange}
           onBlur={onSummaryChange}
           onKeyUp={onSummaryChange}
+          style={{ outline: 'none' }}
         />
       ) : (
         <div 
           className="prose max-w-none text-gray-600"
-          dangerouslySetInnerHTML={formatSummary(summary)}
+          dangerouslySetInnerHTML={{ __html: formattedSummary }}
         />
       )}
     </div>

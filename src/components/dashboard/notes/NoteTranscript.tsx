@@ -24,6 +24,7 @@ const NoteTranscript = ({
   onContentChange
 }: NoteTranscriptProps) => {
   const isRtlContent = isRTL(content);
+  const formattedFullTranscript = formatFullTranscript(content);
 
   return (
     <Collapsible 
@@ -66,19 +67,20 @@ const NoteTranscript = ({
             ref={contentEditableRef}
             contentEditable={true}
             suppressContentEditableWarning={true}
-            className={`mt-4 prose max-w-none outline-none p-2 min-h-[200px] ${
+            className={`mt-4 prose max-w-none p-2 min-h-[200px] ${
               isRtlContent ? 'text-right' : 'text-left'
             }`}
             dir={isRtlContent ? 'rtl' : 'ltr'}
-            dangerouslySetInnerHTML={{ __html: editedContent }}
+            dangerouslySetInnerHTML={{ __html: editedContent || formattedFullTranscript }}
             onInput={onContentChange}
             onBlur={onContentChange}
             onKeyUp={onContentChange}
+            style={{ outline: 'none' }}
           />
         ) : (
           <div 
             className="mt-4 prose max-w-none"
-            dangerouslySetInnerHTML={formatFullTranscript(content)}
+            dangerouslySetInnerHTML={{ __html: formattedFullTranscript }}
           />
         )}
       </CollapsibleContent>
