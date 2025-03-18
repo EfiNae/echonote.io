@@ -25,26 +25,17 @@ const NoteSummary = ({
     }`}>
       <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
       
-      {isEditing ? (
-        <div 
-          ref={summaryEditableRef}
-          contentEditable={true}
-          suppressContentEditableWarning={true}
-          className={`prose max-w-none outline-none p-2 text-gray-600 ${
-            isRtlSummary ? 'text-right' : 'text-left'
-          }`}
-          dir={isRtlSummary ? 'rtl' : 'ltr'}
-          dangerouslySetInnerHTML={{ __html: editedSummary || summary }}
-          onInput={onSummaryChange}
-          onBlur={onSummaryChange}
-          onKeyUp={onSummaryChange}
-        />
-      ) : (
-        <div 
-          className="prose max-w-none text-gray-600"
-          dangerouslySetInnerHTML={formatSummary(summary)}
-        />
-      )}
+      <div 
+        ref={summaryEditableRef}
+        contentEditable={isEditing}
+        suppressContentEditableWarning={true}
+        className="prose max-w-none text-gray-600"
+        dir={isRtlSummary ? 'rtl' : 'ltr'}
+        dangerouslySetInnerHTML={{ __html: editedSummary || summary }}
+        onInput={isEditing ? onSummaryChange : undefined}
+        onBlur={isEditing ? onSummaryChange : undefined}
+        onKeyUp={isEditing ? onSummaryChange : undefined}
+      />
     </div>
   );
 };
