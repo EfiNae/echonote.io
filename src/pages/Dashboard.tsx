@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from '@/integrations/supabase/client';
@@ -91,6 +92,15 @@ const Dashboard = () => {
     toast({
       title: "Note created",
       description: "Your note has been created successfully.",
+    });
+  };
+
+  const handleNoteUpdated = async () => {
+    console.log('Note updated, refreshing notes...');
+    await queryClient.invalidateQueries({ queryKey: ['notes'] });
+    toast({
+      title: "Note updated",
+      description: "Your note has been updated successfully.",
     });
   };
 

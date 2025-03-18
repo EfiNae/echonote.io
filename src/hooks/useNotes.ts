@@ -12,6 +12,11 @@ export const useNotes = (selectedGroup: string) => {
         .select('*')
         .order('created_at', { ascending: false });
 
+      // If a specific group is selected (not 'all'), filter by group
+      if (selectedGroup !== 'all') {
+        query = query.eq('group_id', selectedGroup);
+      }
+
       const { data, error } = await query;
 
       if (error) {
