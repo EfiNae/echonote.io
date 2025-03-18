@@ -34,6 +34,11 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({
         {!error && <p className="text-sm font-medium text-gray-700">{Math.round(progress)}%</p>}
       </div>
       {!error && <Progress value={progress} className="h-2" />}
+      {error && (
+        <div className="bg-red-100 border border-red-300 rounded-md p-2 mt-1">
+          <p className="text-xs text-red-700">{error}</p>
+        </div>
+      )}
     </div>
   );
 };

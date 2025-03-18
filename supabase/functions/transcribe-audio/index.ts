@@ -9,6 +9,22 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+/**
+ * Validates if a string is properly base64 encoded by checking a sample
+ */
+function isValidBase64(str: string): boolean {
+  if (!str || typeof str !== 'string') return false;
+  
+  try {
+    // Try to decode a small sample first
+    const testSample = str.substring(0, 100);
+    atob(testSample);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -52,6 +68,12 @@ serve(async (req) => {
     if (!audioData) {
       console.error('No audio data provided in request');
       throw new Error('No audio data provided');
+    }
+
+    // Validate base64 data
+    if (!isValidBase64(audioData.replace(/^data:.*?;base64,/, ''))) {
+      console.error('Invalid base64 data provided');
+      throw new Error('Invalid base64 encoding in audio data. Please check the format of the uploaded file.');
     }
 
     console.log('Processing audio transcription request:', {

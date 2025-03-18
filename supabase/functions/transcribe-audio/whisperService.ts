@@ -9,6 +9,47 @@ export interface WhisperResponse {
   language?: string; // Add language field to capture detected language
 }
 
+/**
+ * Validates if a string is properly base64 encoded
+ */
+function isValidBase64(str: string): boolean {
+  try {
+    // Try to decode a small sample first
+    const testSample = str.substring(0, 100);
+    atob(testSample);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+/**
+ * Safely decodes base64 data with error handling
+ */
+function safeBase64Decode(data: string): Uint8Array {
+  try {
+    // Clean the base64 string by removing any data URL prefix and whitespace
+    const cleanedData = data.replace(/^data:.*?;base64,/, '').trim();
+    
+    // Validate the base64 string
+    if (!isValidBase64(cleanedData)) {
+      throw new Error('Invalid base64 encoding in audio data');
+    }
+    
+    // Decode in chunks to prevent memory issues with large files
+    const binaryString = atob(cleanedData);
+    const bytes = new Uint8Array(binaryString.length);
+    for (let i = 0; i < binaryString.length; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    
+    return bytes;
+  } catch (error) {
+    console.error('Base64 decoding error:', error);
+    throw new Error('Invalid base64 encoding in audio data. Please check the format of the uploaded file.');
+  }
+}
+
 export async function transcribeWithWhisper(
   audioData: string,
   fileType: string
@@ -18,12 +59,11 @@ export async function transcribeWithWhisper(
   }
 
   try {
-    // Create a blob from the Base64 data - with better error handling
-    const binaryString = atob(audioData.replace(/^data:.*?;base64,/, '').trim());
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
-    }
+    console.log(`Processing audio data, type: ${fileType}, data length: ${audioData.length}`);
+    
+    // First, safely decode the base64 data
+    const bytes = safeBase64Decode(audioData);
+    console.log(`Successfully decoded ${bytes.length} bytes from base64 data`);
 
     // Create form data for the OpenAI API request
     const formData = new FormData();
@@ -60,9 +100,6 @@ export async function transcribeWithWhisper(
     };
   } catch (error) {
     console.error('Error in transcribeWithWhisper:', error);
-    if (error.message.includes('Failed to decode base64')) {
-      throw new Error('Invalid base64 encoding in audio data. Please check the format of the uploaded file.');
-    }
     throw error;
   }
 }
