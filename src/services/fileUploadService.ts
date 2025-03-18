@@ -53,7 +53,19 @@ export const handleFileTranscription = async (
       }
       
       // Transcribe the compressed audio using OpenAI Whisper API
-      return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
+      const result = await transcribeAudio(processedBase64, profile, processMimeType, file.type);
+      
+      // Create the note in the database with language info
+      await createNote(
+        profile, 
+        result.transcription, 
+        result.summary, 
+        file.type,
+        result.language,
+        result.isRTL
+      );
+      
+      return result;
     } catch (error: any) {
       console.error('Error in file processing:', error);
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
