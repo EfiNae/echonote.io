@@ -30,6 +30,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
             className="text-gray-400 hover:text-gray-600 flex-shrink-0 p-1"
             onClick={(e) => {
               e.stopPropagation();
+              // Use context menu instead
               onPinNote(note.id, note.pinned);
             }}
           >

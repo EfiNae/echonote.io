@@ -28,6 +28,7 @@ interface TextEditorProps {
   onSave: (title: string, content: string) => void;
   onCancel: () => void;
   isRTL?: boolean;
+  inlineMode?: boolean;
 }
 
 // Function to detect if text is Hebrew (or RTL)
@@ -42,7 +43,8 @@ const TextEditor: React.FC<TextEditorProps> = ({
   initialSummary,
   onSave, 
   onCancel,
-  isRTL: propIsRTL = false
+  isRTL: propIsRTL = false,
+  inlineMode = false
 }) => {
   const [content, setContent] = useState(initialContent);
   const [title, setTitle] = useState(initialTitle);
@@ -184,16 +186,18 @@ const TextEditor: React.FC<TextEditorProps> = ({
   }, [initialContent]);
   
   return (
-    <div className="flex flex-col w-full h-full max-h-full overflow-hidden">
-      <div className="mb-4">
-        <Input 
-          value={title} 
-          onChange={(e) => setTitle(e.target.value)}
-          className={`text-xl font-semibold ${detectTextDirection ? 'text-right' : 'text-left'}`}
-          placeholder="Note Title"
-          dir={detectTextDirection ? 'rtl' : 'ltr'}
-        />
-      </div>
+    <div className={`flex flex-col w-full h-full ${inlineMode ? '' : 'max-h-full overflow-hidden'}`}>
+      {!inlineMode && (
+        <div className="mb-4">
+          <Input 
+            value={title} 
+            onChange={(e) => setTitle(e.target.value)}
+            className={`text-xl font-semibold ${detectTextDirection ? 'text-right' : 'text-left'}`}
+            placeholder="Note Title"
+            dir={detectTextDirection ? 'rtl' : 'ltr'}
+          />
+        </div>
+      )}
       
       <div className="bg-white border rounded-md mb-4 sticky top-0 z-10">
         <div className="flex flex-wrap items-center gap-1 p-2 border-b">
@@ -470,7 +474,8 @@ const TextEditor: React.FC<TextEditorProps> = ({
         </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 280px)' }}>
+      <div className={inlineMode ? 'flex-1 overflow-y-auto border border-gray-100 rounded-lg' : 'flex-1 overflow-y-auto'} 
+           style={{ maxHeight: inlineMode ? 'auto' : 'calc(100vh - 280px)' }}>
         <div
           ref={editorRef}
           contentEditable
@@ -493,16 +498,18 @@ const TextEditor: React.FC<TextEditorProps> = ({
         />
       </div>
       
-      <div className="flex justify-end space-x-2 mt-4 sticky bottom-0 bg-white p-2 border-t">
-        <Button variant="outline" onClick={onCancel}>
-          <X size={16} className="mr-2" />
-          Cancel
-        </Button>
-        <Button onClick={handleSave}>
-          <Check size={16} className="mr-2" />
-          Save Changes
-        </Button>
-      </div>
+      {!inlineMode && (
+        <div className="flex justify-end space-x-2 mt-4 sticky bottom-0 bg-white p-2 border-t">
+          <Button variant="outline" onClick={onCancel}>
+            <X size={16} className="mr-2" />
+            Cancel
+          </Button>
+          <Button onClick={handleSave}>
+            <Check size={16} className="mr-2" />
+            Save Changes
+          </Button>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,12 +1,13 @@
 
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp, Save } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import TextEditor from './notes/TextEditor';
 import { updateNote } from '@/services/noteService';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from "@/components/ui/use-toast";
+import { Button } from "../ui/button";
 
 interface NoteDialogProps {
   note: Note;
@@ -26,8 +27,12 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [contentHeight, setContentHeight] = useState('90vh');
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
+  const [editedContent, setEditedContent] = useState(note.content);
+  const [editedTitle, setEditedTitle] = useState(note.title);
+  
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const editRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -172,21 +177,52 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             : 'max-w-4xl max-h-[90vh]'
         }`}
       >
-        {!isEditing ? (
-          <>
-            <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-              isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
-            }`}>
-              <div className="flex items-center">
-                <h3 className={`font-semibold text-xl text-gray-800 ${
+        <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
+          isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
+        }`}>
+          <div className="flex items-center">
+            {!isEditing ? (
+              <h3 className={`font-semibold text-xl text-gray-800 ${
+                isRTL(note.title) ? 'text-right' : 'text-left'
+              }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
+                {note.title}
+              </h3>
+            ) : (
+              <input
+                type="text"
+                value={editedTitle}
+                onChange={(e) => setEditedTitle(e.target.value)}
+                className={`font-semibold text-xl text-gray-800 bg-transparent border-b border-gray-200 focus:outline-none focus:border-indigo-500 ${
                   isRTL(note.title) ? 'text-right' : 'text-left'
-                }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
-                  {note.title}
-                </h3>
-              </div>
-              <div className={`flex items-center space-x-2 ${
-                isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
-              }`}>
+                }`}
+                dir={isRTL(note.title) ? 'rtl' : 'ltr'}
+              />
+            )}
+          </div>
+          <div className={`flex items-center space-x-2 ${
+            isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
+          }`}>
+            {isEditing ? (
+              <>
+                <Button 
+                  className="ml-2"
+                  onClick={() => {
+                    handleSaveNote(editedTitle, editedContent);
+                  }}
+                >
+                  <Save size={18} className="mr-1" />
+                  Save
+                </Button>
+                <Button 
+                  variant="outline"
+                  onClick={() => setIsEditing(false)}
+                >
+                  <X size={18} className="mr-1" />
+                  Cancel
+                </Button>
+              </>
+            ) : (
+              <>
                 <button 
                   className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100"
                   onClick={() => setIsEditing(true)}
@@ -219,91 +255,85 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
                 >
                   <X size={20} />
                 </button>
-              </div>
-            </div>
-            
-            <div className="flex-1 overflow-y-auto p-6">
-              <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
-                <div className="text-xs text-gray-500">
-                  {note.created_at && new Date(note.created_at).toLocaleDateString()}
-                </div>
-              </div>
-              
-              <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-                isRTL(note.summary) ? 'text-right' : 'text-left'
-              }`}>
-                <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
-                <div 
-                  className="prose max-w-none text-gray-600"
-                  dangerouslySetInnerHTML={formatSummary(note.summary)}
-                />
-              </div>
-              
-              <Collapsible 
-                open={isTranscriptOpen} 
-                onOpenChange={setIsTranscriptOpen}
-                className="border border-gray-100 rounded-lg p-4 mt-6"
-              >
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
-                  <CollapsibleTrigger asChild>
-                    <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
-                      {isTranscriptOpen ? (
-                        <>
-                          <span>Show less</span>
-                          <ChevronUp size={16} className="ml-1" />
-                        </>
-                      ) : (
-                        <>
-                          <span>Show more</span>
-                          <ChevronDown size={16} className="ml-1" />
-                        </>
-                      )}
-                    </button>
-                  </CollapsibleTrigger>
-                </div>
-                
-                <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
-                  isRTL(note.content) ? 'text-right' : 'text-left'
-                }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
-                  {!isTranscriptOpen && (
-                    <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
-                  )}
-                </div>
-                
-                <CollapsibleContent>
-                  <div 
-                    className="mt-4 prose max-w-none"
-                    dangerouslySetInnerHTML={formatFullTranscript(note.content)}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
-          </>
-        ) : (
-          <div className="flex-1 overflow-hidden flex flex-col h-full">
-            <div className="sticky top-0 bg-white z-10 p-5 border-b flex justify-between items-center">
-              <h3 className={`font-medium text-xl ${isRTL(note.title) ? 'text-right' : 'text-left'}`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
-                {note.title}
-              </h3>
-              <button 
-                onClick={() => setIsEditing(false)}
-                className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden p-0">
-              <TextEditor
-                initialContent={note.content}
-                initialTitle={note.title}
-                onSave={handleSaveNote}
-                onCancel={() => setIsEditing(false)}
-                isRTL={isRTL(note.content)}
-              />
+              </>
+            )}
+          </div>
+        </div>
+        
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
+            <div className="text-xs text-gray-500">
+              {note.created_at && new Date(note.created_at).toLocaleDateString()}
             </div>
           </div>
-        )}
+          
+          <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
+            isRTL(note.summary) ? 'text-right' : 'text-left'
+          }`}>
+            <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
+            <div 
+              className="prose max-w-none text-gray-600"
+              dangerouslySetInnerHTML={formatSummary(note.summary)}
+            />
+          </div>
+          
+          {isEditing ? (
+            <div>
+              <TextEditor 
+                initialContent={note.content} 
+                initialTitle={note.title}
+                onSave={(title, content) => {
+                  setEditedTitle(title);
+                  setEditedContent(content);
+                  handleSaveNote(title, content);
+                }}
+                onCancel={() => setIsEditing(false)}
+                isRTL={isRTL(note.content)}
+                inlineMode={true}
+              />
+            </div>
+          ) : (
+            <Collapsible 
+              open={isTranscriptOpen} 
+              onOpenChange={setIsTranscriptOpen}
+              className="border border-gray-100 rounded-lg p-4 mt-6"
+            >
+              <div className="flex items-center justify-between">
+                <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+                <CollapsibleTrigger asChild>
+                  <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+                    {isTranscriptOpen ? (
+                      <>
+                        <span>Show less</span>
+                        <ChevronUp size={16} className="ml-1" />
+                      </>
+                    ) : (
+                      <>
+                        <span>Show more</span>
+                        <ChevronDown size={16} className="ml-1" />
+                      </>
+                    )}
+                  </button>
+                </CollapsibleTrigger>
+              </div>
+              
+              <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
+                isRTL(note.content) ? 'text-right' : 'text-left'
+              }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+                {!isTranscriptOpen && (
+                  <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
+                )}
+              </div>
+              
+              <CollapsibleContent>
+                <div 
+                  className="mt-4 prose max-w-none"
+                  dangerouslySetInnerHTML={formatFullTranscript(note.content)}
+                />
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+        </div>
       </div>
     </div>
   );
