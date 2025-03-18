@@ -27,27 +27,29 @@ const NoteTranscript = ({
 
   return (
     <Collapsible 
-      open={isTranscriptOpen} 
-      onOpenChange={onTranscriptOpenChange}
+      open={isTranscriptOpen || isEditing} 
+      onOpenChange={isEditing ? undefined : onTranscriptOpenChange}
       className="border border-gray-100 rounded-lg p-4 mt-6"
     >
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
-        <CollapsibleTrigger asChild>
-          <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
-            {isTranscriptOpen ? (
-              <>
-                <span>Show less</span>
-                <ChevronUp size={16} className="ml-1" />
-              </>
-            ) : (
-              <>
-                <span>Show more</span>
-                <ChevronDown size={16} className="ml-1" />
-              </>
-            )}
-          </button>
-        </CollapsibleTrigger>
+        {!isEditing && (
+          <CollapsibleTrigger asChild>
+            <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+              {isTranscriptOpen ? (
+                <>
+                  <span>Show less</span>
+                  <ChevronUp size={16} className="ml-1" />
+                </>
+              ) : (
+                <>
+                  <span>Show more</span>
+                  <ChevronDown size={16} className="ml-1" />
+                </>
+              )}
+            </button>
+          </CollapsibleTrigger>
+        )}
       </div>
       
       <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
@@ -58,7 +60,7 @@ const NoteTranscript = ({
         )}
       </div>
       
-      <CollapsibleContent>
+      <CollapsibleContent forceMount={isEditing}>
         {isEditing ? (
           <div 
             ref={contentEditableRef}

@@ -3,9 +3,10 @@ import { formatSummary, isRTL } from './dialog-utils';
 
 interface NoteSummaryProps {
   summary: string;
+  isEditing?: boolean; // Mark as optional with a default value
 }
 
-const NoteSummary = ({ summary }: NoteSummaryProps) => {
+const NoteSummary = ({ summary, isEditing = false }: NoteSummaryProps) => {
   const isRtlSummary = isRTL(summary);
 
   return (

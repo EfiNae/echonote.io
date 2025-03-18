@@ -55,6 +55,13 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     setEditedTitle(note.title);
   }, [note]);
 
+  // When entering edit mode, always expand transcript
+  useEffect(() => {
+    if (isEditing) {
+      setIsTranscriptOpen(true);
+    }
+  }, [isEditing]);
+
   // Handle content change with history tracking
   const handleContentChange = () => {
     if (contentEditableRef.current) {
@@ -204,7 +211,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </div>
           </div>
           
-          <NoteSummary summary={note.summary} />
+          <NoteSummary summary={note.summary} isEditing={isEditing} />
           
           {isEditing && (
             <div className="sticky top-0 z-20 bg-white shadow-md rounded-md">
