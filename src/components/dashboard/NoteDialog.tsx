@@ -3,11 +3,11 @@ import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp, Save } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import TextEditor from './notes/TextEditor';
 import { updateNote } from '@/services/noteService';
 import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from "@/components/ui/use-toast";
 import { Button } from "../ui/button";
+import NoteEditToolbar from './notes/NoteEditToolbar';
 
 interface NoteDialogProps {
   note: Note;
@@ -32,7 +32,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const editRef = useRef<HTMLDivElement>(null);
+  const contentEditableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -137,15 +137,22 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     return { __html: formattedSummary };
   };
 
-  const handleSaveNote = async (newTitle: string, newContent: string) => {
+  const handleSaveNote = async () => {
     try {
+      // If we're editing, get content from the contentEditable div
+      let updatedContent = editedContent;
+      if (contentEditableRef.current && isEditing) {
+        updatedContent = contentEditableRef.current.innerHTML;
+      }
+      
       await updateNote(note.id, {
-        title: newTitle,
-        content: newContent
+        title: editedTitle,
+        content: updatedContent
       });
       
-      // Reset editing state
+      // Reset editing state and update local state
       setIsEditing(false);
+      setEditedContent(updatedContent);
       
       // Refresh notes data
       await queryClient.invalidateQueries({ queryKey: ['notes'] });
@@ -161,6 +168,26 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         title: "Error updating note",
         description: "Failed to update note. Please try again.",
       });
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setIsEditing(false);
+    // Reset to original values
+    setEditedTitle(note.title);
+    setEditedContent(note.content);
+    
+    // Reset the content in the DOM
+    if (contentEditableRef.current) {
+      contentEditableRef.current.innerHTML = note.content;
+    }
+  };
+  
+  // Function to apply formatting commands to the editable content
+  const executeCommand = (command: string, value: string | undefined = undefined) => {
+    document.execCommand(command, false, value);
+    if (contentEditableRef.current) {
+      setEditedContent(contentEditableRef.current.innerHTML);
     }
   };
 
@@ -206,16 +233,14 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
               <>
                 <Button 
                   className="ml-2"
-                  onClick={() => {
-                    handleSaveNote(editedTitle, editedContent);
-                  }}
+                  onClick={handleSaveNote}
                 >
                   <Save size={18} className="mr-1" />
                   Save
                 </Button>
                 <Button 
                   variant="outline"
-                  onClick={() => setIsEditing(false)}
+                  onClick={handleCancelEdit}
                 >
                   <X size={18} className="mr-1" />
                   Cancel
@@ -277,62 +302,70 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             />
           </div>
           
-          {isEditing ? (
-            <div>
-              <TextEditor 
-                initialContent={note.content} 
-                initialTitle={note.title}
-                onSave={(title, content) => {
-                  setEditedTitle(title);
-                  setEditedContent(content);
-                  handleSaveNote(title, content);
-                }}
-                onCancel={() => setIsEditing(false)}
-                isRTL={isRTL(note.content)}
-                inlineMode={true}
-              />
+          {isEditing && (
+            <NoteEditToolbar 
+              executeCommand={executeCommand}
+              isRTL={isRTL(note.content)}
+            />
+          )}
+          
+          <Collapsible 
+            open={isTranscriptOpen} 
+            onOpenChange={setIsTranscriptOpen}
+            className="border border-gray-100 rounded-lg p-4 mt-6"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+              <CollapsibleTrigger asChild>
+                <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+                  {isTranscriptOpen ? (
+                    <>
+                      <span>Show less</span>
+                      <ChevronUp size={16} className="ml-1" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Show more</span>
+                      <ChevronDown size={16} className="ml-1" />
+                    </>
+                  )}
+                </button>
+              </CollapsibleTrigger>
             </div>
-          ) : (
-            <Collapsible 
-              open={isTranscriptOpen} 
-              onOpenChange={setIsTranscriptOpen}
-              className="border border-gray-100 rounded-lg p-4 mt-6"
-            >
-              <div className="flex items-center justify-between">
-                <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
-                <CollapsibleTrigger asChild>
-                  <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
-                    {isTranscriptOpen ? (
-                      <>
-                        <span>Show less</span>
-                        <ChevronUp size={16} className="ml-1" />
-                      </>
-                    ) : (
-                      <>
-                        <span>Show more</span>
-                        <ChevronDown size={16} className="ml-1" />
-                      </>
-                    )}
-                  </button>
-                </CollapsibleTrigger>
-              </div>
-              
-              <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
-                isRTL(note.content) ? 'text-right' : 'text-left'
-              }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
-                {!isTranscriptOpen && (
-                  <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
-                )}
-              </div>
-              
-              <CollapsibleContent>
+            
+            <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
+              isRTL(note.content) ? 'text-right' : 'text-left'
+            }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+              {!isTranscriptOpen && !isEditing && (
+                <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
+              )}
+            </div>
+            
+            <CollapsibleContent>
+              {isEditing ? (
+                <div 
+                  ref={contentEditableRef}
+                  contentEditable={true}
+                  suppressContentEditableWarning={true}
+                  className={`mt-4 prose max-w-none outline-none p-2 ${
+                    isRTL(note.content) ? 'text-right' : 'text-left'
+                  }`}
+                  dir={isRTL(note.content) ? 'rtl' : 'ltr'}
+                  dangerouslySetInnerHTML={formatFullTranscript(note.content)}
+                  onInput={() => {
+                    if (contentEditableRef.current) {
+                      setEditedContent(contentEditableRef.current.innerHTML);
+                    }
+                  }}
+                />
+              ) : (
                 <div 
                   className="mt-4 prose max-w-none"
                   dangerouslySetInnerHTML={formatFullTranscript(note.content)}
                 />
-              </CollapsibleContent>
-            </Collapsible>
-          )}
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </div>
     </div>
