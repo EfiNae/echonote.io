@@ -6,7 +6,7 @@ import type { Note } from '@/types/notes';
 export const useNotes = (selectedGroup: string) => {
   return useQuery<Note[], Error>({
     queryKey: ['notes', selectedGroup],
-    queryFn: async (): Promise<Note[]> => {
+    queryFn: async () => {
       let query = supabase
         .from('notes')
         .select('*')
@@ -25,7 +25,7 @@ export const useNotes = (selectedGroup: string) => {
       }
       
       console.log('Fetched notes:', data);
-      return (data as Note[]) || [];
+      return data ? (data as Note[]) : [];
     },
   });
 };
