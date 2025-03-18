@@ -24,6 +24,7 @@ type TextFormat = {
 interface TextEditorProps {
   initialContent: string;
   initialTitle: string;
+  initialSummary?: string;
   onSave: (title: string, content: string) => void;
   onCancel: () => void;
   isRTL?: boolean;
@@ -38,6 +39,7 @@ const isRTL = (text: string) => {
 const TextEditor: React.FC<TextEditorProps> = ({ 
   initialContent, 
   initialTitle,
+  initialSummary,
   onSave, 
   onCancel,
   isRTL: propIsRTL = false
@@ -125,14 +127,7 @@ const TextEditor: React.FC<TextEditorProps> = ({
       
       range.surroundContents(span);
     } else {
-      applyCommand('fontSize', false, '7');
-      const fontElements = document.getElementsByTagName('font');
-      for (let i = 0; i < fontElements.length; i++) {
-        if (fontElements[i].size === '7') {
-          fontElements[i].removeAttribute('size');
-          fontElements[i].style.fontSize = fontSize;
-        }
-      }
+      applyCommand('fontSize', false, fontSize === '0.8em' ? '1' : fontSize === '1.4em' ? '4' : '3');
     }
     
     setCurrentFormat(prev => ({ ...prev, size }));
@@ -165,8 +160,7 @@ const TextEditor: React.FC<TextEditorProps> = ({
     if (document.queryCommandState('insertUnorderedList')) formats.list = 'bullet';
     if (document.queryCommandState('insertOrderedList')) formats.list = 'ordered';
     
-    // We don't check for heading and quote as they're more complex
-    // But we update the state with what we've detected
+    // Update the state with what we've detected
     setCurrentFormat(prev => ({ ...prev, ...formats }));
   };
   
@@ -190,12 +184,12 @@ const TextEditor: React.FC<TextEditorProps> = ({
   }, [initialContent]);
   
   return (
-    <div className="flex flex-col w-full h-full overflow-auto">
+    <div className="flex flex-col w-full h-full max-h-full overflow-hidden">
       <div className="mb-4">
         <Input 
           value={title} 
           onChange={(e) => setTitle(e.target.value)}
-          className="text-xl font-semibold"
+          className={`text-xl font-semibold ${detectTextDirection ? 'text-right' : 'text-left'}`}
           placeholder="Note Title"
           dir={detectTextDirection ? 'rtl' : 'ltr'}
         />
@@ -476,18 +470,18 @@ const TextEditor: React.FC<TextEditorProps> = ({
         </div>
       </div>
       
-      <div className="flex-1 overflow-auto">
+      <div className="flex-1 overflow-y-auto" style={{ maxHeight: 'calc(100vh - 280px)' }}>
         <div
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
-          className="p-4 min-h-[200px] focus:outline-none prose max-w-none"
+          className={`p-4 min-h-[300px] focus:outline-none prose max-w-none text-gray-700 ${
+            detectTextDirection ? 'text-right' : 'text-left'
+          }`}
           style={{ 
             direction: detectTextDirection ? 'rtl' : 'ltr',
-            minHeight: '300px',
             fontSize: '1rem',
             lineHeight: '1.5',
-            color: '#374151'
           }}
           onInput={handleContentChange}
           onBlur={handleContentChange}
