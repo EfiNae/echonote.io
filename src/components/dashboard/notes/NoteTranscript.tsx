@@ -72,11 +72,12 @@ const NoteTranscript = ({
             onInput={onContentChange}
             onBlur={onContentChange}
             onKeyUp={onContentChange}
+            style={{ outline: 'none' }}
           />
         ) : (
           <div 
             className="mt-4 prose max-w-none"
-            dangerouslySetInnerHTML={formatFullTranscript(content)}
+            dangerouslySetInnerHTML={{ __html: formatFullTranscript(content).__html }}
           />
         )}
       </CollapsibleContent>

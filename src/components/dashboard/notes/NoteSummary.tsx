@@ -1,6 +1,6 @@
 
 import { useRef } from 'react';
-import { formatSummary, isRTL } from './dialog-utils';
+import { isRTL } from './dialog-utils';
 
 interface NoteSummaryProps {
   summary: string;
@@ -35,6 +35,7 @@ const NoteSummary = ({
         onInput={isEditing ? onSummaryChange : undefined}
         onBlur={isEditing ? onSummaryChange : undefined}
         onKeyUp={isEditing ? onSummaryChange : undefined}
+        style={{ outline: isEditing ? 'none' : 'none' }}
       />
     </div>
   );
