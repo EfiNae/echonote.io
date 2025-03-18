@@ -19,6 +19,7 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingProgress, setProcessingProgress] = useState(0);
   const [processingTitle, setProcessingTitle] = useState('');
+  const [processingError, setProcessingError] = useState<string | null>(null);
 
   const processRecording = async (audioUrl: string | null) => {
     console.log('processRecording started');
@@ -46,6 +47,7 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
     }
 
     setIsProcessing(true);
+    setProcessingError(null);
     setProcessingTitle('Preparing recording');
     setProcessingProgress(10);
     
@@ -136,6 +138,7 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
     } catch (error: any) {
       console.error('Error in processRecording:', error);
       setProcessingProgress(0);
+      setProcessingError(error.message || 'An unknown error occurred during processing');
       toast({
         variant: "destructive",
         title: "Error processing audio",
@@ -179,7 +182,8 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
             <ProcessingStatus 
               title={processingTitle}
               progress={processingProgress}
-              isVisible={isProcessing && processingProgress > 0 && processingProgress < 100}
+              isVisible={(isProcessing && processingProgress > 0 && processingProgress < 100) || !!processingError}
+              error={processingError}
             />
           </div>
         </div>

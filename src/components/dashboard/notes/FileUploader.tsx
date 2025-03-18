@@ -1,7 +1,7 @@
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { Paperclip } from 'lucide-react';
+import { Paperclip, AlertCircle } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { handleFileTranscription, MAX_FILE_SIZE } from '@/services/fileUploadService';
 import { UserProfile } from '@/types/notes';
@@ -21,7 +21,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
   const [processingTitle, setProcessingTitle] = useState('');
 
   // Set up an event listener for chunked processing updates
-  React.useEffect(() => {
+  useEffect(() => {
     const handleProcessingUpdate = (event: CustomEvent) => {
       const { currentChunk, totalChunks } = event.detail;
       const progress = (currentChunk / totalChunks) * 100;
@@ -59,6 +59,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setUploadError(null);
       setProcessingTitle('Preparing file for upload');
       setProcessingProgress(10);
       
@@ -133,6 +134,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setUploadError(null);
       setProcessingTitle('Preparing file for upload');
       setProcessingProgress(10);
       
@@ -179,7 +181,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         {...getRootProps()}
         className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-md cursor-pointer transition-colors ${
           isDragActive ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-white hover:bg-gray-100'
-        }`}
+        } ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <input {...getInputProps()} onChange={handleFileChange} />
         <Paperclip className="h-6 w-6 text-gray-400 mb-2" />
@@ -193,11 +195,8 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         title={processingTitle}
         progress={processingProgress}
         isVisible={processingProgress > 0 && processingProgress < 100}
+        error={uploadError}
       />
-      
-      {uploadError && (
-        <div className="mt-2 text-sm text-red-500">{uploadError}</div>
-      )}
     </div>
   );
 };
