@@ -1,6 +1,7 @@
+
 import React, { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { PaperClip } from 'lucide-react';
+import { Paperclip } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { handleFileTranscription, MAX_FILE_SIZE } from '@/services/fileUploadService';
 import { UserProfile } from '@/types/notes';
@@ -135,7 +136,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
           }`}
       >
         <input {...getInputProps()} onChange={handleFileChange} />
-        <PaperClip className="h-6 w-6 text-gray-400 mb-2" />
+        <Paperclip className="h-6 w-6 text-gray-400 mb-2" />
         <p className="text-sm text-gray-500">
           {isDragActive ? 'Drop the file here...' : 'Drag and drop a file, or click to select'}
         </p>
