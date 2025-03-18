@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Note } from '@/types/notes';
 
 export const useNotes = (selectedGroup: string) => {
-  return useQuery<Note[], Error>({
+  return useQuery({
     queryKey: ['notes', selectedGroup],
     queryFn: async () => {
       let query = supabase
@@ -12,20 +12,15 @@ export const useNotes = (selectedGroup: string) => {
         .select('*')
         .order('created_at', { ascending: false });
 
-      // If a specific group is selected (not 'all'), filter by group
-      if (selectedGroup !== 'all') {
-        query = query.eq('group_id', selectedGroup);
-      }
-
       const { data, error } = await query;
 
       if (error) {
         console.error('Error fetching notes:', error);
-        throw new Error(error.message);
+        throw error;
       }
       
       console.log('Fetched notes:', data);
-      return data ? (data as Note[]) : [];
+      return data as Note[];
     },
   });
 };
