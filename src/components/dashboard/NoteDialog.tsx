@@ -281,14 +281,25 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </div>
           </>
         ) : (
-          <div className="p-5">
-            <TextEditor
-              initialContent={note.content}
-              initialTitle={note.title}
-              onSave={handleSaveNote}
-              onCancel={() => setIsEditing(false)}
-              isRTL={isRTL(note.content)}
-            />
+          <div className="flex-1 overflow-y-auto">
+            <div className="sticky top-0 bg-white z-10 p-3 border-b flex justify-between items-center">
+              <h3 className="font-medium">Edit Note</h3>
+              <button 
+                onClick={() => setIsEditing(false)}
+                className="p-1 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-3 overflow-auto" style={{ maxHeight: isExpanded ? 'calc(100vh - 60px)' : 'calc(90vh - 60px)' }}>
+              <TextEditor
+                initialContent={note.content}
+                initialTitle={note.title}
+                onSave={handleSaveNote}
+                onCancel={() => setIsEditing(false)}
+                isRTL={isRTL(note.content)}
+              />
+            </div>
           </div>
         )}
       </div>

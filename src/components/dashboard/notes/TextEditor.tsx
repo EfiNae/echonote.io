@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { 
   Bold, Italic, Underline, AlignLeft, AlignCenter, AlignRight, 
   Heading1, Heading2, TextQuote, List, ListOrdered, 
@@ -7,12 +7,7 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Tooltip } from '@radix-ui/react-tooltip';
-import { 
-  TooltipContent, 
-  TooltipProvider, 
-  TooltipTrigger 
-} from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type TextFormat = {
   bold: boolean;
@@ -34,12 +29,18 @@ interface TextEditorProps {
   isRTL?: boolean;
 }
 
+// Function to detect if text is Hebrew (or RTL)
+const isRTL = (text: string) => {
+  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+  return rtlRegex.test(text);
+};
+
 const TextEditor: React.FC<TextEditorProps> = ({ 
   initialContent, 
   initialTitle,
   onSave, 
   onCancel,
-  isRTL = false
+  isRTL: propIsRTL = false
 }) => {
   const [content, setContent] = useState(initialContent);
   const [title, setTitle] = useState(initialTitle);
@@ -47,7 +48,7 @@ const TextEditor: React.FC<TextEditorProps> = ({
     bold: false,
     italic: false,
     underline: false,
-    align: isRTL ? 'right' : 'left',
+    align: propIsRTL ? 'right' : 'left',
     heading: null,
     quote: false,
     list: null,
@@ -58,45 +59,55 @@ const TextEditor: React.FC<TextEditorProps> = ({
   const editorRef = useRef<HTMLDivElement>(null);
   const colorPickerRef = useRef<HTMLInputElement>(null);
   
+  const detectTextDirection = propIsRTL || (initialContent && isRTL(initialContent));
+  
+  // Function to apply command and update format state
+  const applyCommand = (command: string, showUI = false, value: string | undefined = undefined) => {
+    document.execCommand(command, showUI, value);
+    // Get current selection to check format after command
+    checkFormats();
+  };
+  
   const handleBold = () => {
-    document.execCommand('bold', false);
+    applyCommand('bold');
     setCurrentFormat(prev => ({ ...prev, bold: !prev.bold }));
   };
   
   const handleItalic = () => {
-    document.execCommand('italic', false);
+    applyCommand('italic');
     setCurrentFormat(prev => ({ ...prev, italic: !prev.italic }));
   };
   
   const handleUnderline = () => {
-    document.execCommand('underline', false);
+    applyCommand('underline');
     setCurrentFormat(prev => ({ ...prev, underline: !prev.underline }));
   };
   
   const handleAlign = (align: 'left' | 'center' | 'right') => {
-    document.execCommand(`justify${align}`, false);
+    const alignCommand = align === 'left' ? 'justifyLeft' : align === 'center' ? 'justifyCenter' : 'justifyRight';
+    applyCommand(alignCommand);
     setCurrentFormat(prev => ({ ...prev, align }));
   };
   
   const handleHeading = (headingType: 'h1' | 'h2' | null) => {
     if (headingType) {
-      document.execCommand('formatBlock', false, `<${headingType}>`);
+      applyCommand('formatBlock', false, `<${headingType}>`);
     } else {
-      document.execCommand('formatBlock', false, '<p>');
+      applyCommand('formatBlock', false, '<p>');
     }
     setCurrentFormat(prev => ({ ...prev, heading: headingType }));
   };
   
   const handleQuote = () => {
-    document.execCommand('formatBlock', false, '<blockquote>');
+    applyCommand('formatBlock', false, '<blockquote>');
     setCurrentFormat(prev => ({ ...prev, quote: !prev.quote }));
   };
   
   const handleList = (listType: 'bullet' | 'ordered' | null) => {
     if (listType === 'bullet') {
-      document.execCommand('insertUnorderedList', false);
+      applyCommand('insertUnorderedList');
     } else if (listType === 'ordered') {
-      document.execCommand('insertOrderedList', false);
+      applyCommand('insertOrderedList');
     }
     setCurrentFormat(prev => ({ ...prev, list: listType }));
   };
@@ -106,12 +117,21 @@ const TextEditor: React.FC<TextEditorProps> = ({
     if (size === 'small') fontSize = '0.8em';
     if (size === 'large') fontSize = '1.4em';
     
-    document.execCommand('fontSize', false, '7');
-    const fontElements = document.getElementsByTagName('font');
-    for (let i = 0; i < fontElements.length; i++) {
-      if (fontElements[i].size === '7') {
-        fontElements[i].removeAttribute('size');
-        fontElements[i].style.fontSize = fontSize;
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0);
+      const span = document.createElement('span');
+      span.style.fontSize = fontSize;
+      
+      range.surroundContents(span);
+    } else {
+      applyCommand('fontSize', false, '7');
+      const fontElements = document.getElementsByTagName('font');
+      for (let i = 0; i < fontElements.length; i++) {
+        if (fontElements[i].size === '7') {
+          fontElements[i].removeAttribute('size');
+          fontElements[i].style.fontSize = fontSize;
+        }
       }
     }
     
@@ -126,7 +146,7 @@ const TextEditor: React.FC<TextEditorProps> = ({
   
   const applyColor = (e: React.ChangeEvent<HTMLInputElement>) => {
     const color = e.target.value;
-    document.execCommand('foreColor', false, color);
+    applyCommand('foreColor', false, color);
     setCurrentFormat(prev => ({ ...prev, color }));
   };
   
@@ -136,36 +156,52 @@ const TextEditor: React.FC<TextEditorProps> = ({
     formats.italic = document.queryCommandState('italic');
     formats.underline = document.queryCommandState('underline');
     
-    // We don't check for other formats here as they're more complex to detect
-    // in the browser's contentEditable implementation
+    // Check alignment
+    if (document.queryCommandState('justifyLeft')) formats.align = 'left';
+    if (document.queryCommandState('justifyCenter')) formats.align = 'center';
+    if (document.queryCommandState('justifyRight')) formats.align = 'right';
     
+    // Check if current selection has a list
+    if (document.queryCommandState('insertUnorderedList')) formats.list = 'bullet';
+    if (document.queryCommandState('insertOrderedList')) formats.list = 'ordered';
+    
+    // We don't check for heading and quote as they're more complex
+    // But we update the state with what we've detected
     setCurrentFormat(prev => ({ ...prev, ...formats }));
   };
   
   const handleContentChange = () => {
     if (editorRef.current) {
       setContent(editorRef.current.innerHTML);
-      checkFormats();
     }
   };
   
   const handleSave = () => {
     onSave(title, content);
   };
+
+  // Initialize content with proper formatting when the component mounts
+  useEffect(() => {
+    if (editorRef.current) {
+      // Set initial content formatting
+      editorRef.current.innerHTML = initialContent;
+      checkFormats();
+    }
+  }, [initialContent]);
   
   return (
-    <div className="flex flex-col w-full">
+    <div className="flex flex-col w-full h-full overflow-auto">
       <div className="mb-4">
         <Input 
           value={title} 
           onChange={(e) => setTitle(e.target.value)}
           className="text-xl font-semibold"
           placeholder="Note Title"
-          dir={isRTL ? 'rtl' : 'ltr'}
+          dir={detectTextDirection ? 'rtl' : 'ltr'}
         />
       </div>
       
-      <div className="bg-white border rounded-md mb-4">
+      <div className="bg-white border rounded-md mb-4 sticky top-0 z-10">
         <div className="flex flex-wrap items-center gap-1 p-2 border-b">
           <TooltipProvider>
             <Tooltip>
@@ -438,22 +474,32 @@ const TextEditor: React.FC<TextEditorProps> = ({
             onChange={applyColor}
           />
         </div>
-        
+      </div>
+      
+      <div className="flex-1 overflow-auto">
         <div
           ref={editorRef}
           contentEditable
           suppressContentEditableWarning
           className="p-4 min-h-[200px] focus:outline-none prose max-w-none"
-          style={{ direction: isRTL ? 'rtl' : 'ltr' }}
-          dangerouslySetInnerHTML={{ __html: content }}
+          style={{ 
+            direction: detectTextDirection ? 'rtl' : 'ltr',
+            minHeight: '300px',
+            fontSize: '1rem',
+            lineHeight: '1.5',
+            color: '#374151'
+          }}
           onInput={handleContentChange}
           onBlur={handleContentChange}
-          onKeyUp={handleContentChange}
+          onKeyUp={(e) => {
+            handleContentChange();
+            checkFormats();
+          }}
           onMouseUp={checkFormats}
         />
       </div>
       
-      <div className="flex justify-end space-x-2">
+      <div className="flex justify-end space-x-2 mt-4 sticky bottom-0 bg-white p-2 border-t">
         <Button variant="outline" onClick={onCancel}>
           <X size={16} className="mr-2" />
           Cancel
