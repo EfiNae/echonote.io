@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 import { splitAudioFile } from './audioSplittingService';
@@ -39,13 +38,13 @@ const callWithRetry = async (
       console.error(`Attempt ${attempt + 1} failed:`, error);
       lastError = error;
       
-      // Log detailed information about the error
+      // Log detailed information about the error without using Error.cause
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
           message: error.message,
-          stack: error.stack,
-          cause: error.cause
+          stack: error.stack
+          // Removed the Error.cause property that's not supported
         });
       } else {
         console.error('Non-Error object thrown:', error);
