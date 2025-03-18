@@ -88,7 +88,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         setProcessingStage("Creating note...");
         console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
         
-        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
+        await createNote(profile, transcription, summary, "audio/mpeg", language); // Only pass required arguments
         
         setProcessingStage("Complete!");
 

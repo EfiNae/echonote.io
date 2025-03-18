@@ -1,4 +1,3 @@
-
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp, Bold, Italic, List, AlignLeft, AlignCenter, AlignRight, Type, Save, X as Cancel } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
@@ -31,7 +30,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [editedTitle, setEditedTitle] = useState(note.title);
   const [editedSummary, setEditedSummary] = useState(note.summary);
   const [editedContent, setEditedContent] = useState(note.content);
-  const editorRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<HTMLTextAreaElement>(null);
   const [selectedText, setSelectedText] = useState('');
   const [selectionRange, setSelectionRange] = useState<Range | null>(null);
   const [currentAlignment, setCurrentAlignment] = useState<'left' | 'center' | 'right'>(
@@ -484,7 +483,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             
             {isEditing ? (
               <Textarea
-                ref={editorRef as React.RefObject<HTMLTextAreaElement>}
+                ref={editorRef}
                 value={editedSummary}
                 onChange={(e) => setEditedSummary(e.target.value)}
                 dir={isRTL(editedSummary) ? 'rtl' : 'ltr'}
