@@ -1,11 +1,7 @@
-
 import { Note } from '@/types/notes';
-import { X, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from "@/components/ui/use-toast";
-import NoteSummary from './notes/NoteSummary';
-import NoteTranscript from './notes/NoteTranscript';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface NoteDialogProps {
   note: Note;
@@ -21,10 +17,9 @@ const isRTL = (text: string) => {
 };
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
-  const { toast } = useToast();
   const [isExpanded, setIsExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState('90vh');
-  const [currentNote, setCurrentNote] = useState<Note>(note);
+  const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
 
   useEffect(() => {
     if (isExpanded) {
@@ -40,60 +35,93 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
-  const handleSaveSummary = async (newContent: string) => {
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .update({ summary: newContent })
-        .eq('id', currentNote.id);
-
-      if (error) throw error;
-
-      setCurrentNote({
-        ...currentNote,
-        summary: newContent
-      });
-
-      toast({
-        title: "Summary updated",
-        description: "Your note summary has been updated successfully.",
-      });
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error updating summary",
-        description: error.message,
-      });
-      throw error;
-    }
+  // Function to format the transcript for preview
+  const formatTranscriptPreview = (transcript: string) => {
+    // Get first 150 characters or first paragraph, whichever is shorter
+    const firstParagraphEnd = transcript.indexOf('\n\n');
+    const previewLength = firstParagraphEnd > 0 && firstParagraphEnd < 150 
+      ? firstParagraphEnd 
+      : Math.min(150, transcript.length);
+    
+    const preview = transcript.substring(0, previewLength).trim();
+    return preview + (transcript.length > previewLength ? '...' : '');
   };
 
-  const handleSaveTranscript = async (newContent: string) => {
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .update({ content: newContent })
-        .eq('id', currentNote.id);
+  // Function to format the full transcript with improved structure
+  const formatFullTranscript = (transcript: string) => {
+    const isHebrewText = isRTL(transcript);
+    const paragraphs = transcript.split(/\n\s*\n/); // Split by empty lines
+    
+    const formattedParagraphs = paragraphs.map(paragraph => {
+      // Add structure by formatting sentences
+      let formattedParagraph = paragraph
+        .split(/\.(?=\s|$)/) // Split by period followed by whitespace or end of string
+        .filter(sentence => sentence.trim().length > 0) // Remove empty sentences
+        .map(sentence => {
+          const trimmedSentence = sentence.trim();
+          return `<p class="mb-2 text-gray-700 ${isHebrewText ? 'text-right' : 'text-left'}" dir="${isHebrewText ? 'rtl' : 'ltr'}">${trimmedSentence}${!trimmedSentence.endsWith('.') ? '.' : ''}</p>`;
+        })
+        .join('');
+      
+      // Bold important phrases (like dates, names, or key terms)
+      formattedParagraph = formattedParagraph
+        .replace(/(Meeting|Event|Discussion|Session|Conference|פגישה|אירוע|דיון|שיחה|שיעור|הרצאה)/gi, '<strong class="text-gray-800">$1</strong>')
+        .replace(/\b(GTM|PMM|PR|CEO|CTO|PM)\b/g, '<strong class="text-gray-800">$1</strong>')
+        .replace(/(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/g, '<strong class="text-gray-800">$1</strong>') // Date formats
+        .replace(/(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)/gi, '<strong class="text-gray-800">$1</strong>'); // Time formats
+      
+      return formattedParagraph;
+    }).join('');
+    
+    return { __html: formattedParagraphs };
+  };
 
-      if (error) throw error;
+  // Function to format the summary with markdown-style formatting and RTL support
+  const formatSummary = (summary: string) => {
+    const formattedSummary = summary
+      .split('\n')
+      .map((line) => {
+        // Determine text direction
+        const dir = isRTL(line) ? 'rtl' : 'ltr';
+        const textAlignment = isRTL(line) ? 'text-right' : 'text-left';
+        
+        // Format headers
+        if (line.match(/^#+\s/)) {
+          const headerContent = line.replace(/^#+\s/, '');
+          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h3>`;
+        }
+        
+        // Format bullet points with enhanced styling and RTL support
+        if (line.match(/^[-*•]\s/)) {
+          const bulletContent = line.replace(/^[-*•]\s/, '');
+          const formattedContent = bulletContent
+            .replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>')
+            .replace(/(\*|_)(.*?)\1/g, '<em>$2</em>');
+          return `<li class="mb-1 text-gray-700 ${isRTL(bulletContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+        }
+        
+        // Format numbered lists with enhanced styling and RTL support
+        if (line.match(/^\d+\.\s/)) {
+          const listContent = line.replace(/^\d+\.\s/, '');
+          const formattedContent = listContent
+            .replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>')
+            .replace(/(\*|_)(.*?)\1/g, '<em>$2</em>');
+          return `<li class="mb-1 text-gray-700 ${isRTL(listContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+        }
+        
+        // Regular paragraphs with RTL support and bold formatting
+        if (line) {
+          const formattedContent = line
+            .replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>')
+            .replace(/(\*|_)(.*?)\1/g, '<em>$2</em>');
+          return `<p class="mb-2 text-gray-700 ${textAlignment}" dir="${dir}">${formattedContent}</p>`;
+        }
+        
+        return '';
+      })
+      .join('');
 
-      setCurrentNote({
-        ...currentNote,
-        content: newContent
-      });
-
-      toast({
-        title: "Transcript updated",
-        description: "Your note transcript has been updated successfully.",
-      });
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error updating transcript",
-        description: error.message,
-      });
-      throw error;
-    }
+    return { __html: formattedSummary };
   };
 
   return (
@@ -110,21 +138,24 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         }`}
       >
         <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-          isRTL(currentNote.title) ? 'flex-row-reverse' : 'flex-row'
+          isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
         }`}>
           <div className="flex items-center">
             <h3 className={`font-semibold text-xl text-gray-800 ${
-              isRTL(currentNote.title) ? 'text-right' : 'text-left'
-            }`} dir={isRTL(currentNote.title) ? 'rtl' : 'ltr'}>
-              {currentNote.title}
+              isRTL(note.title) ? 'text-right' : 'text-left'
+            }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
+              {note.title}
             </h3>
           </div>
           <div className={`flex items-center space-x-2 ${
-            isRTL(currentNote.title) ? 'flex-row-reverse space-x-reverse' : ''
+            isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
           }`}>
+            <button className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100">
+              <Edit size={18} />
+            </button>
             <button 
               className="p-2 text-gray-500 hover:text-amber-500 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onPin(currentNote.id, currentNote.pinned)}
+              onClick={() => onPin(note.id, note.pinned)}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -132,12 +163,9 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </button>
             <button 
               className="p-2 text-gray-500 hover:text-red-600 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onDelete(currentNote.id)}
+              onClick={() => onDelete(note.id)}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M3 6H5H21" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-                <path d="M8 6V4C8 3.46957 8.21071 2.96086 8.58579 2.58579C8.96086 2.21071 9.46957 2 10 2H14C14.5304 2 15.0391 2.21071 15.4142 2.58579C15.7893 2.96086 16 3.46957 16 4V6M19 6V20C19 20.5304 18.7893 21.0391 18.4142 21.4142C18.0391 21.7893 17.5304 22 17 22H7C6.46957 22 5.96086 21.7893 5.58579 21.4142C5.21071 21.0391 5 20.5304 5 20V6H19Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
+              <Trash2 size={18} />
             </button>
             <button
               onClick={() => setIsExpanded(!isExpanded)}
@@ -155,23 +183,61 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         </div>
         
         <div className="flex-1 overflow-y-auto p-6">
-          <div className={`flex mb-4 ${isRTL(currentNote.title) ? 'justify-end' : 'justify-start'}`}>
+          <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
             <div className="text-xs text-gray-500">
-              {currentNote.created_at && new Date(currentNote.created_at).toLocaleDateString()}
+              {note.created_at && new Date(note.created_at).toLocaleDateString()}
             </div>
           </div>
           
-          <NoteSummary 
-            summary={currentNote.summary}
-            isRTL={isRTL(currentNote.summary)}
-            onSave={handleSaveSummary}
-          />
+          <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
+            isRTL(note.summary) ? 'text-right' : 'text-left'
+          }`}>
+            <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
+            <div 
+              className="prose max-w-none text-gray-600"
+              dangerouslySetInnerHTML={formatSummary(note.summary)}
+            />
+          </div>
           
-          <NoteTranscript
-            content={currentNote.content}
-            isRTL={isRTL(currentNote.content)}
-            onSave={handleSaveTranscript}
-          />
+          <Collapsible 
+            open={isTranscriptOpen} 
+            onOpenChange={setIsTranscriptOpen}
+            className="border border-gray-100 rounded-lg p-4 mt-6"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+              <CollapsibleTrigger asChild>
+                <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+                  {isTranscriptOpen ? (
+                    <>
+                      <span>Show less</span>
+                      <ChevronUp size={16} className="ml-1" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Show more</span>
+                      <ChevronDown size={16} className="ml-1" />
+                    </>
+                  )}
+                </button>
+              </CollapsibleTrigger>
+            </div>
+            
+            <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
+              isRTL(note.content) ? 'text-right' : 'text-left'
+            }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+              {!isTranscriptOpen && (
+                <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
+              )}
+            </div>
+            
+            <CollapsibleContent>
+              <div 
+                className="mt-4 prose max-w-none"
+                dangerouslySetInnerHTML={formatFullTranscript(note.content)}
+              />
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </div>
     </div>

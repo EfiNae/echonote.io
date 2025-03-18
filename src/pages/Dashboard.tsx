@@ -8,7 +8,6 @@ import NoteDialog from '@/components/dashboard/NoteDialog';
 import CreateNoteDialog from '@/components/dashboard/CreateNoteDialog';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import CreateNoteButton from '@/components/dashboard/CreateNoteButton';
-import MigrationBanner from '@/components/dashboard/MigrationBanner';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { useNotes } from '@/hooks/useNotes';
@@ -116,9 +115,6 @@ const Dashboard = () => {
           />
           
           <div className="px-8 pb-8">
-            {/* Add migration banner */}
-            <MigrationBanner />
-            
             <PinnedNotes 
               notes={pinnedNotes}
               onNoteClick={(noteId) => setExpandedNote(noteId)}
