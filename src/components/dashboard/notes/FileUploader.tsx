@@ -37,7 +37,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     };
   }, []);
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+  const processFile = async (file: File) => {
     if (!profile) {
       toast({
         variant: "destructive",
@@ -46,8 +46,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       });
       return;
     }
-
-    const file = acceptedFiles[0];
 
     if (file.size > MAX_FILE_SIZE) {
       setUploadError(`File size exceeds the maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB.`);
@@ -70,10 +68,16 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         description: "Your file is being uploaded and processed...",
       });
 
-      // When processing the file
       setProcessingTitle('Converting and transcribing audio');
       setProcessingProgress(30);
       
+      console.log('Starting file processing:', {
+        fileName: file.name,
+        fileType: file.type,
+        fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+      });
+      
+      // When processing the file
       const { transcription, summary, language, isRTL } = await handleFileTranscription(
         file,
         profile
@@ -92,14 +96,20 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       }, 1000);
     } catch (error: any) {
       console.error('File processing error:', error);
-      setUploadError(error.message || 'An error occurred while processing the file.');
-      setProcessingProgress(0);
       
       // Provide more specific error messages for common issues
-      let errorMessage = error.message;
-      if (error.message.includes('timeout') || error.message.includes('socket hang up')) {
+      let errorMessage = error.message || 'An error occurred while processing the file.';
+      
+      if (errorMessage.includes('timeout') || errorMessage.includes('socket hang up')) {
         errorMessage = 'The request timed out. The file may be too large or the server is busy. Try a shorter recording or compress the file.';
+      } else if (errorMessage.includes('Invalid request body format') || errorMessage.includes('JSON')) {
+        errorMessage = 'Communication error with the processing service. The file may be too large for the system to handle.';
+      } else if (errorMessage.includes('base64')) {
+        errorMessage = 'The file format is not valid or could not be properly converted for processing.';
       }
+      
+      setUploadError(errorMessage);
+      setProcessingProgress(0);
       
       toast({
         variant: "destructive",
@@ -108,6 +118,13 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       });
     } finally {
       setIsUploading(false);
+    }
+  };
+
+  const onDrop = useCallback(async (acceptedFiles: File[]) => {
+    const file = acceptedFiles[0];
+    if (file) {
+      await processFile(file);
     }
   }, [profile, toast, onClose]);
 
@@ -123,76 +140,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
   });
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    if (!profile) {
-      toast({
-        variant: "destructive",
-        title: "Profile not loaded",
-        description: "Please wait for your profile to load or try refreshing",
-      });
-      return;
-    }
-
-    const file = (event.target.files as FileList)[0];
-
-    if (file.size > MAX_FILE_SIZE) {
-      setUploadError(`File size exceeds the maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB.`);
-      toast({
-        variant: "destructive",
-        title: "File too large",
-        description: `File size exceeds the maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB.`,
-      });
-      return;
-    }
-
-    try {
-      setIsUploading(true);
-      setUploadError(null);
-      setProcessingTitle('Preparing file for upload');
-      setProcessingProgress(10);
-      
-      toast({
-        title: "Uploading file",
-        description: "Your file is being uploaded and processed...",
-      });
-
-      setProcessingTitle('Converting and transcribing audio');
-      setProcessingProgress(30);
-      
-      // When processing the file
-      const { transcription, summary, language, isRTL } = await handleFileTranscription(
-        file,
-        profile
-      );
-
-      setProcessingProgress(100);
-      setProcessingTitle('Processing complete');
-      
-      toast({
-        title: "File processed",
-        description: "Your file has been transcribed and summarized.",
-      });
-      
-      setTimeout(() => {
-        onClose();
-      }, 1000);
-    } catch (error) {
-      console.error('File processing error:', error);
-      setUploadError((error as any).message || 'An error occurred while processing the file.');
-      setProcessingProgress(0);
-      
-      // Provide more specific error messages for common issues
-      let errorMessage = (error as any).message;
-      if (errorMessage.includes('timeout') || errorMessage.includes('socket hang up')) {
-        errorMessage = 'The request timed out. The file may be too large or the server is busy. Try a shorter recording or compress the file.';
-      }
-      
-      toast({
-        variant: "destructive",
-        title: "Error processing file",
-        description: errorMessage,
-      });
-    } finally {
-      setIsUploading(false);
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      await processFile(files[0]);
     }
   };
 

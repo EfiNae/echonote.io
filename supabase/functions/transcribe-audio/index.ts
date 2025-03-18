@@ -66,14 +66,34 @@ serve(async (req) => {
     // Start tracking execution time
     const startTime = Date.now();
     
-    // Parse request body
+    // Get content-length from headers
+    const contentLength = req.headers.get('content-length');
+    console.log('Request content length:', contentLength);
+    
+    // Parse request body with better error handling
     let body;
     try {
-      body = await req.json();
-      console.log('Request body successfully parsed, content length:', req.headers.get('content-length'));
+      // Check if the request body is empty
+      const text = await req.text();
+      if (!text || text.trim() === '') {
+        console.error('Request body is empty');
+        throw new Error('Empty request body');
+      }
+      
+      console.log('Request body length:', text.length);
+      
+      try {
+        body = JSON.parse(text);
+        console.log('Request body successfully parsed');
+      } catch (parseError) {
+        console.error('JSON parse error:', parseError);
+        // Log a sample of the body text to diagnose the issue
+        console.error('Body text sample (first 100 chars):', text.substring(0, 100));
+        throw new Error(`Failed to parse JSON: ${parseError.message}`);
+      }
     } catch (err) {
-      console.error('Error parsing request body:', err);
-      throw new Error('Invalid request body format');
+      console.error('Error reading or parsing request body:', err);
+      throw new Error(`Invalid request body format: ${err.message}`);
     }
     
     // Handle summary-only requests (for chunked processing)
@@ -104,6 +124,14 @@ serve(async (req) => {
 
     // Get cleaned version of the base64 data for validation
     const cleanedBase64 = audioData.replace(/^data:.*?;base64,/, '').trim();
+    
+    // Log some diagnostic info about the audio data
+    console.log('Audio data diagnostics:', {
+      length: cleanedBase64.length,
+      startsWithData: audioData.startsWith('data:'),
+      firstFewChars: cleanedBase64.substring(0, 10) + '...',
+      lastFewChars: '...' + cleanedBase64.substring(cleanedBase64.length - 10)
+    });
     
     // Validate base64 data more thoroughly
     if (!isValidBase64(cleanedBase64)) {

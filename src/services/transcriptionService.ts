@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 import { splitAudioFile } from './audioSplittingService';
@@ -75,6 +76,18 @@ export const transcribeAudio = async (
   });
 
   try {
+    // Check if base64 data is valid before sending
+    if (!processedBase64 || processedBase64.trim() === '') {
+      throw new Error('Empty base64 data provided');
+    }
+
+    // Log the first and last few characters of the base64 string for debugging
+    console.log('Base64 data check:', {
+      firstChars: processedBase64.substring(0, 20) + '...',
+      lastChars: '...' + processedBase64.substring(processedBase64.length - 20),
+      isValidLength: processedBase64.length % 4 === 0
+    });
+
     // Detect if the file is larger than 25MB (Whisper's limit)
     const MAX_WHISPER_SIZE = 25 * 1024 * 1024; // 25MB in bytes
     const audioSize = processedBase64.length * 0.75; // Convert base64 size to binary size
@@ -109,9 +122,18 @@ const transcribeSmallAudio = async (
     throw new Error('Invalid base64 encoding in audio data. Please ensure the file is properly encoded.');
   }
 
+  // Split the data into smaller chunks for sending (to avoid payload size issues)
+  const MAX_PAYLOAD_SIZE = 5 * 1024 * 1024; // 5MB max for API payload
+  let audioData = processedBase64;
+  
+  if (processedBase64.length > MAX_PAYLOAD_SIZE) {
+    console.log(`Base64 data exceeds recommended payload size (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB), using chunked approach`);
+    return await transcribeLargeAudio(processedBase64, processMimeType, originalMimeType);
+  }
+
   // Call the edge function with just the audio data with retry mechanism
   const { data, error } = await callWithRetry('transcribe-audio', {
-    audioData: processedBase64,
+    audioData: audioData,
     fileType: processMimeType,
     originalMimeType: originalMimeType,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
