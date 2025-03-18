@@ -29,41 +29,69 @@ export async function generateSummary(
   try {
     console.log('Starting summary generation process with transcription length:', transcription.length);
     
-    let systemPrompt;
-    
-    try {
-      // Only fetch system prompt here, at the beginning of the summary generation
-      console.log('Attempting to fetch system prompt from database...');
-      systemPrompt = await fetchSystemPrompt();
-      console.log('System prompt successfully fetched from database.');
-    } catch (error) {
-      // Use default prompt if fetching fails
-      console.error('Error fetching system prompt:', error.message);
-      console.log('Using default system prompt as fallback');
-      systemPrompt = DEFAULT_SYSTEM_PROMPT;
-    }
-    
-    console.log(`Using system prompt with length: ${systemPrompt.length} characters`);
-    console.log('First 100 chars of system prompt:', systemPrompt.substring(0, 100) + '...');
-
     if (transcription.length > maxChunkLength) {
       console.log(`Transcription exceeds max length (${transcription.length} > ${maxChunkLength}), processing in chunks...`);
-      return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
+      return await processSummaryInChunks(transcription, maxChunkLength);
     }
 
     console.log(`Processing complete transcription (${transcription.length} chars) in a single request...`);
-    return await getSingleSummary(transcription, systemPrompt);
+    return await getSingleSummary(transcription);
   } catch (error) {
     console.error('Error in generateSummary:', error);
     console.log('Falling back to default system prompt due to error');
     
     // Fallback to default system prompt for any errors
     if (transcription.length > maxChunkLength) {
-      return await processSummaryInChunks(transcription, DEFAULT_SYSTEM_PROMPT, maxChunkLength);
+      return await processSummaryInChunks(transcription, maxChunkLength);
     }
     
-    return await getSingleSummary(transcription, DEFAULT_SYSTEM_PROMPT);
+    return await getSingleSummary(transcription);
   }
+}
+
+async function processSummaryInChunks(
+  transcription: string,
+  maxChunkLength: number
+): Promise<string> {
+  console.log("Starting chunk processing without system prompt, will apply it only in final step");
+  
+  // Process in chunks with overlap
+  const chunks = [];
+  let startIndex = 0;
+  
+  while (startIndex < transcription.length) {
+    const endIndex = Math.min(startIndex + maxChunkLength, transcription.length);
+    chunks.push(transcription.substring(startIndex, endIndex));
+    startIndex += maxChunkLength - 500; // Overlap by 500 chars to maintain context
+  }
+  
+  console.log(`Divided transcription into ${chunks.length} chunks`);
+  
+  const chunkSummaries = await Promise.all(
+    chunks.map((chunk, i) => getChunkSummary(chunk, i + 1, chunks.length))
+  );
+
+  // If we have multiple summaries, combine them
+  if (chunkSummaries.length > 1) {
+    console.log('Combining multiple chunk summaries into a final summary');
+    const combinedSummary = chunkSummaries.join("\n\n--- Next Section ---\n\n");
+    
+    // Only fetch the system prompt for the final summary
+    let systemPrompt;
+    try {
+      console.log('Fetching system prompt from database for final summary...');
+      systemPrompt = await fetchSystemPrompt();
+      console.log('System prompt successfully fetched for final summary.');
+    } catch (error) {
+      console.error('Error fetching system prompt:', error.message);
+      console.log('Using default system prompt as fallback for final summary');
+      systemPrompt = DEFAULT_SYSTEM_PROMPT;
+    }
+    
+    return await getFinalSummary(combinedSummary, systemPrompt);
+  }
+
+  return chunkSummaries[0];
 }
 
 // Function to fetch the system prompt from the system_prompts table
@@ -116,58 +144,18 @@ async function fetchSystemPrompt(): Promise<string> {
   return prompt;
 }
 
-async function processSummaryInChunks(
-  transcription: string,
-  systemPrompt: string,
-  maxChunkLength: number
-): Promise<string> {
-  console.log(`Starting chunk processing with system prompt (length: ${systemPrompt.length})`);
-  
-  // Process in chunks with overlap
-  const chunks = [];
-  let startIndex = 0;
-  
-  while (startIndex < transcription.length) {
-    const endIndex = Math.min(startIndex + maxChunkLength, transcription.length);
-    chunks.push(transcription.substring(startIndex, endIndex));
-    startIndex += maxChunkLength - 500; // Overlap by 500 chars to maintain context
-  }
-  
-  console.log(`Divided transcription into ${chunks.length} chunks`);
-  
-  const chunkSummaries = await Promise.all(
-    chunks.map((chunk, i) => getChunkSummary(chunk, systemPrompt, i + 1, chunks.length))
-  );
-
-  // If we have multiple summaries, combine them
-  if (chunkSummaries.length > 1) {
-    console.log('Combining multiple chunk summaries into a final summary');
-    const combinedSummary = chunkSummaries.join("\n\n--- Next Section ---\n\n");
-    return await getFinalSummary(combinedSummary, systemPrompt);
-  }
-
-  return chunkSummaries[0];
-}
-
 async function getChunkSummary(
   chunk: string,
-  systemPrompt: string,
   chunkNumber: number,
   totalChunks: number
 ): Promise<string> {
-  console.log(`Processing chunk ${chunkNumber}/${totalChunks} with system prompt`);
+  console.log(`Processing chunk ${chunkNumber}/${totalChunks} without system prompt`);
   
-  // Add chunk-specific context to the system prompt
-  const enhancedSystemPrompt = `${systemPrompt}\n\nThis is part ${chunkNumber} of ${totalChunks} of a longer transcription.`;
+  // For intermediate chunk summaries, use a basic instruction without the full system prompt
+  const basicInstruction = `Summarize this part ${chunkNumber} of ${totalChunks} of a longer transcription. Focus on key points and main ideas.`;
   
   // Sending chat completion request to OpenAI with logging
-  console.log(`Sending chat completion request to OpenAI for chunk ${chunkNumber} with the following structure: ${JSON.stringify({
-    model: "gpt-4o-mini",
-    messageCount: 2,
-    systemPromptLength: enhancedSystemPrompt.length,
-    transcriptionLength: chunk.length,
-    timestamp: new Date().toISOString()
-  }, null, 2)}`);
+  console.log(`Sending chat completion request to OpenAI for chunk ${chunkNumber}`);
 
   const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -180,7 +168,7 @@ async function getChunkSummary(
       messages: [
         {
           role: "system",
-          content: enhancedSystemPrompt
+          content: basicInstruction
         },
         {
           role: "user", 
@@ -217,12 +205,7 @@ async function getFinalSummary(
 4. Organize content under descriptive headings that reflect the actual discussion
 5. Highlight action items and key decisions`;
 
-  console.log(`Sending final combination request to OpenAI at ${new Date().toISOString()} with structure:`, {
-    model: "gpt-4o-mini",
-    messageCount: 2,
-    systemPromptLength: finalPrompt.length,
-    combinedSummaryLength: combinedSummary.length
-  });
+  console.log(`Sending final combination request to OpenAI at ${new Date().toISOString()} with full system prompt`);
 
   const finalChatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -263,18 +246,24 @@ async function getFinalSummary(
 }
 
 async function getSingleSummary(
-  transcription: string,
-  systemPrompt: string
+  transcription: string
 ): Promise<string> {
-  console.log(`Processing single summary with system prompt (length: ${systemPrompt.length})`);
+  console.log('Processing single summary, fetching system prompt...');
+  
+  // Fetch system prompt here for single summaries
+  let systemPrompt;
+  try {
+    systemPrompt = await fetchSystemPrompt();
+    console.log(`Successfully fetched system prompt of length: ${systemPrompt.length}`);
+  } catch (error) {
+    console.error('Error fetching system prompt for single summary:', error);
+    console.log('Using default system prompt as fallback');
+    systemPrompt = DEFAULT_SYSTEM_PROMPT;
+  }
+  
   console.log(`Transcription length: ${transcription.length} characters`);
   
-  console.log(`Sending chat completion request to OpenAI at ${new Date().toISOString()} with structure:`, {
-    model: "gpt-4o-mini",
-    messageCount: 2,
-    systemPromptLength: systemPrompt.length,
-    transcriptionLength: transcription.length
-  });
+  console.log(`Sending chat completion request to OpenAI for single summary with full system prompt`);
   
   const chatResponse = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -313,4 +302,3 @@ async function getSingleSummary(
   
   return result.choices[0].message.content;
 }
-

@@ -16,7 +16,7 @@ export const transcribeAudio = async (
   });
 
   try {
-    // We no longer need to send user context as it's not used
+    // Call the edge function with just the audio data
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: processedBase64,
