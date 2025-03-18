@@ -1,7 +1,12 @@
+
 import { Note } from '@/types/notes';
-import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
+import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp, Save } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import TextEditor from './notes/TextEditor';
+import { updateNote } from '@/services/noteService';
+import { useQueryClient } from '@tanstack/react-query';
+import { useToast } from "@/components/ui/use-toast";
 
 interface NoteDialogProps {
   note: Note;
@@ -20,6 +25,9 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState('90vh');
   const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
 
   useEffect(() => {
     if (isExpanded) {
@@ -124,6 +132,33 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     return { __html: formattedSummary };
   };
 
+  const handleSaveNote = async (newTitle: string, newContent: string) => {
+    try {
+      await updateNote(note.id, {
+        title: newTitle,
+        content: newContent
+      });
+      
+      // Reset editing state
+      setIsEditing(false);
+      
+      // Refresh notes data
+      await queryClient.invalidateQueries({ queryKey: ['notes'] });
+      
+      toast({
+        title: "Note updated",
+        description: "Your note has been updated successfully.",
+      });
+    } catch (error) {
+      console.error('Error updating note:', error);
+      toast({
+        variant: "destructive",
+        title: "Error updating note",
+        description: "Failed to update note. Please try again.",
+      });
+    }
+  };
+
   return (
     <div 
       className={`fixed inset-0 bg-black/40 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
@@ -137,108 +172,125 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             : 'max-w-4xl max-h-[90vh]'
         }`}
       >
-        <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-          isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
-        }`}>
-          <div className="flex items-center">
-            <h3 className={`font-semibold text-xl text-gray-800 ${
-              isRTL(note.title) ? 'text-right' : 'text-left'
-            }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
-              {note.title}
-            </h3>
-          </div>
-          <div className={`flex items-center space-x-2 ${
-            isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
-          }`}>
-            <button className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100">
-              <Edit size={18} />
-            </button>
-            <button 
-              className="p-2 text-gray-500 hover:text-amber-500 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onPin(note.id, note.pinned)}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
-            <button 
-              className="p-2 text-gray-500 hover:text-red-600 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onDelete(note.id)}
-            >
-              <Trash2 size={18} />
-            </button>
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100"
-            >
-              {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            </button>
-            <button 
-              onClick={onClose}
-              className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100 ml-2"
-            >
-              <X size={20} />
-            </button>
-          </div>
-        </div>
-        
-        <div className="flex-1 overflow-y-auto p-6">
-          <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
-            <div className="text-xs text-gray-500">
-              {note.created_at && new Date(note.created_at).toLocaleDateString()}
+        {!isEditing ? (
+          <>
+            <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
+              isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
+            }`}>
+              <div className="flex items-center">
+                <h3 className={`font-semibold text-xl text-gray-800 ${
+                  isRTL(note.title) ? 'text-right' : 'text-left'
+                }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
+                  {note.title}
+                </h3>
+              </div>
+              <div className={`flex items-center space-x-2 ${
+                isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
+              }`}>
+                <button 
+                  className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100"
+                  onClick={() => setIsEditing(true)}
+                >
+                  <Edit size={18} />
+                </button>
+                <button 
+                  className="p-2 text-gray-500 hover:text-amber-500 transition-colors rounded-lg hover:bg-gray-100"
+                  onClick={() => onPin(note.id, note.pinned)}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+                <button 
+                  className="p-2 text-gray-500 hover:text-red-600 transition-colors rounded-lg hover:bg-gray-100"
+                  onClick={() => onDelete(note.id)}
+                >
+                  <Trash2 size={18} />
+                </button>
+                <button
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100"
+                >
+                  {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+                </button>
+                <button 
+                  onClick={onClose}
+                  className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100 ml-2"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
-          </div>
-          
-          <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-            isRTL(note.summary) ? 'text-right' : 'text-left'
-          }`}>
-            <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
-            <div 
-              className="prose max-w-none text-gray-600"
-              dangerouslySetInnerHTML={formatSummary(note.summary)}
+            
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
+                <div className="text-xs text-gray-500">
+                  {note.created_at && new Date(note.created_at).toLocaleDateString()}
+                </div>
+              </div>
+              
+              <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
+                isRTL(note.summary) ? 'text-right' : 'text-left'
+              }`}>
+                <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
+                <div 
+                  className="prose max-w-none text-gray-600"
+                  dangerouslySetInnerHTML={formatSummary(note.summary)}
+                />
+              </div>
+              
+              <Collapsible 
+                open={isTranscriptOpen} 
+                onOpenChange={setIsTranscriptOpen}
+                className="border border-gray-100 rounded-lg p-4 mt-6"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+                  <CollapsibleTrigger asChild>
+                    <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+                      {isTranscriptOpen ? (
+                        <>
+                          <span>Show less</span>
+                          <ChevronUp size={16} className="ml-1" />
+                        </>
+                      ) : (
+                        <>
+                          <span>Show more</span>
+                          <ChevronDown size={16} className="ml-1" />
+                        </>
+                      )}
+                    </button>
+                  </CollapsibleTrigger>
+                </div>
+                
+                <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
+                  isRTL(note.content) ? 'text-right' : 'text-left'
+                }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+                  {!isTranscriptOpen && (
+                    <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
+                  )}
+                </div>
+                
+                <CollapsibleContent>
+                  <div 
+                    className="mt-4 prose max-w-none"
+                    dangerouslySetInnerHTML={formatFullTranscript(note.content)}
+                  />
+                </CollapsibleContent>
+              </Collapsible>
+            </div>
+          </>
+        ) : (
+          <div className="p-5">
+            <TextEditor
+              initialContent={note.content}
+              initialTitle={note.title}
+              onSave={handleSaveNote}
+              onCancel={() => setIsEditing(false)}
+              isRTL={isRTL(note.content)}
             />
           </div>
-          
-          <Collapsible 
-            open={isTranscriptOpen} 
-            onOpenChange={setIsTranscriptOpen}
-            className="border border-gray-100 rounded-lg p-4 mt-6"
-          >
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
-              <CollapsibleTrigger asChild>
-                <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
-                  {isTranscriptOpen ? (
-                    <>
-                      <span>Show less</span>
-                      <ChevronUp size={16} className="ml-1" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Show more</span>
-                      <ChevronDown size={16} className="ml-1" />
-                    </>
-                  )}
-                </button>
-              </CollapsibleTrigger>
-            </div>
-            
-            <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
-              isRTL(note.content) ? 'text-right' : 'text-left'
-            }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
-              {!isTranscriptOpen && (
-                <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
-              )}
-            </div>
-            
-            <CollapsibleContent>
-              <div 
-                className="mt-4 prose max-w-none"
-                dangerouslySetInnerHTML={formatFullTranscript(note.content)}
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
+        )}
       </div>
     </div>
   );
