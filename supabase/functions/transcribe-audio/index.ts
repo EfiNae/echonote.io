@@ -63,11 +63,14 @@ serve(async (req) => {
   try {
     console.log('transcribe-audio function invoked at', new Date().toISOString());
     
+    // Start tracking execution time
+    const startTime = Date.now();
+    
     // Parse request body
     let body;
     try {
       body = await req.json();
-      console.log('Request body successfully parsed');
+      console.log('Request body successfully parsed, content length:', req.headers.get('content-length'));
     } catch (err) {
       console.error('Error parsing request body:', err);
       throw new Error('Invalid request body format');
@@ -115,6 +118,7 @@ serve(async (req) => {
       isChunked: isChunked || false,
       chunkInfo: chunkInfo ? `${chunkInfo.index + 1}/${chunkInfo.total}` : 'N/A',
       base64Length: cleanedBase64.length,
+      execTimeSeconds: ((Date.now() - startTime) / 1000).toFixed(1),
       timestamp: new Date().toISOString()
     });
 
@@ -128,12 +132,12 @@ serve(async (req) => {
     }
 
     // Log compression results
-    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
+    console.log(`Audio file size: ${Math.round(base64Size / 1024 / 1024)}MB, exec time so far: ${((Date.now() - startTime) / 1000).toFixed(1)}s`);
 
     // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
     const whisperResult = await transcribeWithWhisper(cleanedBase64, fileType);
-    console.log('Whisper transcription completed at', new Date().toISOString());
+    console.log('Whisper transcription completed at', new Date().toISOString(), `(${((Date.now() - startTime) / 1000).toFixed(1)}s elapsed)`);
     console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
     
     // Detect if the transcription is in Hebrew or another RTL language
@@ -143,7 +147,7 @@ serve(async (req) => {
 
     // For chunked processing, we skip the summary generation and return just the transcription
     if (isChunked) {
-      console.log(`Returning transcription only for chunk ${chunkInfo?.index + 1}/${chunkInfo?.total}`);
+      console.log(`Returning transcription only for chunk ${chunkInfo?.index + 1}/${chunkInfo?.total}, exec time: ${((Date.now() - startTime) / 1000).toFixed(1)}s`);
       return new Response(
         JSON.stringify({
           success: true,
@@ -162,7 +166,7 @@ serve(async (req) => {
       undefined, 
       whisperResult.language
     );
-    console.log('Summary generation completed at', new Date().toISOString());
+    console.log('Summary generation completed at', new Date().toISOString(), `(${((Date.now() - startTime) / 1000).toFixed(1)}s elapsed)`);
 
     return new Response(
       JSON.stringify({

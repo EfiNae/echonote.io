@@ -16,16 +16,44 @@ const callWithRetry = async (
   
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
-      const { data, error } = await supabase.functions.invoke(functionName, { body });
+      console.log(`Calling ${functionName} (attempt ${attempt + 1}/${maxRetries})`, {
+        bodySize: JSON.stringify(body).length,
+        timestamp: new Date().toISOString()
+      });
       
-      if (error) throw error;
+      const { data, error } = await supabase.functions.invoke(functionName, { 
+        body,
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (error) {
+        console.error(`Edge function error on attempt ${attempt + 1}:`, error);
+        throw error;
+      }
+      
+      console.log(`${functionName} call successful on attempt ${attempt + 1}`);
       return { data, error: null };
     } catch (error) {
       console.error(`Attempt ${attempt + 1} failed:`, error);
       lastError = error;
       
+      // Log detailed information about the error
+      if (error instanceof Error) {
+        console.error('Error details:', {
+          name: error.name,
+          message: error.message,
+          stack: error.stack,
+          cause: error.cause
+        });
+      } else {
+        console.error('Non-Error object thrown:', error);
+      }
+      
       // Only wait if we're going to retry
       if (attempt < maxRetries - 1) {
+        console.log(`Retrying in ${delay * (attempt + 1)}ms...`);
         await new Promise(resolve => setTimeout(resolve, delay * (attempt + 1)));
       }
     }
@@ -73,6 +101,15 @@ const transcribeSmallAudio = async (
   processMimeType: string,
   originalMimeType: string
 ): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
+  // Validate base64 data before sending
+  try {
+    // Test decode a small sample to verify it's valid base64
+    atob(processedBase64.substring(0, 100));
+  } catch (e) {
+    console.error('Invalid base64 data provided for transcription:', e);
+    throw new Error('Invalid base64 encoding in audio data. Please ensure the file is properly encoded.');
+  }
+
   // Call the edge function with just the audio data with retry mechanism
   const { data, error } = await callWithRetry('transcribe-audio', {
     audioData: processedBase64,
@@ -80,11 +117,11 @@ const transcribeSmallAudio = async (
     originalMimeType: originalMimeType,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
     isChunked: false
-  });
+  }, 3, 2000);
 
   if (error) {
     console.error('Transcription service error:', error);
-    throw error;
+    throw new Error(`Failed to send a request to the Edge Function: ${error.message || 'Unknown error'}`);
   }
 
   if (!data?.transcription || !data?.summary) {

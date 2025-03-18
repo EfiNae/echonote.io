@@ -1,3 +1,4 @@
+
 // Handles interactions with OpenAI Whisper API
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
@@ -120,6 +121,11 @@ export async function transcribeWithWhisper(
 
     console.log('Sending request to OpenAI Whisper API for transcription with auto-language detection');
 
+    // First check if the API key is valid with a basic check
+    if (!OPENAI_API_KEY || !OPENAI_API_KEY.startsWith('sk-')) {
+      throw new Error('OpenAI API key is missing or invalid');
+    }
+
     const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: {
@@ -129,9 +135,17 @@ export async function transcribeWithWhisper(
     });
 
     if (!whisperResponse.ok) {
-      const whisperError = await whisperResponse.text();
-      console.error('OpenAI Whisper API error:', whisperError);
-      throw new Error(`OpenAI Whisper API error: ${whisperError}`);
+      // Extract more detailed error information
+      let errorDetails = 'Unknown error';
+      try {
+        const errorJson = await whisperResponse.json();
+        errorDetails = JSON.stringify(errorJson);
+      } catch {
+        errorDetails = await whisperResponse.text();
+      }
+      
+      console.error(`OpenAI Whisper API error (${whisperResponse.status}):`, errorDetails);
+      throw new Error(`OpenAI Whisper API error (${whisperResponse.status}): ${errorDetails}`);
     }
 
     const result = await whisperResponse.json();

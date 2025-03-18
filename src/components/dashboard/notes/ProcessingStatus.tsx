@@ -18,6 +18,41 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({
 }) => {
   if (!isVisible) return null;
   
+  // Function to provide more helpful error messages
+  const getEnhancedErrorMessage = (error: string) => {
+    if (error.includes('Edge Function') || error.includes('send a request')) {
+      return (
+        <>
+          <p className="text-sm font-medium text-red-600 mb-2">
+            Failed to communicate with the processing service
+          </p>
+          <ul className="text-xs text-red-700 list-disc pl-4 space-y-1">
+            <li>Check your internet connection</li>
+            <li>The file may be too large or in an unsupported format</li>
+            <li>If the problem persists, try a shorter recording or a different file</li>
+          </ul>
+        </>
+      );
+    }
+    if (error.includes('timeout')) {
+      return (
+        <>
+          <p className="text-sm font-medium text-red-600 mb-2">
+            Processing timed out
+          </p>
+          <ul className="text-xs text-red-700 list-disc pl-4 space-y-1">
+            <li>The audio file is likely too large for processing</li>
+            <li>Try recording or uploading a shorter audio clip (under 10 minutes)</li>
+            <li>You can also try compressing the file before uploading</li>
+          </ul>
+        </>
+      );
+    }
+    
+    // Default error message
+    return <p className="text-xs text-red-700">{error}</p>;
+  };
+  
   return (
     <div className="mt-4 w-full">
       <div className="flex justify-between mb-1">
@@ -25,7 +60,7 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({
           {error ? (
             <span className="flex items-center">
               <AlertCircle size={16} className="mr-1" />
-              {error}
+              Error
             </span>
           ) : (
             title
@@ -35,13 +70,8 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({
       </div>
       {!error && <Progress value={progress} className="h-2" />}
       {error && (
-        <div className="bg-red-100 border border-red-300 rounded-md p-2 mt-1">
-          <p className="text-xs text-red-700">{error}</p>
-          {error.includes("timeout") && (
-            <p className="text-xs text-red-700 mt-1">
-              The audio file may be too large. Try using a shorter recording or compress the file before uploading.
-            </p>
-          )}
+        <div className="bg-red-100 border border-red-300 rounded-md p-3 mt-1">
+          {getEnhancedErrorMessage(error)}
         </div>
       )}
     </div>
