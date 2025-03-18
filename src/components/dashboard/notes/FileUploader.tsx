@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -88,7 +87,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         setProcessingStage("Creating note...");
         console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
         
-        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
+        // Fix: Pass only the expected 4 arguments to createNote
+        await createNote(profile, transcription, summary, "audio/mpeg");
         
         setProcessingStage("Complete!");
 
