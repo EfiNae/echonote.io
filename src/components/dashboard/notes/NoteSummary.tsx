@@ -1,12 +1,22 @@
 
+import { useRef } from 'react';
 import { formatSummary, isRTL } from './dialog-utils';
 
 interface NoteSummaryProps {
   summary: string;
-  isEditing?: boolean; // Mark as optional with a default value
+  isEditing: boolean;
+  editedSummary?: string;
+  summaryEditableRef?: React.RefObject<HTMLDivElement>;
+  onSummaryChange?: () => void;
 }
 
-const NoteSummary = ({ summary, isEditing = false }: NoteSummaryProps) => {
+const NoteSummary = ({ 
+  summary, 
+  isEditing,
+  editedSummary,
+  summaryEditableRef,
+  onSummaryChange
+}: NoteSummaryProps) => {
   const isRtlSummary = isRTL(summary);
 
   return (
@@ -14,10 +24,27 @@ const NoteSummary = ({ summary, isEditing = false }: NoteSummaryProps) => {
       isRtlSummary ? 'text-right' : 'text-left'
     }`}>
       <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
-      <div 
-        className="prose max-w-none text-gray-600"
-        dangerouslySetInnerHTML={formatSummary(summary)}
-      />
+      
+      {isEditing ? (
+        <div 
+          ref={summaryEditableRef}
+          contentEditable={true}
+          suppressContentEditableWarning={true}
+          className={`prose max-w-none outline-none p-2 ${
+            isRtlSummary ? 'text-right' : 'text-left'
+          }`}
+          dir={isRtlSummary ? 'rtl' : 'ltr'}
+          dangerouslySetInnerHTML={{ __html: editedSummary || summary }}
+          onInput={onSummaryChange}
+          onBlur={onSummaryChange}
+          onKeyUp={onSummaryChange}
+        />
+      ) : (
+        <div 
+          className="prose max-w-none text-gray-600"
+          dangerouslySetInnerHTML={formatSummary(summary)}
+        />
+      )}
     </div>
   );
 };

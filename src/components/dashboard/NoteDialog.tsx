@@ -24,14 +24,18 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isEditing, setIsEditing] = useState(false);
   const [editedContent, setEditedContent] = useState(note.content);
   const [editedTitle, setEditedTitle] = useState(note.title);
+  const [editedSummary, setEditedSummary] = useState(note.summary);
   
   // Add history for undo/redo functionality
   const [contentHistory, setContentHistory] = useState<string[]>([note.content]);
+  const [summaryHistory, setSummaryHistory] = useState<string[]>([note.summary]);
   const [historyIndex, setHistoryIndex] = useState(0);
+  const [summaryHistoryIndex, setSummaryHistoryIndex] = useState(0);
   
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const contentEditableRef = useRef<HTMLDivElement>(null);
+  const summaryEditableRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -50,8 +54,11 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   // Reset history when note changes
   useEffect(() => {
     setContentHistory([note.content]);
+    setSummaryHistory([note.summary]);
     setHistoryIndex(0);
+    setSummaryHistoryIndex(0);
     setEditedContent(note.content);
+    setEditedSummary(note.summary);
     setEditedTitle(note.title);
   }, [note]);
 
@@ -86,9 +93,47 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     }
   };
 
-  // Undo function
+  // Handle summary change with history tracking
+  const handleSummaryChange = () => {
+    if (summaryEditableRef.current) {
+      const newSummary = summaryEditableRef.current.innerHTML;
+      
+      // Only add to history if summary has changed
+      if (newSummary !== editedSummary) {
+        setEditedSummary(newSummary);
+        
+        // Add new summary to history, removing any "future" states if we're not at the end
+        const newHistory = summaryHistory.slice(0, summaryHistoryIndex + 1);
+        newHistory.push(newSummary);
+        
+        // Limit history size to prevent memory issues
+        if (newHistory.length > 50) {
+          newHistory.shift();
+        }
+        
+        setSummaryHistory(newHistory);
+        setSummaryHistoryIndex(newHistory.length - 1);
+      }
+    }
+  };
+
+  // Undo function - handles both content and summary
   const handleUndo = () => {
-    if (historyIndex > 0) {
+    // Check which element is currently focused to determine what to undo
+    const activeElement = document.activeElement;
+    
+    if (summaryEditableRef.current && summaryEditableRef.current.contains(activeElement) && summaryHistoryIndex > 0) {
+      // Undo summary changes
+      const newIndex = summaryHistoryIndex - 1;
+      setSummaryHistoryIndex(newIndex);
+      setEditedSummary(summaryHistory[newIndex]);
+      
+      // Update the contentEditable div
+      if (summaryEditableRef.current) {
+        summaryEditableRef.current.innerHTML = summaryHistory[newIndex];
+      }
+    } else if (historyIndex > 0) {
+      // Undo content changes (default)
       const newIndex = historyIndex - 1;
       setHistoryIndex(newIndex);
       setEditedContent(contentHistory[newIndex]);
@@ -100,9 +145,23 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     }
   };
 
-  // Redo function
+  // Redo function - handles both content and summary
   const handleRedo = () => {
-    if (historyIndex < contentHistory.length - 1) {
+    // Check which element is currently focused to determine what to redo
+    const activeElement = document.activeElement;
+    
+    if (summaryEditableRef.current && summaryEditableRef.current.contains(activeElement) && summaryHistoryIndex < summaryHistory.length - 1) {
+      // Redo summary changes
+      const newIndex = summaryHistoryIndex + 1;
+      setSummaryHistoryIndex(newIndex);
+      setEditedSummary(summaryHistory[newIndex]);
+      
+      // Update the contentEditable div
+      if (summaryEditableRef.current) {
+        summaryEditableRef.current.innerHTML = summaryHistory[newIndex];
+      }
+    } else if (historyIndex < contentHistory.length - 1) {
+      // Redo content changes (default)
       const newIndex = historyIndex + 1;
       setHistoryIndex(newIndex);
       setEditedContent(contentHistory[newIndex]);
@@ -116,24 +175,34 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
 
   const handleSaveNote = async () => {
     try {
-      // If we're editing, get content from the contentEditable div
+      // Get latest content and summary from refs
       let updatedContent = editedContent;
+      let updatedSummary = editedSummary;
+      
       if (contentEditableRef.current && isEditing) {
         updatedContent = contentEditableRef.current.innerHTML;
       }
       
+      if (summaryEditableRef.current && isEditing) {
+        updatedSummary = summaryEditableRef.current.innerHTML;
+      }
+      
       await updateNote(note.id, {
         title: editedTitle,
-        content: updatedContent
+        content: updatedContent,
+        summary: updatedSummary
       });
       
       // Reset editing state and update local state
       setIsEditing(false);
       setEditedContent(updatedContent);
+      setEditedSummary(updatedSummary);
       
       // Reset history with the new content
       setContentHistory([updatedContent]);
+      setSummaryHistory([updatedSummary]);
       setHistoryIndex(0);
+      setSummaryHistoryIndex(0);
       
       // Refresh notes data
       await queryClient.invalidateQueries({ queryKey: ['notes'] });
@@ -157,23 +226,36 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     // Reset to original values
     setEditedTitle(note.title);
     setEditedContent(note.content);
+    setEditedSummary(note.summary);
     
     // Reset the content in the DOM
     if (contentEditableRef.current) {
       contentEditableRef.current.innerHTML = note.content;
     }
     
+    if (summaryEditableRef.current) {
+      summaryEditableRef.current.innerHTML = note.summary;
+    }
+    
     // Reset history
     setContentHistory([note.content]);
+    setSummaryHistory([note.summary]);
     setHistoryIndex(0);
+    setSummaryHistoryIndex(0);
   };
   
   // Function to apply formatting commands to the editable content
   const executeCommand = (command: string, value: string | undefined = undefined) => {
     document.execCommand(command, false, value);
     
-    // After executing command, get the updated content and add to history
-    handleContentChange();
+    // After executing command, get the updated content based on which element is focused
+    const activeElement = document.activeElement;
+    
+    if (summaryEditableRef.current && summaryEditableRef.current.contains(activeElement)) {
+      handleSummaryChange();
+    } else {
+      handleContentChange();
+    }
   };
 
   return (
@@ -211,18 +293,24 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </div>
           </div>
           
-          <NoteSummary summary={note.summary} isEditing={isEditing} />
-          
           {isEditing && (
-            <div className="sticky top-0 z-20 bg-white shadow-md rounded-md">
+            <div className="sticky top-0 z-20 bg-white shadow-md rounded-md mb-6">
               <NoteEditToolbar 
                 executeCommand={executeCommand}
                 isRTL={isRTL(note.content)}
-                onUndo={historyIndex > 0 ? handleUndo : undefined}
-                onRedo={historyIndex < contentHistory.length - 1 ? handleRedo : undefined}
+                onUndo={handleUndo}
+                onRedo={handleRedo}
               />
             </div>
           )}
+          
+          <NoteSummary 
+            summary={note.summary} 
+            isEditing={isEditing}
+            editedSummary={editedSummary}
+            summaryEditableRef={summaryEditableRef}
+            onSummaryChange={handleSummaryChange}
+          />
           
           <NoteTranscript 
             content={note.content}
