@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Note } from '@/types/notes';
 
 export const useNotes = (selectedGroup: string) => {
-  return useQuery<Note[]>({
+  return useQuery<Note[], Error>({
     queryKey: ['notes', selectedGroup],
     queryFn: async () => {
       let query = supabase
