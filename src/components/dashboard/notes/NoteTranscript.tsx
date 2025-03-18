@@ -67,7 +67,7 @@ const NoteTranscript = ({
             ref={contentEditableRef}
             contentEditable={true}
             suppressContentEditableWarning={true}
-            className="mt-4 prose max-w-none p-2 min-h-[200px]"
+            className="mt-4 prose max-w-none text-gray-700 wysiwyg-editor"
             dir={isRtlContent ? 'rtl' : 'ltr'}
             dangerouslySetInnerHTML={{ __html: editedContent || formattedFullTranscript }}
             onInput={onContentChange}
@@ -76,11 +76,12 @@ const NoteTranscript = ({
             style={{ 
               outline: 'none',
               textAlign: isRtlContent ? 'right' : 'left',
+              minHeight: '200px',
             }}
           />
         ) : (
           <div 
-            className="mt-4 prose max-w-none"
+            className="mt-4 prose max-w-none text-gray-700 wysiwyg-content"
             dir={isRtlContent ? 'rtl' : 'ltr'}
             dangerouslySetInnerHTML={{ __html: formattedFullTranscript }}
             style={{ 

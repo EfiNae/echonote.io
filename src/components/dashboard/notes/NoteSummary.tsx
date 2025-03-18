@@ -21,9 +21,7 @@ const NoteSummary = ({
   const formattedSummary = formatSummary(summary);
 
   return (
-    <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-      isRtlSummary ? 'text-right' : 'text-left'
-    }`}>
+    <div className="bg-gray-50 p-6 rounded-lg mb-6">
       <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
       
       {isEditing ? (
@@ -31,7 +29,7 @@ const NoteSummary = ({
           ref={summaryEditableRef}
           contentEditable={true}
           suppressContentEditableWarning={true}
-          className="prose max-w-none p-2 text-gray-600"
+          className="prose max-w-none text-gray-600 wysiwyg-editor"
           dir={isRtlSummary ? 'rtl' : 'ltr'}
           dangerouslySetInnerHTML={{ __html: editedSummary || formattedSummary }}
           onInput={onSummaryChange}
@@ -44,7 +42,7 @@ const NoteSummary = ({
         />
       ) : (
         <div 
-          className="prose max-w-none text-gray-600"
+          className="prose max-w-none text-gray-600 wysiwyg-content"
           dir={isRtlSummary ? 'rtl' : 'ltr'}
           dangerouslySetInnerHTML={{ __html: formattedSummary }}
           style={{ 

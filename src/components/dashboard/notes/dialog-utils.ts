@@ -9,6 +9,18 @@ export const isRTL = (text: string) => {
 
 // Function to format the transcript for preview
 export const formatTranscriptPreview = (transcript: string) => {
+  // If the transcript is already HTML formatted, extract plain text
+  if (transcript.trim().startsWith('<') && transcript.includes('</')) {
+    // Create a temporary DOM element to parse the HTML
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = transcript;
+    const textContent = tempDiv.textContent || tempDiv.innerText || '';
+    
+    // Get first 150 characters of plain text
+    const previewLength = Math.min(150, textContent.length);
+    return textContent.substring(0, previewLength).trim() + (textContent.length > previewLength ? '...' : '');
+  }
+  
   // Get first 150 characters or first paragraph, whichever is shorter
   const firstParagraphEnd = transcript.indexOf('\n\n');
   const previewLength = firstParagraphEnd > 0 && firstParagraphEnd < 150 
@@ -70,8 +82,16 @@ export const formatSummary = (summary: string) => {
       
       // Format headers - convert markdown headers to HTML headers
       if (line.match(/^#+\s/)) {
+        const headerLevel = line.match(/^(#+)\s/)?.[1].length || 1;
         const headerContent = line.replace(/^#+\s/, '');
-        return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h3>`;
+        
+        if (headerLevel === 1) {
+          return `<h1 class="text-2xl font-bold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h1>`;
+        } else if (headerLevel === 2) {
+          return `<h2 class="text-xl font-semibold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h2>`;
+        } else {
+          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h3>`;
+        }
       }
       
       // Format bullet points with enhanced styling and RTL support
@@ -80,7 +100,7 @@ export const formatSummary = (summary: string) => {
         const formattedContent = bulletContent
           .replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>')
           .replace(/(\*|_)(.*?)\1/g, '<em>$2</em>');
-        return `<li class="mb-1 text-gray-700 ${isRTL(bulletContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+        return `<li class="mb-2 ml-4 text-gray-700 ${isRTL(bulletContent) ? 'text-right' : 'text-left'}" dir="${dir}"><span class="inline-block w-2 h-2 mr-2 rounded-full bg-gray-500"></span>${formattedContent}</li>`;
       }
       
       // Format numbered lists with enhanced styling and RTL support
@@ -89,7 +109,7 @@ export const formatSummary = (summary: string) => {
         const formattedContent = listContent
           .replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>')
           .replace(/(\*|_)(.*?)\1/g, '<em>$2</em>');
-        return `<li class="mb-1 text-gray-700 ${isRTL(listContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
+        return `<li class="mb-2 ml-4 pl-1 text-gray-700 list-decimal ${isRTL(listContent) ? 'text-right' : 'text-left'}" dir="${dir}">${formattedContent}</li>`;
       }
       
       // Regular paragraphs with RTL support and bold formatting

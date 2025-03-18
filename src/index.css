@@ -54,3 +54,97 @@
     text-wrap: balance;
   }
 }
+
+/* WYSIWYG Editor Styles */
+.wysiwyg-editor, .wysiwyg-content {
+  width: 100%;
+  font-family: inherit;
+}
+
+/* Consistent styling for both view and edit modes */
+.wysiwyg-editor h1, .wysiwyg-content h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor h2, .wysiwyg-content h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor h3, .wysiwyg-content h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor p, .wysiwyg-content p {
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor ul, .wysiwyg-content ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor ol, .wysiwyg-content ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.wysiwyg-editor li, .wysiwyg-content li {
+  margin-bottom: 0.25rem;
+}
+
+/* Make the editor look identical to the view mode */
+.wysiwyg-editor {
+  outline: none;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  background-color: rgba(0, 0, 0, 0.02);
+  min-height: 100px;
+}
+
+/* Preserve whitespace in code blocks */
+.wysiwyg-editor pre, .wysiwyg-content pre {
+  white-space: pre-wrap;
+  background-color: rgba(0, 0, 0, 0.05);
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  margin-bottom: 0.5rem;
+  font-family: monospace;
+}
+
+/* Consistent blockquote styling */
+.wysiwyg-editor blockquote, .wysiwyg-content blockquote {
+  border-left: 4px solid rgba(0, 0, 0, 0.1);
+  padding-left: 1rem;
+  margin-left: 0;
+  font-style: italic;
+  margin-bottom: 0.5rem;
+}
+
+/* RTL specific styles */
+[dir="rtl"] .wysiwyg-editor blockquote, 
+[dir="rtl"] .wysiwyg-content blockquote {
+  border-left: none;
+  border-right: 4px solid rgba(0, 0, 0, 0.1);
+  padding-left: 0;
+  padding-right: 1rem;
+  margin-right: 0;
+}
+
+[dir="rtl"] .wysiwyg-editor ul, 
+[dir="rtl"] .wysiwyg-content ul,
+[dir="rtl"] .wysiwyg-editor ol, 
+[dir="rtl"] .wysiwyg-content ol {
+  padding-left: 0;
+  padding-right: 1.5rem;
+}
