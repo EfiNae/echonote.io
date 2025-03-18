@@ -8,6 +8,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+// Define AlignType outside of the component to use it in props
+type AlignType = 'left' | 'center' | 'right';
+
 interface NoteEditToolbarProps {
   executeCommand: (command: string, value?: string) => void;
   isRTL?: boolean;
@@ -21,15 +24,12 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
     bold: false,
     italic: false,
     underline: false,
-    align: isRTL ? 'right' as const : 'left' as const,
+    align: isRTL ? 'right' as AlignType : 'left' as AlignType,
     heading: null as null | 'h1' | 'h2',
     quote: false,
     list: null as null | 'bullet' | 'ordered',
     color: '#000000'
   });
-  
-  // Update the type definition for align to include 'center'
-  type AlignType = 'left' | 'center' | 'right';
   
   const checkFormats = () => {
     const formats: Partial<typeof currentFormat> = {};
@@ -47,7 +47,7 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
     if (document.queryCommandState('insertOrderedList')) formats.list = 'ordered';
     
     // Update the state with what we've detected
-    setCurrentFormat(prev => ({ ...prev, ...formats } as typeof currentFormat));
+    setCurrentFormat(prev => ({ ...prev, ...formats }));
   };
   
   const handleCommand = (command: string, value?: string) => {
@@ -74,7 +74,7 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
   const handleAlign = (align: AlignType) => {
     const alignCommand = align === 'left' ? 'justifyLeft' : align === 'center' ? 'justifyCenter' : 'justifyRight';
     handleCommand(alignCommand);
-    setCurrentFormat(prev => ({ ...prev, align } as typeof currentFormat));
+    setCurrentFormat(prev => ({ ...prev, align }));
   };
   
   const handleHeading = (headingType: 'h1' | 'h2' | null) => {
