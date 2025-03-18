@@ -28,6 +28,9 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
     color: '#000000'
   });
   
+  // Update the type definition for align to include 'center'
+  type AlignType = 'left' | 'center' | 'right';
+  
   const checkFormats = () => {
     const formats: Partial<typeof currentFormat> = {};
     formats.bold = document.queryCommandState('bold');
@@ -35,16 +38,16 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
     formats.underline = document.queryCommandState('underline');
     
     // Check alignment
-    if (document.queryCommandState('justifyLeft')) formats.align = 'left';
-    if (document.queryCommandState('justifyCenter')) formats.align = 'center';
-    if (document.queryCommandState('justifyRight')) formats.align = 'right';
+    if (document.queryCommandState('justifyLeft')) formats.align = 'left' as AlignType;
+    if (document.queryCommandState('justifyCenter')) formats.align = 'center' as AlignType;
+    if (document.queryCommandState('justifyRight')) formats.align = 'right' as AlignType;
     
     // Check if current selection has a list
     if (document.queryCommandState('insertUnorderedList')) formats.list = 'bullet';
     if (document.queryCommandState('insertOrderedList')) formats.list = 'ordered';
     
     // Update the state with what we've detected
-    setCurrentFormat(prev => ({ ...prev, ...formats }));
+    setCurrentFormat(prev => ({ ...prev, ...formats } as typeof currentFormat));
   };
   
   const handleCommand = (command: string, value?: string) => {
@@ -68,10 +71,10 @@ const NoteEditToolbar: React.FC<NoteEditToolbarProps> = ({
     setCurrentFormat(prev => ({ ...prev, underline: !prev.underline }));
   };
   
-  const handleAlign = (align: 'left' | 'center' | 'right') => {
+  const handleAlign = (align: AlignType) => {
     const alignCommand = align === 'left' ? 'justifyLeft' : align === 'center' ? 'justifyCenter' : 'justifyRight';
     handleCommand(alignCommand);
-    setCurrentFormat(prev => ({ ...prev, align }));
+    setCurrentFormat(prev => ({ ...prev, align } as typeof currentFormat));
   };
   
   const handleHeading = (headingType: 'h1' | 'h2' | null) => {
