@@ -77,7 +77,7 @@ const NoteTranscript = ({
         ) : (
           <div 
             className="mt-4 prose max-w-none"
-            dangerouslySetInnerHTML={{ __html: formatFullTranscript(content).__html }}
+            dangerouslySetInnerHTML={{ __html: formatFullTranscript(content) }}
           />
         )}
       </CollapsibleContent>

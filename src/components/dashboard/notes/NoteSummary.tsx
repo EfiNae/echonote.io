@@ -35,7 +35,7 @@ const NoteSummary = ({
         onInput={isEditing ? onSummaryChange : undefined}
         onBlur={isEditing ? onSummaryChange : undefined}
         onKeyUp={isEditing ? onSummaryChange : undefined}
-        style={{ outline: isEditing ? 'none' : 'none' }}
+        style={{ outline: 'none' }}
       />
     </div>
   );
