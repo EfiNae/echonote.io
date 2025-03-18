@@ -5,6 +5,7 @@ import { Paperclip } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
 import { handleFileTranscription, MAX_FILE_SIZE } from '@/services/fileUploadService';
 import { UserProfile } from '@/types/notes';
+import ProcessingStatus from './ProcessingStatus';
 
 interface FileUploaderProps {
   profile: UserProfile | undefined | null;
@@ -16,6 +17,24 @@ interface FileUploaderProps {
 const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRecording, onClose }) => {
   const { toast } = useToast();
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [processingProgress, setProcessingProgress] = useState(0);
+  const [processingTitle, setProcessingTitle] = useState('');
+
+  // Set up an event listener for chunked processing updates
+  React.useEffect(() => {
+    const handleProcessingUpdate = (event: CustomEvent) => {
+      const { currentChunk, totalChunks } = event.detail;
+      const progress = (currentChunk / totalChunks) * 100;
+      setProcessingProgress(progress);
+      setProcessingTitle(`Processing audio chunk ${currentChunk}/${totalChunks}`);
+    };
+
+    window.addEventListener('chunked-processing-update', handleProcessingUpdate as EventListener);
+    
+    return () => {
+      window.removeEventListener('chunked-processing-update', handleProcessingUpdate as EventListener);
+    };
+  }, []);
 
   const onDrop = useCallback(async (acceptedFiles: File[]) => {
     if (!profile) {
@@ -40,25 +59,38 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setProcessingTitle('Preparing file for upload');
+      setProcessingProgress(10);
+      
       toast({
         title: "Uploading file",
         description: "Your file is being uploaded and processed...",
       });
 
       // When processing the file
+      setProcessingTitle('Converting and transcribing audio');
+      setProcessingProgress(30);
+      
       const { transcription, summary, language, isRTL } = await handleFileTranscription(
         file,
         profile
       );
 
+      setProcessingProgress(100);
+      setProcessingTitle('Processing complete');
+      
       toast({
         title: "File processed",
         description: "Your file has been transcribed and summarized.",
       });
-      onClose();
+      
+      setTimeout(() => {
+        onClose();
+      }, 1000);
     } catch (error: any) {
       console.error('File processing error:', error);
       setUploadError(error.message || 'An error occurred while processing the file.');
+      setProcessingProgress(0);
       toast({
         variant: "destructive",
         title: "Error processing file",
@@ -101,25 +133,38 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setProcessingTitle('Preparing file for upload');
+      setProcessingProgress(10);
+      
       toast({
         title: "Uploading file",
         description: "Your file is being uploaded and processed...",
       });
 
+      setProcessingTitle('Converting and transcribing audio');
+      setProcessingProgress(30);
+      
       // When processing the file
       const { transcription, summary, language, isRTL } = await handleFileTranscription(
         file,
         profile
       );
 
+      setProcessingProgress(100);
+      setProcessingTitle('Processing complete');
+      
       toast({
         title: "File processed",
         description: "Your file has been transcribed and summarized.",
       });
-      onClose();
+      
+      setTimeout(() => {
+        onClose();
+      }, 1000);
     } catch (error) {
       console.error('File processing error:', error);
       setUploadError((error as any).message || 'An error occurred while processing the file.');
+      setProcessingProgress(0);
       toast({
         variant: "destructive",
         title: "Error processing file",
@@ -132,8 +177,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     <div className="border rounded-md p-4 flex flex-col items-center justify-center bg-gray-50">
       <div
         {...getRootProps()}
-        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-md cursor-pointer transition-colors ${isDragActive ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-white hover:bg-gray-100'
-          }`}
+        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-md cursor-pointer transition-colors ${
+          isDragActive ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-white hover:bg-gray-100'
+        }`}
       >
         <input {...getInputProps()} onChange={handleFileChange} />
         <Paperclip className="h-6 w-6 text-gray-400 mb-2" />
@@ -142,6 +188,13 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         </p>
         <p className="text-xs text-gray-400">MP3, WAV, MP4, MOV - Max 100MB</p>
       </div>
+      
+      <ProcessingStatus 
+        title={processingTitle}
+        progress={processingProgress}
+        isVisible={processingProgress > 0 && processingProgress < 100}
+      />
+      
       {uploadError && (
         <div className="mt-2 text-sm text-red-500">{uploadError}</div>
       )}
