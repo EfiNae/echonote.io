@@ -5,6 +5,28 @@ import { getChunkProcessingPrompt, getFinalCombinationPrompt, fetchSystemPrompt,
 
 const MAX_CHUNK_LENGTH = 14000;
 
+export async function getSingleSummary(
+  transcription: string
+): Promise<string> {
+  console.log('Processing single summary, fetching system prompt...');
+  
+  // Fetch system prompt here for single summaries
+  let systemPrompt;
+  try {
+    systemPrompt = await fetchSystemPrompt();
+    console.log(`Successfully fetched system prompt of length: ${systemPrompt.length}`);
+  } catch (error) {
+    console.error('Error fetching system prompt for single summary:', error);
+    console.log('Using default system prompt as fallback');
+    systemPrompt = getDefaultSystemPrompt();
+  }
+  
+  console.log(`Transcription length: ${transcription.length} characters`);
+  console.log(`Sending chat completion request to OpenAI for single summary with full system prompt`);
+  
+  return await callOpenAIChatAPI(systemPrompt, transcription);
+}
+
 export async function processSummaryInChunks(transcription: string): Promise<string> {
   console.log("Starting chunk processing without system prompt, will apply it only in final step");
   

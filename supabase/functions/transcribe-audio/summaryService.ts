@@ -1,8 +1,6 @@
 
 // Main module that coordinates the summary generation process
-import { callOpenAIChatAPI } from './services/openaiService.ts';
-import { fetchSystemPrompt, getDefaultSystemPrompt } from './services/promptService.ts';
-import { processSummaryInChunks } from './services/chunkProcessingService.ts';
+import { processSummaryInChunks, getSingleSummary } from './services/chunkProcessingService.ts';
 
 export async function generateSummary(
   transcription: string,
@@ -33,26 +31,4 @@ export async function generateSummary(
     
     return await getSingleSummary(transcription);
   }
-}
-
-async function getSingleSummary(
-  transcription: string
-): Promise<string> {
-  console.log('Processing single summary, fetching system prompt...');
-  
-  // Fetch system prompt here for single summaries
-  let systemPrompt;
-  try {
-    systemPrompt = await fetchSystemPrompt();
-    console.log(`Successfully fetched system prompt of length: ${systemPrompt.length}`);
-  } catch (error) {
-    console.error('Error fetching system prompt for single summary:', error);
-    console.log('Using default system prompt as fallback');
-    systemPrompt = getDefaultSystemPrompt();
-  }
-  
-  console.log(`Transcription length: ${transcription.length} characters`);
-  console.log(`Sending chat completion request to OpenAI for single summary with full system prompt`);
-  
-  return await callOpenAIChatAPI(systemPrompt, transcription);
 }
