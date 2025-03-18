@@ -54,10 +54,15 @@ serve(async (req) => {
     // Log compression results
     console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
 
-    // Step 1: Get pure transcription from Whisper without any prompt
+    // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
     const whisperResult = await transcribeWithWhisper(audioData, fileType);
     console.log('Whisper transcription completed at', new Date().toISOString());
+    
+    // Detect if the transcription is in Hebrew or another RTL language
+    const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+    const isRTL = rtlRegex.test(whisperResult.text);
+    console.log(`Detected ${isRTL ? 'RTL' : 'LTR'} language in transcription`);
 
     // Step 2: Generate summary using OpenAI with system prompt
     console.log('Starting summary generation with system prompt at', new Date().toISOString());

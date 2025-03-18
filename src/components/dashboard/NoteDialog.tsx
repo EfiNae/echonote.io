@@ -1,7 +1,8 @@
 
 import { Note } from '@/types/notes';
-import { X, Edit, Trash2, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 
 interface NoteDialogProps {
   note: Note;
@@ -19,6 +20,7 @@ const isRTL = (text: string) => {
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState('90vh');
+  const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
 
   useEffect(() => {
     if (isExpanded) {
@@ -33,6 +35,42 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       document.body.style.overflow = 'auto';
     };
   }, [isExpanded]);
+
+  // Function to format the transcript for preview
+  const formatTranscriptPreview = (transcript: string) => {
+    // Get first 150 characters or first paragraph, whichever is shorter
+    const firstParagraphEnd = transcript.indexOf('\n\n');
+    const previewLength = firstParagraphEnd > 0 && firstParagraphEnd < 150 
+      ? firstParagraphEnd 
+      : Math.min(150, transcript.length);
+    
+    const preview = transcript.substring(0, previewLength).trim();
+    return preview + (transcript.length > previewLength ? '...' : '');
+  };
+
+  // Function to format the full transcript with improved structure
+  const formatFullTranscript = (transcript: string) => {
+    const isHebrewText = isRTL(transcript);
+    const paragraphs = transcript.split(/\n\s*\n/); // Split by empty lines
+    
+    const formattedParagraphs = paragraphs.map(paragraph => {
+      // Add structure by formatting sentences
+      let formattedParagraph = paragraph
+        .split('. ')
+        .map(sentence => `<p class="mb-2 text-gray-700 ${isHebrewText ? 'text-right' : 'text-left'}" dir="${isHebrewText ? 'rtl' : 'ltr'}">${sentence.trim()}.</p>`)
+        .join('');
+      
+      // Bold important phrases (like dates, names, or key terms)
+      formattedParagraph = formattedParagraph
+        .replace(/(Meeting|Event|Discussion|Session|Conference)/g, '<strong class="text-gray-800">$1</strong>')
+        .replace(/(GTM|PMM|PR)/g, '<strong class="text-gray-800">$1</strong>')
+        .replace(/(\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/g, '<strong class="text-gray-800">$1</strong>'); // Date formats
+      
+      return formattedParagraph;
+    }).join('');
+    
+    return { __html: formattedParagraphs };
+  };
 
   // Function to format the summary with markdown-style formatting and RTL support
   const formatSummary = (summary: string) => {
@@ -150,14 +188,45 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             />
           </div>
           
-          <div className={`prose max-w-none mt-6 ${
-            isRTL(note.content) ? 'text-right' : 'text-left'
-          }`}>
-            <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
-            <p className="text-gray-700 whitespace-pre-wrap" dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
-              {note.content}
-            </p>
-          </div>
+          <Collapsible 
+            open={isTranscriptOpen} 
+            onOpenChange={setIsTranscriptOpen}
+            className="border border-gray-100 rounded-lg p-4 mt-6"
+          >
+            <div className="flex items-center justify-between">
+              <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+              <CollapsibleTrigger asChild>
+                <button className="flex items-center text-sm text-indigo-600 hover:text-indigo-800 transition-colors">
+                  {isTranscriptOpen ? (
+                    <>
+                      <span>Show less</span>
+                      <ChevronUp size={16} className="ml-1" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Show more</span>
+                      <ChevronDown size={16} className="ml-1" />
+                    </>
+                  )}
+                </button>
+              </CollapsibleTrigger>
+            </div>
+            
+            <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
+              isRTL(note.content) ? 'text-right' : 'text-left'
+            }`} dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
+              {!isTranscriptOpen && (
+                <p className="line-clamp-3">{formatTranscriptPreview(note.content)}</p>
+              )}
+            </div>
+            
+            <CollapsibleContent>
+              <div 
+                className="mt-4 prose max-w-none"
+                dangerouslySetInnerHTML={formatFullTranscript(note.content)}
+              />
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </div>
     </div>

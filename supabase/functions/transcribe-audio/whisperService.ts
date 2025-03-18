@@ -28,10 +28,11 @@ export async function transcribeWithWhisper(
   formData.append('file', new Blob([bytes], { type: fileType }), 'audio.mp3');
   formData.append('model', 'whisper-1');
   formData.append('response_format', 'json');
-  formData.append('language', 'en'); // Default to English for better accuracy
+  // Removing the fixed language to allow auto-detection of Hebrew
+  // formData.append('language', 'en'); 
   formData.append('temperature', '0.0'); // Lower temperature for more focused output
 
-  console.log('Sending request to OpenAI Whisper API for pure transcription');
+  console.log('Sending request to OpenAI Whisper API for transcription with auto-language detection');
 
   const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
