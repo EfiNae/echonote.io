@@ -25,10 +25,11 @@ export async function fetchSystemPrompt(): Promise<string> {
     throw new Error('Supabase credentials not configured');
   }
 
-  console.log('Making API request to fetch system prompt...');
+  // Fixing the query to use id instead of name
+  console.log('Making API request to fetch system prompt with ID "summarization"...');
   let response;
   try {
-    response = await fetch(`${supabaseUrl}/rest/v1/system_prompts?name=eq.summarization`, {
+    response = await fetch(`${supabaseUrl}/rest/v1/system_prompts?id=eq.summarization`, {
       headers: {
         'Content-Type': 'application/json',
         'apikey': supabaseKey,
@@ -42,29 +43,31 @@ export async function fetchSystemPrompt(): Promise<string> {
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error('Failed to fetch system prompt:', errorText);
+    console.error(`Failed to fetch system prompt (status: ${response.status}):`, errorText);
     throw new Error(`Failed to fetch system prompt: ${response.status} ${response.statusText}`);
   }
 
   let prompts;
   try {
     prompts = await response.json();
+    console.log('Received prompt data:', JSON.stringify(prompts).substring(0, 200) + '...');
   } catch (error) {
     console.error('Error parsing system prompt response:', error);
     throw new Error(`Error parsing system prompt response: ${error.message}`);
   }
   
   if (!prompts || prompts.length === 0) {
-    console.error('No system prompt found with name "summarization"');
-    throw new Error('System prompt "summarization" not found');
+    console.error('No system prompt found with ID "summarization"');
+    throw new Error('System prompt with ID "summarization" not found in database');
   }
 
   const prompt = prompts[0].content;
-  console.log(`Found system prompt with ID ${prompts[0].id}`);
+  console.log(`Found system prompt with ID: ${prompts[0].id}, content length: ${prompt.length}`);
   return prompt;
 }
 
 export function getDefaultSystemPrompt(): string {
+  console.log('Using default system prompt as fallback');
   return DEFAULT_SYSTEM_PROMPT;
 }
 
