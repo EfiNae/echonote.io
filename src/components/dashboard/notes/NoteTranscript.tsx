@@ -53,9 +53,9 @@ const NoteTranscript = ({
         )}
       </div>
       
-      <div className={`mt-2 pb-2 text-gray-700 whitespace-pre-wrap ${
-        isRtlContent ? 'text-right' : 'text-left'
-      }`} dir={isRtlContent ? 'rtl' : 'ltr'}>
+      <div className="mt-2 pb-2 text-gray-700 whitespace-pre-wrap" 
+           dir={isRtlContent ? 'rtl' : 'ltr'}
+           style={{ textAlign: isRtlContent ? 'right' : 'left' }}>
         {!isTranscriptOpen && !isEditing && (
           <p className="line-clamp-3">{formatTranscriptPreview(content)}</p>
         )}
@@ -67,20 +67,25 @@ const NoteTranscript = ({
             ref={contentEditableRef}
             contentEditable={true}
             suppressContentEditableWarning={true}
-            className={`mt-4 prose max-w-none p-2 min-h-[200px] ${
-              isRtlContent ? 'text-right' : 'text-left'
-            }`}
+            className="mt-4 prose max-w-none p-2 min-h-[200px]"
             dir={isRtlContent ? 'rtl' : 'ltr'}
             dangerouslySetInnerHTML={{ __html: editedContent || formattedFullTranscript }}
             onInput={onContentChange}
             onBlur={onContentChange}
             onKeyUp={onContentChange}
-            style={{ outline: 'none' }}
+            style={{ 
+              outline: 'none',
+              textAlign: isRtlContent ? 'right' : 'left',
+            }}
           />
         ) : (
           <div 
             className="mt-4 prose max-w-none"
+            dir={isRtlContent ? 'rtl' : 'ltr'}
             dangerouslySetInnerHTML={{ __html: formattedFullTranscript }}
+            style={{ 
+              textAlign: isRtlContent ? 'right' : 'left',
+            }}
           />
         )}
       </CollapsibleContent>

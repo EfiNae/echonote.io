@@ -21,6 +21,11 @@ export const formatTranscriptPreview = (transcript: string) => {
 
 // Function to format the full transcript with improved structure
 export const formatFullTranscript = (transcript: string) => {
+  // If the transcript is already HTML formatted, return it as is
+  if (transcript.trim().startsWith('<') && transcript.includes('</')) {
+    return transcript;
+  }
+
   const isHebrewText = isRTL(transcript);
   const paragraphs = transcript.split(/\n\s*\n/); // Split by empty lines
   
@@ -48,8 +53,14 @@ export const formatFullTranscript = (transcript: string) => {
   return formattedParagraphs;
 };
 
-// Function to format the summary with markdown-style formatting and RTL support
+// Function to format the summary with rich text formatting and RTL support
 export const formatSummary = (summary: string) => {
+  // If the summary is already HTML formatted, return it as is
+  if (summary.trim().startsWith('<') && summary.includes('</')) {
+    return summary;
+  }
+  
+  // Convert markdown-like syntax to HTML without showing markdown characters
   const formattedSummary = summary
     .split('\n')
     .map((line) => {
@@ -57,7 +68,7 @@ export const formatSummary = (summary: string) => {
       const dir = isRTL(line) ? 'rtl' : 'ltr';
       const textAlignment = isRTL(line) ? 'text-right' : 'text-left';
       
-      // Format headers
+      // Format headers - convert markdown headers to HTML headers
       if (line.match(/^#+\s/)) {
         const headerContent = line.replace(/^#+\s/, '');
         return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${textAlignment}" dir="${dir}">${headerContent}</h3>`;

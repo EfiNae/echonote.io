@@ -31,20 +31,25 @@ const NoteSummary = ({
           ref={summaryEditableRef}
           contentEditable={true}
           suppressContentEditableWarning={true}
-          className={`prose max-w-none p-2 text-gray-600 ${
-            isRtlSummary ? 'text-right' : 'text-left'
-          }`}
+          className="prose max-w-none p-2 text-gray-600"
           dir={isRtlSummary ? 'rtl' : 'ltr'}
           dangerouslySetInnerHTML={{ __html: editedSummary || formattedSummary }}
           onInput={onSummaryChange}
           onBlur={onSummaryChange}
           onKeyUp={onSummaryChange}
-          style={{ outline: 'none' }}
+          style={{ 
+            outline: 'none',
+            textAlign: isRtlSummary ? 'right' : 'left',
+          }}
         />
       ) : (
         <div 
           className="prose max-w-none text-gray-600"
+          dir={isRtlSummary ? 'rtl' : 'ltr'}
           dangerouslySetInnerHTML={{ __html: formattedSummary }}
+          style={{ 
+            textAlign: isRtlSummary ? 'right' : 'left',
+          }}
         />
       )}
     </div>
