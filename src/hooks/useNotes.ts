@@ -21,11 +21,11 @@ export const useNotes = (selectedGroup: string) => {
 
       if (error) {
         console.error('Error fetching notes:', error);
-        throw error;
+        throw new Error(error.message);
       }
       
       console.log('Fetched notes:', data);
-      return data || [];
+      return data as Note[] || [];
     },
   });
 };
