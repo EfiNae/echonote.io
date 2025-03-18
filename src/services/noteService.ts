@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
 // Function to ensure content is properly formatted as HTML
-const ensureHtmlFormat = (content: string): string => {
+export const ensureHtmlFormat = (content: string): string => {
   // If the content doesn't look like HTML, convert it to HTML format
   if (!content.includes('<') || !content.includes('>')) {
     const paragraphs = content.split(/\n\s*\n/); // Split by empty lines
@@ -22,7 +22,7 @@ const ensureHtmlFormat = (content: string): string => {
 };
 
 // Function to format summary content with more structured HTML
-const formatSummaryAsHtml = (summary: string): string => {
+export const formatSummaryAsHtml = (summary: string): string => {
   // If the content doesn't look like HTML, convert it to HTML format
   if (!summary.includes('<') || !summary.includes('>')) {
     // Basic conversion from text to HTML
