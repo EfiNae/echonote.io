@@ -60,7 +60,7 @@ const NoteTranscript = ({
         )}
       </div>
       
-      <CollapsibleContent forceMount={isEditing}>
+      <CollapsibleContent forceMount={isEditing ? true : undefined}>
         {isEditing ? (
           <div 
             ref={contentEditableRef}
