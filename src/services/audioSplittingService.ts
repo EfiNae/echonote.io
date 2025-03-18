@@ -60,7 +60,7 @@ export const splitAudioFile = async (
       chunks.push(chunk);
     } else {
       // Last chunk - no need to add overlap
-      const chunk = cleanBase64.substring(position, endIndex);
+      const chunk = cleanBase64.substring(position, endPosition);
       chunks.push(chunk);
     }
     
