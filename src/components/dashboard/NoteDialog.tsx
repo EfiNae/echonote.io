@@ -25,9 +25,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [editedContent, setEditedContent] = useState(note.content);
   const [editedTitle, setEditedTitle] = useState(note.title);
   const [editedSummary, setEditedSummary] = useState(note.summary);
-  const [selectedText, setSelectedText] = useState('');
-  const [showToolbar, setShowToolbar] = useState(false);
-  const [toolbarPosition, setToolbarPosition] = useState({ top: 0, left: 0 });
   
   // Add history for undo/redo functionality
   const [contentHistory, setContentHistory] = useState<string[]>([note.content]);
@@ -39,7 +36,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const { toast } = useToast();
   const contentEditableRef = useRef<HTMLDivElement>(null);
   const summaryEditableRef = useRef<HTMLDivElement>(null);
-  const toolbarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (isExpanded) {
@@ -71,36 +67,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     if (isEditing) {
       setIsTranscriptOpen(true);
     }
-  }, [isEditing]);
-
-  // Monitor text selection for showing/hiding toolbar
-  useEffect(() => {
-    const checkSelection = () => {
-      const selection = window.getSelection();
-      if (selection && selection.toString().trim() !== '' && isEditing) {
-        setSelectedText(selection.toString());
-        
-        // Get selection coordinates to position toolbar
-        const range = selection.getRangeAt(0);
-        const rect = range.getBoundingClientRect();
-        
-        // Position toolbar above selection
-        if (toolbarRef.current) {
-          const toolbarHeight = toolbarRef.current.offsetHeight;
-          setToolbarPosition({
-            top: rect.top - toolbarHeight - 10,
-            left: rect.left + (rect.width / 2) - (toolbarRef.current.offsetWidth / 2)
-          });
-        }
-        
-        setShowToolbar(true);
-      } else if (selection && selection.toString().trim() === '') {
-        setShowToolbar(false);
-      }
-    };
-    
-    document.addEventListener('selectionchange', checkSelection);
-    return () => document.removeEventListener('selectionchange', checkSelection);
   }, [isEditing]);
 
   // Handle content change with history tracking
@@ -326,24 +292,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
             </div>
           </div>
-          
-          {isEditing && showToolbar && (
-            <div 
-              ref={toolbarRef}
-              className="absolute bg-white shadow-lg rounded-md z-50 p-1"
-              style={{
-                top: `${Math.max(10, toolbarPosition.top)}px`,
-                left: `${Math.max(10, toolbarPosition.left)}px`,
-              }}
-            >
-              <NoteEditToolbar 
-                executeCommand={executeCommand}
-                isRTL={isRTL(note.content)}
-                onUndo={handleUndo}
-                onRedo={handleRedo}
-              />
-            </div>
-          )}
           
           {isEditing && (
             <div className="sticky top-0 z-20 bg-white shadow-md rounded-md mb-6">

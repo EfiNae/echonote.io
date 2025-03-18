@@ -66,18 +66,19 @@ const NoteTranscript = ({
             ref={contentEditableRef}
             contentEditable={true}
             suppressContentEditableWarning={true}
-            className="mt-4 prose max-w-none text-gray-700"
+            className={`mt-4 prose max-w-none outline-none p-2 min-h-[200px] ${
+              isRtlContent ? 'text-right' : 'text-left'
+            }`}
             dir={isRtlContent ? 'rtl' : 'ltr'}
             dangerouslySetInnerHTML={{ __html: editedContent }}
             onInput={onContentChange}
             onBlur={onContentChange}
             onKeyUp={onContentChange}
-            style={{ outline: 'none' }}
           />
         ) : (
           <div 
             className="mt-4 prose max-w-none"
-            dangerouslySetInnerHTML={{ __html: formatFullTranscript(content) }}
+            dangerouslySetInnerHTML={formatFullTranscript(content)}
           />
         )}
       </CollapsibleContent>

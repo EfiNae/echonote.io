@@ -45,7 +45,7 @@ export const formatFullTranscript = (transcript: string) => {
     return formattedParagraph;
   }).join('');
   
-  return formattedParagraphs;
+  return { __html: formattedParagraphs };
 };
 
 // Function to format the summary with markdown-style formatting and RTL support
@@ -93,5 +93,5 @@ export const formatSummary = (summary: string) => {
     })
     .join('');
 
-  return formattedSummary;
+  return { __html: formattedSummary };
 };
