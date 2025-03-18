@@ -54,3 +54,89 @@
     text-wrap: balance;
   }
 }
+
+/* Quill Editor Styles */
+.quill-editor-container {
+  @apply text-gray-700 font-normal;
+}
+
+.quill-editor-container .ql-container {
+  @apply border-gray-200 rounded-b font-normal;
+}
+
+.quill-editor-container .ql-toolbar {
+  @apply border-gray-200 rounded-t;
+}
+
+.quill-editor-container.rtl .ql-editor {
+  @apply text-right;
+}
+
+.quill-editor-container .ql-editor {
+  @apply min-h-[200px] text-base;
+  line-height: 1.6;
+}
+
+/* Matching styles for view mode */
+.quill-content-view {
+  @apply prose max-w-none text-gray-700 font-normal;
+  line-height: 1.6;
+}
+
+.quill-content-view.rtl {
+  @apply text-right;
+}
+
+/* Styling for headings in both modes */
+.quill-content-view h1, .quill-content-view h2, .quill-content-view h3,
+.ql-editor h1, .ql-editor h2, .ql-editor h3 {
+  @apply text-gray-900 font-semibold mb-2;
+}
+
+.quill-content-view h1, .ql-editor h1 {
+  @apply text-xl mt-4;
+}
+
+.quill-content-view h2, .ql-editor h2 {
+  @apply text-lg mt-3;
+}
+
+.quill-content-view h3, .ql-editor h3 {
+  @apply text-base mt-2;
+}
+
+/* Styling for lists in both modes */
+.quill-content-view ul, .ql-editor ul,
+.quill-content-view ol, .ql-editor ol {
+  @apply pl-6 mb-4;
+}
+
+.quill-content-view.rtl ul, .ql-editor.rtl ul,
+.quill-content-view.rtl ol, .ql-editor.rtl ol {
+  @apply pr-6 pl-0;
+}
+
+.quill-content-view li, .ql-editor li {
+  @apply mb-1;
+}
+
+/* Styling for paragraphs in both modes */
+.quill-content-view p, .ql-editor p {
+  @apply mb-2;
+}
+
+/* Styling for strong/bold text in both modes */
+.quill-content-view strong, .ql-editor strong,
+.quill-content-view b, .ql-editor b {
+  @apply text-gray-900;
+}
+
+/* RTL specific handling */
+[dir="rtl"] .ql-editor {
+  text-align: right;
+}
+
+[dir="rtl"] .ql-toolbar .ql-picker:not(.ql-color-picker):not(.ql-icon-picker) .ql-picker-label {
+  padding-right: 8px;
+  padding-left: 2px;
+}
