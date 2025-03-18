@@ -30,7 +30,7 @@ const NoteSummary = ({
           ref={summaryEditableRef}
           contentEditable={true}
           suppressContentEditableWarning={true}
-          className={`prose max-w-none outline-none p-2 ${
+          className={`prose max-w-none outline-none p-2 text-gray-600 ${
             isRtlSummary ? 'text-right' : 'text-left'
           }`}
           dir={isRtlSummary ? 'rtl' : 'ltr'}
