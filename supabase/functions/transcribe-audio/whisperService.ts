@@ -1,4 +1,3 @@
-
 // Handles interactions with OpenAI Whisper API
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
@@ -13,18 +12,36 @@ export interface WhisperResponse {
  * Validates if a string is properly base64 encoded
  */
 function isValidBase64(str: string): boolean {
+  // Check if string length is a multiple of 4 (required for valid base64)
+  if (str.length % 4 !== 0) {
+    return false;
+  }
+  
+  // Check if string contains only valid base64 characters
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(str)) {
+    return false;
+  }
+  
   try {
     // Try to decode a small sample first
-    const testSample = str.substring(0, 100);
+    const testSample = str.substring(0, Math.min(100, str.length));
     atob(testSample);
+    
+    // Also test the end of the string to catch truncation issues
+    if (str.length > 200) {
+      const endSample = str.substring(str.length - 100);
+      atob(endSample);
+    }
+    
     return true;
   } catch (e) {
+    console.error('Base64 validation error:', e);
     return false;
   }
 }
 
 /**
- * Safely decodes base64 data with error handling
+ * Safely decodes base64 data with error handling and chunking for large strings
  */
 function safeBase64Decode(data: string): Uint8Array {
   try {
@@ -36,14 +53,42 @@ function safeBase64Decode(data: string): Uint8Array {
       throw new Error('Invalid base64 encoding in audio data');
     }
     
-    // Decode in chunks to prevent memory issues with large files
-    const binaryString = atob(cleanedData);
-    const bytes = new Uint8Array(binaryString.length);
-    for (let i = 0; i < binaryString.length; i++) {
-      bytes[i] = binaryString.charCodeAt(i);
+    // For large strings, decode in chunks to prevent memory issues
+    const CHUNK_SIZE = 8192; // Process in 8KB chunks
+    const chunks: Uint8Array[] = [];
+    
+    // Process base64 string in chunks
+    for (let i = 0; i < cleanedData.length; i += CHUNK_SIZE) {
+      // Make sure to keep chunks as multiples of 4 characters for valid base64
+      const end = Math.min(i + CHUNK_SIZE - (i + CHUNK_SIZE) % 4, cleanedData.length);
+      const chunk = cleanedData.substring(i, end);
+      
+      if (chunk.length === 0) continue;
+      
+      // Decode the chunk
+      try {
+        const binaryChunk = atob(chunk);
+        const bytes = new Uint8Array(binaryChunk.length);
+        for (let j = 0; j < binaryChunk.length; j++) {
+          bytes[j] = binaryChunk.charCodeAt(j);
+        }
+        chunks.push(bytes);
+      } catch (e) {
+        console.error(`Error decoding chunk at position ${i}:`, e);
+        throw new Error(`Invalid base64 at position ${i}`);
+      }
     }
     
-    return bytes;
+    // Combine all chunks into a single Uint8Array
+    const totalLength = chunks.reduce((acc, chunk) => acc + chunk.length, 0);
+    const result = new Uint8Array(totalLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+      result.set(chunk, offset);
+      offset += chunk.length;
+    }
+    
+    return result;
   } catch (error) {
     console.error('Base64 decoding error:', error);
     throw new Error('Invalid base64 encoding in audio data. Please check the format of the uploaded file.');

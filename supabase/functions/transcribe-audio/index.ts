@@ -10,17 +10,46 @@ const corsHeaders = {
 }
 
 /**
- * Validates if a string is properly base64 encoded by checking a sample
+ * More thorough base64 validation that checks string format, length and sample decoding
  */
 function isValidBase64(str: string): boolean {
   if (!str || typeof str !== 'string') return false;
   
+  // Remove any data URL prefix
+  const cleanStr = str.replace(/^data:.*?;base64,/, '').trim();
+  
+  // Check if string length is a multiple of 4 (required for valid base64)
+  if (cleanStr.length % 4 !== 0) {
+    console.error('Base64 length is not a multiple of 4');
+    return false;
+  }
+  
+  // Check if string contains only valid base64 characters
+  if (!/^[A-Za-z0-9+/]*={0,2}$/.test(cleanStr)) {
+    console.error('Base64 contains invalid characters');
+    return false;
+  }
+  
   try {
-    // Try to decode a small sample first
-    const testSample = str.substring(0, 100);
-    atob(testSample);
+    // Try to decode samples from different parts of the string
+    // Start, middle and end
+    const startSample = cleanStr.substring(0, Math.min(100, cleanStr.length));
+    atob(startSample);
+    
+    if (cleanStr.length > 10000) {
+      const middleSample = cleanStr.substring(Math.floor(cleanStr.length / 2), 
+                                           Math.min(Math.floor(cleanStr.length / 2) + 100, cleanStr.length));
+      atob(middleSample);
+    }
+    
+    if (cleanStr.length > 200) {
+      const endSample = cleanStr.substring(Math.max(0, cleanStr.length - 100));
+      atob(endSample);
+    }
+    
     return true;
   } catch (e) {
+    console.error('Base64 decoding test failed:', e);
     return false;
   }
 }
@@ -70,9 +99,12 @@ serve(async (req) => {
       throw new Error('No audio data provided');
     }
 
-    // Validate base64 data
-    if (!isValidBase64(audioData.replace(/^data:.*?;base64,/, ''))) {
-      console.error('Invalid base64 data provided');
+    // Get cleaned version of the base64 data for validation
+    const cleanedBase64 = audioData.replace(/^data:.*?;base64,/, '').trim();
+    
+    // Validate base64 data more thoroughly
+    if (!isValidBase64(cleanedBase64)) {
+      console.error('Invalid base64 data provided - validation failed');
       throw new Error('Invalid base64 encoding in audio data. Please check the format of the uploaded file.');
     }
 
@@ -82,11 +114,12 @@ serve(async (req) => {
       estimatedSize: estimatedSize || 'unknown',
       isChunked: isChunked || false,
       chunkInfo: chunkInfo ? `${chunkInfo.index + 1}/${chunkInfo.total}` : 'N/A',
+      base64Length: cleanedBase64.length,
       timestamp: new Date().toISOString()
     });
 
     // Calculate base64 size
-    const base64Size = audioData.length * 0.75; // Approximate actual size in bytes
+    const base64Size = cleanedBase64.length * 0.75; // Approximate actual size in bytes
     const MAX_SIZE = 25 * 1024 * 1024; // 25MB limit (OpenAI's Whisper API has a 25MB limit)
     
     if (base64Size > MAX_SIZE) {
@@ -99,7 +132,7 @@ serve(async (req) => {
 
     // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
-    const whisperResult = await transcribeWithWhisper(audioData, fileType);
+    const whisperResult = await transcribeWithWhisper(cleanedBase64, fileType);
     console.log('Whisper transcription completed at', new Date().toISOString());
     console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
     
