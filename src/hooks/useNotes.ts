@@ -25,7 +25,7 @@ export const useNotes = (selectedGroup: string) => {
       }
       
       console.log('Fetched notes:', data);
-      return data as Note[];
+      return data || [];
     },
   });
 };
