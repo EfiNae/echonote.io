@@ -1,4 +1,3 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -79,7 +78,7 @@
 
 /* Matching styles for view mode */
 .quill-content-view {
-  @apply prose max-w-none text-gray-700 font-normal;
+  @apply max-w-none text-gray-700 font-normal;
   line-height: 1.6;
 }
 

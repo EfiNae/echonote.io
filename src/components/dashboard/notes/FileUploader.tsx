@@ -87,7 +87,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         setProcessingStage("Creating note...");
         console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
         
-        // Fix here - pass only the required arguments according to createNote function signature
+        // Pass only the required arguments according to createNote function signature
         await createNote(profile, transcription, summary, language, isRTL);
         
         setProcessingStage("Complete!");
