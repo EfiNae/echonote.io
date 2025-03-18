@@ -37,6 +37,11 @@ const ProcessingStatus: React.FC<ProcessingStatusProps> = ({
       {error && (
         <div className="bg-red-100 border border-red-300 rounded-md p-2 mt-1">
           <p className="text-xs text-red-700">{error}</p>
+          {error.includes("timeout") && (
+            <p className="text-xs text-red-700 mt-1">
+              The audio file may be too large. Try using a shorter recording or compress the file before uploading.
+            </p>
+          )}
         </div>
       )}
     </div>

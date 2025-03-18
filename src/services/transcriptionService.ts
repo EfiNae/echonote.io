@@ -3,6 +3,37 @@ import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 import { splitAudioFile } from './audioSplittingService';
 
+/**
+ * Handle timeout retries for edge function calls
+ */
+const callWithRetry = async (
+  functionName: string,
+  body: any,
+  maxRetries: number = 3,
+  delay: number = 2000
+): Promise<any> => {
+  let lastError;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const { data, error } = await supabase.functions.invoke(functionName, { body });
+      
+      if (error) throw error;
+      return { data, error: null };
+    } catch (error) {
+      console.error(`Attempt ${attempt + 1} failed:`, error);
+      lastError = error;
+      
+      // Only wait if we're going to retry
+      if (attempt < maxRetries - 1) {
+        await new Promise(resolve => setTimeout(resolve, delay * (attempt + 1)));
+      }
+    }
+  }
+  
+  return { data: null, error: lastError };
+};
+
 export const transcribeAudio = async (
   processedBase64: string,
   profile: UserProfile,
@@ -42,15 +73,13 @@ const transcribeSmallAudio = async (
   processMimeType: string,
   originalMimeType: string
 ): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
-  // Call the edge function with just the audio data
-  const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-    body: {
-      audioData: processedBase64,
-      fileType: processMimeType,
-      originalMimeType: originalMimeType,
-      estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-      isChunked: false
-    }
+  // Call the edge function with just the audio data with retry mechanism
+  const { data, error } = await callWithRetry('transcribe-audio', {
+    audioData: processedBase64,
+    fileType: processMimeType,
+    originalMimeType: originalMimeType,
+    estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+    isChunked: false
   });
 
   if (error) {
@@ -80,7 +109,7 @@ const transcribeSmallAudio = async (
 };
 
 /**
- * Chunked transcription process for files over 25MB
+ * Chunked transcription process for files over 25MB with improved error handling
  */
 const transcribeLargeAudio = async (
   processedBase64: string,
@@ -97,23 +126,27 @@ const transcribeLargeAudio = async (
   let detectedLanguage: string | undefined;
   let isRTL = false;
   
-  // Process each chunk sequentially
+  // Process each chunk sequentially with timeout handling
   for (let i = 0; i < chunks.length; i++) {
+    // Update localStorage for client-side progress tracking
+    localStorage.setItem('chunkedProcessingStatus', JSON.stringify({
+      currentChunk: i + 1,
+      totalChunks: chunks.length
+    }));
+    
     console.log(`Processing chunk ${i + 1} of ${chunks.length}, size: ${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`);
     
-    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-      body: {
-        audioData: chunks[i],
-        fileType: processMimeType,
-        originalMimeType: originalMimeType,
-        estimatedSize: `${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-        isChunked: true,
-        chunkInfo: {
-          index: i,
-          total: chunks.length
-        }
+    const { data, error } = await callWithRetry('transcribe-audio', {
+      audioData: chunks[i],
+      fileType: processMimeType,
+      originalMimeType: originalMimeType,
+      estimatedSize: `${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+      isChunked: true,
+      chunkInfo: {
+        index: i,
+        total: chunks.length
       }
-    });
+    }, 3, 2000); // 3 retries with exponential backoff
     
     if (error) {
       console.error(`Error processing chunk ${i + 1}:`, error);
@@ -136,19 +169,20 @@ const transcribeLargeAudio = async (
     console.log(`Completed chunk ${i + 1}, transcription length: ${data.transcription.length}`);
   }
   
+  // Clean up localStorage
+  localStorage.removeItem('chunkedProcessingStatus');
+  
   // Combine all transcriptions with proper spacing
   const completeTranscription = allTranscriptions.join('\n\n');
   console.log(`Combined transcription complete, total length: ${completeTranscription.length}`);
   
-  // Generate a summary for the complete transcription
-  const { data: summaryData, error: summaryError } = await supabase.functions.invoke('transcribe-audio', {
-    body: {
-      transcriptionOnly: completeTranscription,
-      detectedLanguage: detectedLanguage,
-      isRTL: isRTL,
-      generateSummaryOnly: true
-    }
-  });
+  // Generate a summary for the complete transcription with retry
+  const { data: summaryData, error: summaryError } = await callWithRetry('transcribe-audio', {
+    transcriptionOnly: completeTranscription,
+    detectedLanguage: detectedLanguage,
+    isRTL: isRTL,
+    generateSummaryOnly: true
+  }, 3, 2000);
   
   if (summaryError) {
     console.error('Summary generation error:', summaryError);

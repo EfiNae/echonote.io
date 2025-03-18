@@ -19,6 +19,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [processingProgress, setProcessingProgress] = useState(0);
   const [processingTitle, setProcessingTitle] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
   // Set up an event listener for chunked processing updates
   useEffect(() => {
@@ -59,6 +60,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setIsUploading(true);
       setUploadError(null);
       setProcessingTitle('Preparing file for upload');
       setProcessingProgress(10);
@@ -92,11 +94,20 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       console.error('File processing error:', error);
       setUploadError(error.message || 'An error occurred while processing the file.');
       setProcessingProgress(0);
+      
+      // Provide more specific error messages for common issues
+      let errorMessage = error.message;
+      if (error.message.includes('timeout') || error.message.includes('socket hang up')) {
+        errorMessage = 'The request timed out. The file may be too large or the server is busy. Try a shorter recording or compress the file.';
+      }
+      
       toast({
         variant: "destructive",
         title: "Error processing file",
-        description: error.message,
+        description: errorMessage,
       });
+    } finally {
+      setIsUploading(false);
     }
   }, [profile, toast, onClose]);
 
@@ -108,7 +119,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       'video/*': ['.mp4', '.mov', '.webm']
     },
     maxSize: MAX_FILE_SIZE,
-    disabled: isProcessing || isRecording
+    disabled: isProcessing || isRecording || isUploading
   });
 
   const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -134,6 +145,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
     }
 
     try {
+      setIsUploading(true);
       setUploadError(null);
       setProcessingTitle('Preparing file for upload');
       setProcessingProgress(10);
@@ -167,11 +179,20 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       console.error('File processing error:', error);
       setUploadError((error as any).message || 'An error occurred while processing the file.');
       setProcessingProgress(0);
+      
+      // Provide more specific error messages for common issues
+      let errorMessage = (error as any).message;
+      if (errorMessage.includes('timeout') || errorMessage.includes('socket hang up')) {
+        errorMessage = 'The request timed out. The file may be too large or the server is busy. Try a shorter recording or compress the file.';
+      }
+      
       toast({
         variant: "destructive",
         title: "Error processing file",
-        description: (error as any).message,
+        description: errorMessage,
       });
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -181,7 +202,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         {...getRootProps()}
         className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-md cursor-pointer transition-colors ${
           isDragActive ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-white hover:bg-gray-100'
-        } ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}`}
+        } ${isProcessing || isUploading ? 'opacity-50 cursor-not-allowed' : ''}`}
       >
         <input {...getInputProps()} onChange={handleFileChange} />
         <Paperclip className="h-6 w-6 text-gray-400 mb-2" />
@@ -194,7 +215,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       <ProcessingStatus 
         title={processingTitle}
         progress={processingProgress}
-        isVisible={processingProgress > 0 && processingProgress < 100}
+        isVisible={(isUploading || processingProgress > 0) && processingProgress < 100}
         error={uploadError}
       />
     </div>
