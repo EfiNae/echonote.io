@@ -28,7 +28,26 @@ serve(async (req) => {
       throw new Error('Invalid request body format');
     }
     
-    const { audioData, fileType = 'audio/mpeg', originalMimeType, estimatedSize } = body || {};
+    // Handle summary-only requests (for chunked processing)
+    if (body.generateSummaryOnly && body.transcriptionOnly) {
+      console.log('Processing summary-only request for chunked transcription');
+      
+      const summary = await generateSummary(
+        body.transcriptionOnly,
+        undefined,
+        body.detectedLanguage
+      );
+      
+      return new Response(
+        JSON.stringify({
+          success: true,
+          summary: summary,
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+    
+    const { audioData, fileType = 'audio/mpeg', originalMimeType, estimatedSize, isChunked, chunkInfo } = body || {};
     
     if (!audioData) {
       console.error('No audio data provided in request');
@@ -39,6 +58,8 @@ serve(async (req) => {
       fileType: fileType || 'audio/mpeg',
       originalType: originalMimeType || 'unknown',
       estimatedSize: estimatedSize || 'unknown',
+      isChunked: isChunked || false,
+      chunkInfo: chunkInfo ? `${chunkInfo.index + 1}/${chunkInfo.total}` : 'N/A',
       timestamp: new Date().toISOString()
     });
 
@@ -64,6 +85,20 @@ serve(async (req) => {
     const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
     const isRTL = rtlRegex.test(whisperResult.text);
     console.log(`Detected ${isRTL ? 'RTL' : 'LTR'} language in transcription`);
+
+    // For chunked processing, we skip the summary generation and return just the transcription
+    if (isChunked) {
+      console.log(`Returning transcription only for chunk ${chunkInfo?.index + 1}/${chunkInfo?.total}`);
+      return new Response(
+        JSON.stringify({
+          success: true,
+          transcription: whisperResult.text,
+          language: whisperResult.language,
+          isRTL: isRTL
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Step 2: Generate summary using OpenAI with system prompt and language info
     console.log('Starting summary generation with system prompt at', new Date().toISOString());

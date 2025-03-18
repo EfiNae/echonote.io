@@ -25,6 +25,33 @@ export const handleFileTranscription = async (
       // Convert the file to compressed MP3 using CloudConvert
       const { processedBase64, processMimeType } = await convertAudioFile(file);
       
+      // Create a custom event for chunked processing updates
+      const createChunkUpdateEvent = (currentChunk: number, totalChunks: number) => {
+        const updateEvent = new CustomEvent('chunked-processing-update', {
+          detail: { currentChunk, totalChunks }
+        });
+        window.dispatchEvent(updateEvent);
+      };
+      
+      // Check if the file might need chunked processing and add a listener
+      if (processedBase64.length * 0.75 > 20 * 1024 * 1024) { // If close to 25MB limit
+        // Set up interval to check for chunking status in localStorage
+        const checkInterval = setInterval(() => {
+          const chunkStatus = localStorage.getItem('chunkedProcessingStatus');
+          if (chunkStatus) {
+            try {
+              const { currentChunk, totalChunks } = JSON.parse(chunkStatus);
+              createChunkUpdateEvent(currentChunk, totalChunks);
+            } catch (e) {
+              console.error('Error parsing chunk status:', e);
+            }
+          }
+        }, 1000);
+        
+        // Cleanup interval after transcription completes or fails
+        setTimeout(() => clearInterval(checkInterval), 30 * 60 * 1000); // 30 min timeout
+      }
+      
       // Transcribe the compressed audio using OpenAI Whisper API
       return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
     } catch (error: any) {
