@@ -32,12 +32,12 @@ export const createNote = async (
 
     if (error) {
       console.error('Error creating note:', error);
-      throw error;
+      throw new Error(error.message);
     }
 
     console.log('Note created successfully');
   } catch (error) {
     console.error('Error in createNote:', error);
-    throw error;
+    throw error instanceof Error ? error : new Error(String(error));
   }
 };
