@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import ReactQuill from 'react-quill';
 import 'react-quill/dist/quill.snow.css';
+import 'react-quill/dist/quill.bubble.css';
 
 interface QuillEditorProps {
   value: string;
@@ -33,7 +34,7 @@ const QuillEditor: React.FC<QuillEditorProps> = ({
   // Custom modules/toolbar configuration
   const modules = {
     toolbar: readOnly ? false : [
-      [{ 'header': [1, 2, false] }],
+      [{ 'header': [1, 2, 3, false] }],
       ['bold', 'italic', 'underline', 'strike', 'blockquote'],
       [{ 'list': 'ordered'}, { 'list': 'bullet' }],
       [{ 'direction': isRTL ? 'rtl' : 'ltr' }],

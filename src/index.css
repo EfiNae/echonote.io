@@ -1,4 +1,3 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -78,18 +77,19 @@
 .ql-editor {
   @apply text-gray-700 min-h-[150px];
   font-family: inherit;
+  line-height: 1.75;
 }
 
 .ql-editor p {
-  @apply mb-2;
+  @apply mb-3;
 }
 
 .ql-editor h1 {
-  @apply text-2xl font-bold mt-4 mb-2 text-gray-900;
+  @apply text-2xl font-bold mt-6 mb-3 text-gray-900;
 }
 
 .ql-editor h2 {
-  @apply text-xl font-semibold mt-4 mb-2 text-gray-900;
+  @apply text-xl font-semibold mt-5 mb-3 text-gray-900;
 }
 
 .ql-editor h3 {
@@ -97,22 +97,26 @@
 }
 
 .ql-editor ul {
-  @apply list-disc pl-6 mb-2;
+  @apply list-disc pl-6 mb-3;
 }
 
 .ql-editor ol {
-  @apply list-decimal pl-6 mb-2;
+  @apply list-decimal pl-6 mb-3;
 }
 
 .ql-editor li {
-  @apply mb-1;
+  @apply mb-2;
 }
 
 .ql-editor blockquote {
-  @apply border-l-4 border-gray-300 pl-4 italic;
+  @apply border-l-4 border-gray-300 pl-4 italic my-3;
 }
 
 /* RTL specific overrides */
+[dir="rtl"] .ql-editor {
+  text-align: right;
+}
+
 [dir="rtl"] .ql-editor blockquote {
   @apply border-l-0 border-r-4 pr-4 pl-0;
 }
@@ -120,6 +124,23 @@
 [dir="rtl"] .ql-editor ul,
 [dir="rtl"] .ql-editor ol {
   @apply pl-0 pr-6;
+}
+
+/* Better bullet point styling */
+.ql-editor ul > li {
+  position: relative;
+}
+
+.ql-editor ul > li::before {
+  display: inline-block;
+  content: '•';
+  position: absolute;
+  left: -1.5em;
+}
+
+[dir="rtl"] .ql-editor ul > li::before {
+  left: auto;
+  right: -1.5em;
 }
 
 /* Keep existing WYSIWYG Editor Styles for backward compatibility */
@@ -167,14 +188,6 @@
 
 .wysiwyg-editor li, .wysiwyg-content li {
   margin-bottom: 0.25rem;
-}
-
-.wysiwyg-editor {
-  outline: none;
-  padding: 0.25rem;
-  border-radius: 0.25rem;
-  background-color: rgba(0, 0, 0, 0.02);
-  min-height: 100px;
 }
 
 .wysiwyg-editor pre, .wysiwyg-content pre {

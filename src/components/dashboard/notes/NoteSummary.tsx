@@ -20,6 +20,9 @@ const NoteSummary = ({
 }: NoteSummaryProps) => {
   const isRtlSummary = isRTL(summary);
   
+  // Process summary to ensure it's in proper HTML format for Quill
+  const processedSummary = summary.replace(/####/g, '<h3>').replace(/##/g, '<h2>').replace(/•/g, '<li>');
+  
   // Handle summary change from Quill editor
   const handleSummaryChange = (value: string) => {
     if (summaryEditableRef?.current) {

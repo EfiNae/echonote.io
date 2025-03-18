@@ -26,6 +26,9 @@ const NoteTranscript = ({
 }: NoteTranscriptProps) => {
   const isRtlContent = isRTL(content);
   
+  // Process content to ensure it's in proper HTML format for Quill
+  const processedContent = content.replace(/####/g, '<h3>').replace(/##/g, '<h2>').replace(/•/g, '<li>');
+  
   // Handle content change from Quill editor
   const handleContentChange = (value: string) => {
     if (contentEditableRef?.current) {
