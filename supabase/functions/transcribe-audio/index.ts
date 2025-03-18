@@ -58,22 +58,29 @@ serve(async (req) => {
     console.log('Starting transcription with Whisper at', new Date().toISOString());
     const whisperResult = await transcribeWithWhisper(audioData, fileType);
     console.log('Whisper transcription completed at', new Date().toISOString());
+    console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
     
     // Detect if the transcription is in Hebrew or another RTL language
     const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
     const isRTL = rtlRegex.test(whisperResult.text);
     console.log(`Detected ${isRTL ? 'RTL' : 'LTR'} language in transcription`);
 
-    // Step 2: Generate summary using OpenAI with system prompt
+    // Step 2: Generate summary using OpenAI with system prompt and language info
     console.log('Starting summary generation with system prompt at', new Date().toISOString());
-    const summary = await generateSummary(whisperResult.text);
+    const summary = await generateSummary(
+      whisperResult.text, 
+      undefined, 
+      whisperResult.language
+    );
     console.log('Summary generation completed at', new Date().toISOString());
 
     return new Response(
       JSON.stringify({
         success: true,
         transcription: whisperResult.text,
-        summary: summary
+        summary: summary,
+        language: whisperResult.language,
+        isRTL: isRTL
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

@@ -6,15 +6,27 @@ import { getChunkProcessingPrompt, getFinalCombinationPrompt, fetchSystemPrompt,
 const MAX_CHUNK_LENGTH = 14000;
 
 export async function getSingleSummary(
-  transcription: string
+  transcription: string,
+  detectedLanguage?: string
 ): Promise<string> {
-  console.log('Processing single summary, fetching system prompt...');
+  console.log(`Processing single summary, fetching system prompt... Detected language: ${detectedLanguage || 'unknown'}`);
   
   // Fetch system prompt here for single summaries
   let systemPrompt;
   try {
     systemPrompt = await fetchSystemPrompt();
     console.log(`Successfully fetched system prompt of length: ${systemPrompt.length}`);
+    
+    // If Hebrew was detected, add language-specific instructions
+    if (detectedLanguage === 'hebrew') {
+      systemPrompt += `\n\nImportant: This transcription is in Hebrew. Please write your summary in Hebrew and maintain right-to-left (RTL) formatting.`;
+      console.log('Added Hebrew-specific instructions to system prompt');
+    }
+    // Add language-specific instructions for other languages as needed
+    else if (detectedLanguage && detectedLanguage !== 'english') {
+      systemPrompt += `\n\nImportant: This transcription is in ${detectedLanguage}. Please write your summary in the same language.`;
+      console.log(`Added ${detectedLanguage}-specific instructions to system prompt`);
+    }
   } catch (error) {
     console.error('Error fetching system prompt for single summary:', error);
     console.log('Using default system prompt as fallback');
@@ -27,8 +39,11 @@ export async function getSingleSummary(
   return await callOpenAIChatAPI(systemPrompt, transcription);
 }
 
-export async function processSummaryInChunks(transcription: string): Promise<string> {
-  console.log("Starting chunk processing without system prompt, will apply it only in final step");
+export async function processSummaryInChunks(
+  transcription: string,
+  detectedLanguage?: string
+): Promise<string> {
+  console.log(`Starting chunk processing without system prompt, will apply it only in final step. Detected language: ${detectedLanguage || 'unknown'}`);
   
   // Process in chunks with overlap
   const chunks = divideTranscriptionIntoChunks(transcription);
@@ -49,6 +64,17 @@ export async function processSummaryInChunks(transcription: string): Promise<str
       console.log('Fetching system prompt from database for final summary...');
       systemPrompt = await fetchSystemPrompt();
       console.log('System prompt successfully fetched for final summary.');
+      
+      // If Hebrew was detected, add language-specific instructions
+      if (detectedLanguage === 'hebrew') {
+        systemPrompt += `\n\nImportant: This transcription is in Hebrew. Please write your summary in Hebrew and maintain right-to-left (RTL) formatting.`;
+        console.log('Added Hebrew-specific instructions to system prompt for final combination');
+      }
+      // Add language-specific instructions for other languages as needed
+      else if (detectedLanguage && detectedLanguage !== 'english') {
+        systemPrompt += `\n\nImportant: This transcription is in ${detectedLanguage}. Please write your summary in the same language.`;
+        console.log(`Added ${detectedLanguage}-specific instructions to system prompt for final combination`);
+      }
     } catch (error) {
       console.error('Error fetching system prompt:', error.message);
       console.log('Using default system prompt as fallback for final summary');

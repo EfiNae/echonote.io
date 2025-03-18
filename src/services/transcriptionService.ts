@@ -7,7 +7,7 @@ export const transcribeAudio = async (
   profile: UserProfile,
   processMimeType: string = 'audio/mpeg',
   originalMimeType: string = 'audio/mpeg'
-): Promise<{ transcription: string; summary: string }> => {
+): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
   console.log('Sending to transcription service', {
     base64Length: processedBase64.length,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
@@ -39,12 +39,16 @@ export const transcribeAudio = async (
     console.log('Transcription complete', {
       transcriptionLength: data.transcription.length,
       summaryLength: data.summary.length,
+      language: data.language || 'unknown',
+      isRTL: !!data.isRTL,
       timestamp: new Date().toISOString()
     });
 
     return {
       transcription: data.transcription,
-      summary: data.summary
+      summary: data.summary,
+      language: data.language,
+      isRTL: !!data.isRTL
     };
   } catch (error: any) {
     console.error('Error in transcription step:', error);

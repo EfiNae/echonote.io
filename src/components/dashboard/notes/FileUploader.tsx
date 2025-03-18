@@ -83,17 +83,18 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       try {
         // Process the file
         setProcessingStage("Transcribing audio...");
-        const { transcription, summary } = await handleFileTranscription(file, profile);
+        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
         
         setProcessingStage("Creating note...");
+        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
         
-        await createNote(profile, transcription, summary, "audio/mpeg"); // Always MP3 after conversion
+        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
         
         setProcessingStage("Complete!");
 
         toast({
           title: "Note created!",
-          description: "Your file has been converted, transcribed and summarized.",
+          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
         });
 
         // Wait a moment to show the completion state before closing

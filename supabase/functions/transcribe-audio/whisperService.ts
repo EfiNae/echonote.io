@@ -6,6 +6,7 @@ const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')
 
 export interface WhisperResponse {
   text: string;
+  language?: string; // Add language field to capture detected language
 }
 
 export async function transcribeWithWhisper(
@@ -27,9 +28,8 @@ export async function transcribeWithWhisper(
   const formData = new FormData();
   formData.append('file', new Blob([bytes], { type: fileType }), 'audio.mp3');
   formData.append('model', 'whisper-1');
-  formData.append('response_format', 'json');
-  // Removing the fixed language to allow auto-detection of Hebrew
-  // formData.append('language', 'en'); 
+  formData.append('response_format', 'verbose_json'); // Use verbose_json to get language info
+  // Do NOT append 'language' parameter to enable auto-detection
   formData.append('temperature', '0.0'); // Lower temperature for more focused output
 
   console.log('Sending request to OpenAI Whisper API for transcription with auto-language detection');
@@ -49,7 +49,12 @@ export async function transcribeWithWhisper(
   }
 
   const result = await whisperResponse.json();
-  console.log('Transcription successful, text length:', result.text.length);
+  const detectedLanguage = result.language || 'unknown';
   
-  return result;
+  console.log(`Transcription successful, detected language: ${detectedLanguage}, text length: ${result.text.length}`);
+  
+  return {
+    text: result.text,
+    language: detectedLanguage
+  };
 }
