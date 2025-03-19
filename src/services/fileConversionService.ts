@@ -4,6 +4,7 @@ import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvert
 
 /**
  * Converts an audio or video file to MP3 format using CloudConvert
+ * @returns A Blob of the converted MP3 file
  */
 export const convertAudioFile = async (
   file: File
