@@ -73,9 +73,9 @@ serve(async (req) => {
             input: 'upload-my-file',
             output_format: 'mp3',
             audio_codec: 'mp3',
-            audio_bitrate: 64,        // Reduced to 64kbps
+            audio_bitrate: 32,        // Reduced to 32kbps for extreme compression
             audio_channels: 1,         // Convert to mono
-            audio_frequency: 22050,    // Lower sample rate
+            audio_frequency: 16000,    // Further reduced sample rate that works well with Whisper
             normalize: true            // Normalize audio levels
           },
           'export-my-file': {

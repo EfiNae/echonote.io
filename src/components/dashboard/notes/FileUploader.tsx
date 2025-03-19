@@ -3,8 +3,11 @@ import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
+import { MAX_FILE_SIZE, MAX_WHISPER_SIZE, handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import { Progress } from "@/components/ui/progress";
+import { AlertCircle } from "lucide-react";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -18,6 +21,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [isUploading, setIsUploading] = useState(false);
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [progress, setProgress] = useState(0);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -51,6 +55,14 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return false;
     }
 
+    // Show warning for large files
+    if (file.size > MAX_WHISPER_SIZE) {
+      toast({
+        title: "Large file detected",
+        description: "Your file will be compressed before processing. This may take longer than usual.",
+      });
+    }
+
     return true;
   };
 
@@ -60,6 +72,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
     setErrorDetails(null);
     setProcessingStage(null);
+    setProgress(0);
     
     console.log('File upload started:', {
       name: file.name,
@@ -72,57 +85,61 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setIsUploading(true);
     
     try {
-      // Provide clear feedback to user on current stage
+      // Step 1: Converting file
       setProcessingStage("Converting file to MP3...");
+      setProgress(10);
       
       toast({
         title: "Processing file",
         description: "Your file is being converted to MP3 format...",
       });
 
-      try {
-        // Process the file
-        setProcessingStage("Transcribing audio...");
-        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
-        
-        setProcessingStage("Creating note...");
-        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
-        
-        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
-        
-        setProcessingStage("Complete!");
+      // Step 2: Transcribing
+      setProgress(30);
+      setProcessingStage("Transcribing audio...");
+      const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
+      
+      // Step 3: Creating note
+      setProgress(80);
+      setProcessingStage("Creating note...");
+      console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+      
+      await createNote(profile, transcription, summary, file.type, language);
+      
+      setProgress(100);
+      setProcessingStage("Complete!");
 
-        toast({
-          title: "Note created!",
-          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
-        });
+      toast({
+        title: "Note created!",
+        description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
+      });
 
-        // Wait a moment to show the completion state before closing
-        setTimeout(() => {
-          onClose();
-        }, 1000);
-      } catch (error: any) {
-        console.error('Error processing file:', error);
-        
-        // Extract the detailed error message
-        let errorMessage = error.message || "An unexpected error occurred";
-        
-        // Try to extract more detailed error from nested structure if available
-        if (error.error?.message) {
-          errorMessage = error.error.message;
-        } else if (typeof error.error === 'string') {
-          errorMessage = error.error;
-        }
-        
-        setErrorDetails(errorMessage);
-        setProcessingStage("Error occurred");
-        
-        toast({
-          variant: "destructive",
-          title: "Error processing file",
-          description: "Check the detailed error message below for more information.",
-        });
+      // Wait a moment to show the completion state before closing
+      setTimeout(() => {
+        onClose();
+      }, 1500);
+    } catch (error: any) {
+      console.error('Error processing file:', error);
+      
+      // Extract the detailed error message
+      let errorMessage = error.message || "An unexpected error occurred";
+      
+      // Try to extract more detailed error from nested structure if available
+      if (error.error?.message) {
+        errorMessage = error.error.message;
+      } else if (typeof error.error === 'string') {
+        errorMessage = error.error;
       }
+      
+      setErrorDetails(errorMessage);
+      setProcessingStage("Error occurred");
+      setProgress(0);
+      
+      toast({
+        variant: "destructive",
+        title: "Error processing file",
+        description: "Check the detailed error message below for more information.",
+      });
     } finally {
       setIsUploading(false);
       
@@ -140,19 +157,24 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         onClick={() => document.getElementById('file-upload')?.click()}
       />
       
-      {processingStage && (
-        <div className="mt-2">
-          <p className="text-xs text-gray-500 mt-1 text-center">
-            {errorDetails ? 'Processing failed' : processingStage}
-          </p>
+      {isUploading && (
+        <div className="mt-4">
+          <div className="flex justify-between text-xs text-gray-500 mb-1">
+            <span>{processingStage}</span>
+            {progress > 0 && <span>{progress}%</span>}
+          </div>
+          <Progress value={progress} className="h-2" />
         </div>
       )}
       
       {errorDetails && (
-        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
-          <p className="font-semibold">Error details:</p>
-          <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
-        </div>
+        <Alert variant="destructive" className="mt-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error processing file</AlertTitle>
+          <AlertDescription className="text-xs max-h-32 overflow-y-auto break-words whitespace-pre-wrap">
+            {errorDetails}
+          </AlertDescription>
+        </Alert>
       )}
       
       <input
