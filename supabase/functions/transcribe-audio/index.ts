@@ -72,23 +72,32 @@ serve(async (req) => {
     
     // Parse request body with better error handling
     let body;
+    let rawText;
+    
     try {
-      // Check if the request body is empty
-      const text = await req.text();
-      if (!text || text.trim() === '') {
+      // Check if the request body is empty or too large
+      rawText = await req.text();
+      
+      if (!rawText || rawText.trim() === '') {
         console.error('Request body is empty');
         throw new Error('Empty request body');
       }
       
-      console.log('Request body length:', text.length);
+      console.log(`Request body length: ${rawText.length} characters`);
       
+      // Test if the raw text is valid JSON
       try {
-        body = JSON.parse(text);
-        console.log('Request body successfully parsed');
+        body = JSON.parse(rawText);
+        console.log('Request body successfully parsed as JSON');
       } catch (parseError) {
         console.error('JSON parse error:', parseError);
+        // If the parse error is due to the large size, log that specifically
+        if (rawText.length > 6 * 1024 * 1024) { // > 6MB
+          console.error('Request body is too large, likely exceeding payload limits');
+          throw new Error('Request body exceeds size limits. Please use chunked processing.');
+        }
         // Log a sample of the body text to diagnose the issue
-        console.error('Body text sample (first 100 chars):', text.substring(0, 100));
+        console.error('Body text sample (first 100 chars):', rawText.substring(0, 100));
         throw new Error(`Failed to parse JSON: ${parseError.message}`);
       }
     } catch (err) {

@@ -1,11 +1,12 @@
 
 /**
- * Splits a large audio file (base64 encoded) into smaller chunks suitable for Whisper API
- * Each chunk will be less than the specified maxChunkSize, and all chunks will be valid base64
+ * Splits a large audio file (base64 encoded) into smaller chunks suitable for API processing
+ * Each chunk will be less than the specified maxChunkSize, with overlap between chunks
+ * to ensure no speech is cut at boundaries
  */
 export const splitAudioFile = async (
   base64Audio: string,
-  maxChunkSize: number = 24 * 1024 * 1024, // Slightly smaller than 25MB to be safe
+  maxChunkSize: number = 3 * 1024 * 1024, // Default to 3MB chunks for safety
   overlap: number = 500000 // Overlap in bytes to ensure no speech is cut at boundaries
 ): Promise<string[]> => {
   console.log(`Splitting audio file of size ${Math.round(base64Audio.length * 0.75 / 1024 / 1024)}MB into chunks of max ${Math.round(maxChunkSize / 1024 / 1024)}MB`);
@@ -24,6 +25,7 @@ export const splitAudioFile = async (
   
   // If file is small enough, return it as a single chunk
   if (cleanBase64.length * 0.75 <= maxChunkSize) {
+    console.log('Audio file is small enough to process in a single chunk');
     return [cleanBase64];
   }
   
@@ -33,6 +35,18 @@ export const splitAudioFile = async (
   // Base64 chunks must be multiples of 4 characters to maintain valid encoding
   const chunks: string[] = [];
   let position = 0;
+  
+  // For extra large files, use smaller chunks to avoid timeouts
+  const isExtraLarge = cleanBase64.length * 0.75 > 50 * 1024 * 1024; // Over 50MB
+  const adjustedChunkSize = isExtraLarge ? 
+    Math.min(maxChunkSize, 2 * 1024 * 1024) : // Use 2MB chunks for very large files
+    maxChunkSize;
+  
+  if (isExtraLarge) {
+    console.log(`Extra large file detected (${Math.round(cleanBase64.length * 0.75 / 1024 / 1024)}MB), using smaller chunks of ${Math.round(adjustedChunkSize / 1024 / 1024)}MB`);
+  }
+  
+  console.log(`Creating approximately ${Math.ceil(cleanBase64.length * 0.75 / effectiveChunkSize)} chunks...`);
   
   while (position < cleanBase64.length) {
     // Calculate where this chunk should end based on the effective chunk size

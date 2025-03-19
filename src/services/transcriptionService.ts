@@ -4,6 +4,11 @@ import { UserProfile } from '@/types/notes';
 import { splitAudioFile } from './audioSplittingService';
 
 /**
+ * Maximum recommended payload size for Supabase Edge Function
+ */
+const MAX_PAYLOAD_SIZE = 4 * 1024 * 1024; // 4MB for safety
+
+/**
  * Handle timeout retries for edge function calls
  */
 const callWithRetry = async (
@@ -17,7 +22,7 @@ const callWithRetry = async (
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       console.log(`Calling ${functionName} (attempt ${attempt + 1}/${maxRetries})`, {
-        bodySize: JSON.stringify(body).length,
+        bodyLength: typeof body === 'string' ? body.length : JSON.stringify(body).length,
         timestamp: new Date().toISOString()
       });
       
@@ -39,13 +44,12 @@ const callWithRetry = async (
       console.error(`Attempt ${attempt + 1} failed:`, error);
       lastError = error;
       
-      // Log detailed information about the error without using Error.cause
+      // Log detailed information about the error
       if (error instanceof Error) {
         console.error('Error details:', {
           name: error.name,
           message: error.message,
           stack: error.stack
-          // Removed the Error.cause property that's not supported
         });
       } else {
         console.error('Non-Error object thrown:', error);
@@ -53,8 +57,9 @@ const callWithRetry = async (
       
       // Only wait if we're going to retry
       if (attempt < maxRetries - 1) {
-        console.log(`Retrying in ${delay * (attempt + 1)}ms...`);
-        await new Promise(resolve => setTimeout(resolve, delay * (attempt + 1)));
+        const backoffDelay = delay * Math.pow(2, attempt);
+        console.log(`Retrying in ${backoffDelay}ms...`);
+        await new Promise(resolve => setTimeout(resolve, backoffDelay));
       }
     }
   }
@@ -88,16 +93,14 @@ export const transcribeAudio = async (
       isValidLength: processedBase64.length % 4 === 0
     });
 
-    // Detect if the file is larger than 25MB (Whisper's limit)
-    const MAX_WHISPER_SIZE = 25 * 1024 * 1024; // 25MB in bytes
-    const audioSize = processedBase64.length * 0.75; // Convert base64 size to binary size
-    
-    if (audioSize > MAX_WHISPER_SIZE) {
-      console.log(`Audio file is ${(audioSize / 1024 / 1024).toFixed(2)}MB, which exceeds Whisper's 25MB limit. Processing in chunks...`);
+    // For any file over 4MB, use the chunked approach regardless of total size
+    // This ensures we don't hit Supabase Edge Function payload limits
+    if (processedBase64.length > MAX_PAYLOAD_SIZE) {
+      console.log(`Audio data exceeds recommended payload size (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB), using chunked approach`);
       return await transcribeLargeAudio(processedBase64, processMimeType, originalMimeType);
     }
     
-    // For files under 25MB, use the standard transcription process
+    // For smaller files, use the standard transcription process
     return await transcribeSmallAudio(processedBase64, processMimeType, originalMimeType);
   } catch (error: any) {
     console.error('Error in transcription step:', error);
@@ -106,7 +109,7 @@ export const transcribeAudio = async (
 };
 
 /**
- * Standard transcription process for files under 25MB
+ * Standard transcription process for files under payload size limit
  */
 const transcribeSmallAudio = async (
   processedBase64: string,
@@ -122,18 +125,9 @@ const transcribeSmallAudio = async (
     throw new Error('Invalid base64 encoding in audio data. Please ensure the file is properly encoded.');
   }
 
-  // Split the data into smaller chunks for sending (to avoid payload size issues)
-  const MAX_PAYLOAD_SIZE = 5 * 1024 * 1024; // 5MB max for API payload
-  let audioData = processedBase64;
-  
-  if (processedBase64.length > MAX_PAYLOAD_SIZE) {
-    console.log(`Base64 data exceeds recommended payload size (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB), using chunked approach`);
-    return await transcribeLargeAudio(processedBase64, processMimeType, originalMimeType);
-  }
-
-  // Call the edge function with just the audio data with retry mechanism
+  // Call the edge function with the audio data
   const { data, error } = await callWithRetry('transcribe-audio', {
-    audioData: audioData,
+    audioData: processedBase64,
     fileType: processMimeType,
     originalMimeType: originalMimeType,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
@@ -167,16 +161,19 @@ const transcribeSmallAudio = async (
 };
 
 /**
- * Chunked transcription process for files over 25MB with improved error handling
+ * Chunked transcription process for files over payload size limit with improved chunking
  */
 const transcribeLargeAudio = async (
   processedBase64: string,
   processMimeType: string,
   originalMimeType: string
 ): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
+  // Calculate optimal chunk size based on the Edge Function's payload limit
+  const OPTIMAL_CHUNK_SIZE = 3 * 1024 * 1024; // 3MB per chunk (for safety)
+  
   // Split the audio into chunks
-  const MAX_CHUNK_SIZE = 24 * 1024 * 1024; // Slightly less than 25MB to be safe
-  const chunks = await splitAudioFile(processedBase64, MAX_CHUNK_SIZE);
+  console.log(`Splitting large audio file into smaller chunks for processing (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB total)`);
+  const chunks = await splitAudioFile(processedBase64, OPTIMAL_CHUNK_SIZE);
   
   console.log(`Processing large audio file in ${chunks.length} chunks`);
   
@@ -187,10 +184,18 @@ const transcribeLargeAudio = async (
   // Process each chunk sequentially with timeout handling
   for (let i = 0; i < chunks.length; i++) {
     // Update localStorage for client-side progress tracking
-    localStorage.setItem('chunkedProcessingStatus', JSON.stringify({
+    const progressData = {
       currentChunk: i + 1,
       totalChunks: chunks.length
-    }));
+    };
+    
+    localStorage.setItem('chunkedProcessingStatus', JSON.stringify(progressData));
+    
+    // Dispatch custom event for real-time updates
+    const updateEvent = new CustomEvent('chunked-processing-update', {
+      detail: progressData
+    });
+    window.dispatchEvent(updateEvent);
     
     console.log(`Processing chunk ${i + 1} of ${chunks.length}, size: ${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`);
     
@@ -204,7 +209,7 @@ const transcribeLargeAudio = async (
         index: i,
         total: chunks.length
       }
-    }, 3, 2000); // 3 retries with exponential backoff
+    }, 4, 3000); // 4 retries with exponential backoff starting at 3 seconds
     
     if (error) {
       console.error(`Error processing chunk ${i + 1}:`, error);
@@ -240,7 +245,7 @@ const transcribeLargeAudio = async (
     detectedLanguage: detectedLanguage,
     isRTL: isRTL,
     generateSummaryOnly: true
-  }, 3, 2000);
+  }, 4, 3000);
   
   if (summaryError) {
     console.error('Summary generation error:', summaryError);

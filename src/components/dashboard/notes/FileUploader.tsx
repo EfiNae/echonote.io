@@ -20,6 +20,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
   const [processingProgress, setProcessingProgress] = useState(0);
   const [processingTitle, setProcessingTitle] = useState('');
   const [isUploading, setIsUploading] = useState(false);
+  const [fileInfo, setFileInfo] = useState<{ name: string; size: string; type: string } | null>(null);
 
   // Set up an event listener for chunked processing updates
   useEffect(() => {
@@ -61,20 +62,39 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       setIsUploading(true);
       setUploadError(null);
       setProcessingTitle('Preparing file for upload');
-      setProcessingProgress(10);
+      setProcessingProgress(5);
+      
+      // Display file info to the user
+      setFileInfo({
+        name: file.name,
+        size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+        type: file.type
+      });
       
       toast({
-        title: "Uploading file",
-        description: "Your file is being uploaded and processed...",
+        title: "File preparation",
+        description: `Preparing ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB) for processing...`,
       });
 
-      setProcessingTitle('Converting and transcribing audio');
-      setProcessingProgress(30);
+      // For large files, update the processing title to set proper expectations
+      if (file.size > 20 * 1024 * 1024) {
+        setProcessingTitle('Preparing large file - this may take several minutes');
+        setProcessingProgress(10);
+        
+        toast({
+          title: "Large file detected",
+          description: "This file is quite large and may take several minutes to process. Please be patient.",
+        });
+      } else {
+        setProcessingTitle('Converting and preparing audio');
+        setProcessingProgress(20);
+      }
       
       console.log('Starting file processing:', {
         fileName: file.name,
         fileType: file.type,
-        fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+        fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+        timestamp: new Date().toISOString()
       });
       
       // When processing the file
@@ -95,15 +115,18 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         onClose();
       }, 1000);
     } catch (error: any) {
-      console.error('File processing error:', error);
+      console.error('File processing error:', error, {
+        stack: error.stack,
+        timestamp: new Date().toISOString()
+      });
       
       // Provide more specific error messages for common issues
       let errorMessage = error.message || 'An error occurred while processing the file.';
       
       if (errorMessage.includes('timeout') || errorMessage.includes('socket hang up')) {
-        errorMessage = 'The request timed out. The file may be too large or the server is busy. Try a shorter recording or compress the file.';
-      } else if (errorMessage.includes('Invalid request body format') || errorMessage.includes('JSON')) {
-        errorMessage = 'Communication error with the processing service. The file may be too large for the system to handle.';
+        errorMessage = 'The request timed out. The file may be too large for our system. Try compressing the file or splitting it into smaller segments.';
+      } else if (errorMessage.includes('Empty request body') || errorMessage.includes('Invalid request body format')) {
+        errorMessage = 'The system could not process your file due to size limitations. Please try a smaller file or compress this one.';
       } else if (errorMessage.includes('base64')) {
         errorMessage = 'The file format is not valid or could not be properly converted for processing.';
       }
@@ -161,6 +184,19 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
         </p>
         <p className="text-xs text-gray-400">MP3, WAV, MP4, MOV - Max 100MB</p>
       </div>
+      
+      {fileInfo && (
+        <div className="mt-2 w-full">
+          <p className="text-xs text-gray-500">
+            Processing: <span className="font-medium">{fileInfo.name}</span> ({fileInfo.size}, {fileInfo.type})
+          </p>
+          <p className="text-xs text-gray-400 mt-1">
+            {file.size > 20 * 1024 * 1024 ? 
+              "Large files take longer to process and will be split into chunks." : 
+              "Processing may take a few minutes."}
+          </p>
+        </div>
+      )}
       
       <ProcessingStatus 
         title={processingTitle}
