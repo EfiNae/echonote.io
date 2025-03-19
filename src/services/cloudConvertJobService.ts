@@ -5,22 +5,23 @@ import { supabase } from '@/integrations/supabase/client';
  * Sets up a new conversion job with CloudConvert API
  */
 export const setupCloudConvertJob = async (
-  base64File: string,
-  fileName: string,
-  fileType: string
+  file: File
 ): Promise<{
   jobId: string;
   uploadUrl: string;
   uploadFormData: Record<string, string>;
-  fileData: string;
 }> => {
-  console.log('Setting up CloudConvert job...');
+  console.log('Setting up CloudConvert job...', {
+    fileName: file.name,
+    fileType: file.type,
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+  });
   
   const { data: jobData, error: setupError } = await supabase.functions.invoke('convert-audio', {
     body: {
-      fileData: base64File,
-      fileName: fileName,
-      fileType: fileType
+      fileName: file.name,
+      fileType: file.type,
+      fileSize: file.size
     }
   });
 
@@ -42,8 +43,7 @@ export const setupCloudConvertJob = async (
   return {
     jobId: jobData.jobId,
     uploadUrl: jobData.uploadUrl,
-    uploadFormData: jobData.uploadFormData,
-    fileData: jobData.fileData
+    uploadFormData: jobData.uploadFormData
   };
 };
 

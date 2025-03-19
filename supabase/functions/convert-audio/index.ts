@@ -2,8 +2,6 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-// Use the native crypto module instead of the specific imports
-import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -34,23 +32,18 @@ serve(async (req) => {
       throw new Error('Invalid request body format');
     }
     
-    const { fileData, fileName, fileType } = body || {};
+    const { fileName, fileType, fileSize } = body || {};
     
-    if (!fileData) {
-      console.error('No file data provided in request');
-      throw new Error('No file data provided');
+    if (!fileName || !fileType) {
+      console.error('Missing file information in request');
+      throw new Error('File name and type are required');
     }
 
     console.log('Processing file conversion request:', {
-      fileName: fileName || 'unnamed',
-      fileType: fileType || 'unknown',
-      fileDataLength: fileData ? fileData.length : 0
+      fileName: fileName,
+      fileType: fileType,
+      fileSize: `${(fileSize / 1024 / 1024).toFixed(2)}MB`
     });
-
-    // Extract the base64 data if it includes the data URL prefix
-    const base64Data = fileData.includes('base64,') 
-      ? fileData.split('base64,')[1] 
-      : fileData;
 
     // Create a job using the CloudConvert REST API directly
     const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
@@ -93,7 +86,7 @@ serve(async (req) => {
     }
 
     const result = await response.json();
-    console.log('CloudConvert job created successfully:', result);
+    console.log('CloudConvert job created successfully:', result.data.id);
 
     // Get the upload task details
     const uploadTask = result.data.tasks.find((task: any) => task.name === 'upload-my-file');
@@ -106,10 +99,8 @@ serve(async (req) => {
         success: true,
         message: "CloudConvert job created successfully",
         jobId: result.data.id,
-        uploadTask: uploadTask,
         uploadUrl: uploadTask.result.form.url,
-        uploadFormData: uploadTask.result.form.parameters,
-        fileData: base64Data
+        uploadFormData: uploadTask.result.form.parameters
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

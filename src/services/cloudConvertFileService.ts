@@ -1,15 +1,16 @@
-import { blobToBase64 } from '@/utils/base64Utils';
-
 /**
  * Uploads a file to CloudConvert for processing
  */
 export const uploadToCloudConvert = async (
   uploadUrl: string,
   uploadFormData: Record<string, string>,
-  fileBlob: Blob,
-  fileName: string
+  file: File
 ): Promise<void> => {
-  console.log('Uploading to CloudConvert...');
+  console.log('Uploading to CloudConvert...', {
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+    fileName: file.name
+  });
+  
   const formData = new FormData();
   
   // Add all the parameters from the form first
@@ -17,8 +18,8 @@ export const uploadToCloudConvert = async (
     formData.append(key, value as string);
   }
   
-  // Add the file last
-  formData.append('file', fileBlob, fileName);
+  // Add the file directly
+  formData.append('file', file);
   
   const uploadResponse = await fetch(uploadUrl, {
     method: 'POST',
@@ -46,7 +47,7 @@ export const uploadToCloudConvert = async (
  */
 export const downloadConvertedFile = async (
   fileUrl: string
-): Promise<string> => {
+): Promise<Blob> => {
   console.log('Downloading converted file from:', fileUrl);
   
   // Download the converted file
@@ -55,18 +56,12 @@ export const downloadConvertedFile = async (
     throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
   }
   
-  // Convert to base64
+  // Return the blob directly
   const convertedBlob = await downloadResponse.blob();
-  let base64Data = await blobToBase64(convertedBlob);
-  
-  // Remove data URL prefix if present
-  if (base64Data.includes('base64,')) {
-    base64Data = base64Data.split('base64,')[1];
-  }
   
   console.log('File converted successfully:', {
-    processedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+    processedSize: `${(convertedBlob.size / 1024 / 1024).toFixed(2)}MB`,
   });
   
-  return base64Data;
+  return convertedBlob;
 };

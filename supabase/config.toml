@@ -20,3 +20,9 @@ verify_jwt = false
 
 [functions.trim-audio]
 verify_jwt = false
+
+[functions.start-trim-job]
+verify_jwt = false
+
+[functions.get-processed-segment]
+verify_jwt = false

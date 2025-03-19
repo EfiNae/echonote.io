@@ -1,7 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
-import { fileToBase64 } from '@/utils/base64Utils';
 import { calculateSegmentRanges, SEGMENT_LENGTH_SECONDS, formatTimeRange } from '@/utils/audioSplitter';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
@@ -39,15 +38,16 @@ export const processLongAudio = async (
       // Request segment trimming from CloudConvert
       console.log(`Requesting trim of segment ${i+1}: ${startTime}s to ${endTime}s`);
       
-      const base64File = await fileToBase64(file);
-      
+      // Invoke trim-audio function with file metadata and time range
       const { data: segmentData, error: segmentError } = await supabase.functions.invoke('trim-audio', {
         body: {
           fileName: file.name,
           fileType: file.type,
+          fileSize: file.size,
           startTime: startTime,
           endTime: endTime,
-          fileData: base64File
+          // Send the file directly as formData in the frontend
+          // The function will create a signed URL for CloudConvert
         }
       });
       
@@ -56,17 +56,78 @@ export const processLongAudio = async (
         throw segmentError;
       }
       
-      if (!segmentData?.processedBase64) {
-        console.error('No processed base64 data returned from trim-audio function');
+      if (!segmentData?.signedUrl) {
+        console.error('No signed URL returned from trim-audio function');
         throw new Error(`Failed to get segment ${i+1} data`);
+      }
+      
+      // Upload the file to the signed URL
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      // Use the signed URL to upload the file
+      const uploadResponse = await fetch(segmentData.signedUrl, {
+        method: 'PUT',
+        body: file
+      });
+      
+      if (!uploadResponse.ok) {
+        console.error('Error uploading file to signed URL:', await uploadResponse.text());
+        throw new Error(`Failed to upload segment ${i+1}`);
+      }
+      
+      // Start the trimming job and wait for completion
+      const { data: trimData, error: trimError } = await supabase.functions.invoke('start-trim-job', {
+        body: {
+          jobId: segmentData.jobId,
+          segmentId: i + 1,
+          startTime: startTime,
+          endTime: endTime
+        }
+      });
+      
+      if (trimError) {
+        console.error('Error starting trim job:', trimError);
+        throw trimError;
+      }
+      
+      // Poll for completion and get the processed audio
+      const { data: processedData, error: processedError } = await supabase.functions.invoke('get-processed-segment', {
+        body: {
+          jobId: segmentData.jobId
+        }
+      });
+      
+      if (processedError) {
+        console.error('Error getting processed segment:', processedError);
+        throw processedError;
       }
       
       // Transcribe the segment
       onSegmentProgress(i + 1, segmentRanges.length, 
         `Transcribing segment ${i + 1}/${segmentRanges.length} (${formatTimeRange(startTime)} - ${formatTimeRange(endTime)})`);
       
+      // Download the processed segment
+      const processedResponse = await fetch(processedData.downloadUrl);
+      if (!processedResponse.ok) {
+        throw new Error(`Failed to download processed segment ${i+1}`);
+      }
+      
+      const processedBlob = await processedResponse.blob();
+      
+      // Convert to base64 for transcription service
+      const reader = new FileReader();
+      const base64Promise = new Promise<string>((resolve) => {
+        reader.onloadend = () => {
+          const base64Audio = reader.result as string;
+          resolve(base64Audio.split(',')[1]);
+        };
+      });
+      reader.readAsDataURL(processedBlob);
+      const base64Audio = await base64Promise;
+      
       const segmentResult = await transcribeAudio(
-        segmentData.processedBase64, 
+        base64Audio, 
         profile, 
         'audio/mpeg',
         file.type
