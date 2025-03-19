@@ -39,21 +39,25 @@ export const processLongAudio = async (
       // Request segment trimming from CloudConvert
       console.log(`Requesting trim of segment ${i+1}: ${startTime}s to ${endTime}s`);
       
+      const base64File = await fileToBase64(file);
+      
       const { data: segmentData, error: segmentError } = await supabase.functions.invoke('trim-audio', {
         body: {
           fileName: file.name,
           fileType: file.type,
           startTime: startTime,
           endTime: endTime,
-          fileData: await fileToBase64(file)
+          fileData: base64File
         }
       });
       
       if (segmentError) {
+        console.error('Error from trim-audio function:', segmentError);
         throw segmentError;
       }
       
       if (!segmentData?.processedBase64) {
+        console.error('No processed base64 data returned from trim-audio function');
         throw new Error(`Failed to get segment ${i+1} data`);
       }
       
