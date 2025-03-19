@@ -6,17 +6,13 @@ export const createNote = async (
   profile: UserProfile,
   transcription: string,
   summary: string,
-  fileType: string,
-  language?: string,
-  isRTL: boolean = false
+  fileType: string
 ): Promise<void> => {
   console.log('Creating note', {
     userId: profile.id,
     fileType,
     transcriptionLength: transcription.length,
-    summaryLength: summary.length,
-    language: language || 'unknown',
-    isRTL
+    summaryLength: summary.length
   });
 
   try {
@@ -28,9 +24,7 @@ export const createNote = async (
         summary: summary,
         type: 'audio' as const,
         user_id: profile.id,
-        file_type: fileType,
-        language: language,
-        is_rtl: isRTL
+        file_type: fileType
       });
 
     if (error) {

@@ -48,8 +48,6 @@ export type Database = {
           file_path: string | null
           file_type: string | null
           id: string
-          is_rtl: boolean | null
-          language: string | null
           pinned: boolean | null
           summary: string | null
           summary_length: string | null
@@ -65,8 +63,6 @@ export type Database = {
           file_path?: string | null
           file_type?: string | null
           id?: string
-          is_rtl?: boolean | null
-          language?: string | null
           pinned?: boolean | null
           summary?: string | null
           summary_length?: string | null
@@ -82,8 +78,6 @@ export type Database = {
           file_path?: string | null
           file_type?: string | null
           id?: string
-          is_rtl?: boolean | null
-          language?: string | null
           pinned?: boolean | null
           summary?: string | null
           summary_length?: string | null

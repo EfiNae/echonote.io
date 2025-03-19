@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
@@ -6,7 +5,6 @@ import AudioRecorder from './notes/AudioRecorder';
 import FileUploader from './notes/FileUploader';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from "@/hooks/use-toast";
-import ProcessingStatus from './notes/ProcessingStatus';
 
 interface CreateNoteDialogProps {
   onClose: () => void;
@@ -17,9 +15,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
-  const [processingProgress, setProcessingProgress] = useState(0);
-  const [processingTitle, setProcessingTitle] = useState('');
-  const [processingError, setProcessingError] = useState<string | null>(null);
 
   const processRecording = async (audioUrl: string | null) => {
     console.log('processRecording started');
@@ -47,19 +42,12 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
     }
 
     setIsProcessing(true);
-    setProcessingError(null);
-    setProcessingTitle('Preparing recording');
-    setProcessingProgress(10);
-    
     try {
       console.log('Fetching audio data...');
       const audioResponse = await fetch(audioUrl);
       console.log('Audio fetch response status:', audioResponse.status);
       const audioBlob = await audioResponse.blob();
       console.log('Audio blob size:', audioBlob.size, 'bytes');
-      
-      setProcessingTitle('Converting audio data');
-      setProcessingProgress(30);
       
       const reader = new FileReader();
       const base64Promise = new Promise<string>((resolve) => {
@@ -78,9 +66,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
         description: "Your recording is being transcribed and summarized...",
       });
 
-      setProcessingTitle('Transcribing audio');
-      setProcessingProgress(50);
-      
       console.log('Calling transcribe-audio function');
 
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
@@ -94,9 +79,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
         throw error;
       }
 
-      setProcessingTitle('Generating summary');
-      setProcessingProgress(80);
-      
       console.log('Transcription response:', data);
 
       if (data?.transcription && data?.summary) {
@@ -116,9 +98,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
           throw noteError;
         }
 
-        setProcessingTitle('Note created successfully');
-        setProcessingProgress(100);
-        
         toast({
           title: "Note created!",
           description: "Your recording has been transcribed and summarized.",
@@ -128,17 +107,13 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
         if (onNoteCreated) {
           onNoteCreated();
         } else {
-          setTimeout(() => {
-            onClose();
-          }, 1000);
+          onClose();
         }
       } else {
         throw new Error('No transcription or summary received');
       }
     } catch (error: any) {
       console.error('Error in processRecording:', error);
-      setProcessingProgress(0);
-      setProcessingError(error.message || 'An unknown error occurred during processing');
       toast({
         variant: "destructive",
         title: "Error processing audio",
@@ -178,14 +153,13 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
               isRecording={false}
               onClose={onClose}
             />
-            
-            <ProcessingStatus 
-              title={processingTitle}
-              progress={processingProgress}
-              isVisible={(isProcessing && processingProgress > 0 && processingProgress < 100) || !!processingError}
-              error={processingError}
-            />
           </div>
+
+          {isProcessing && (
+            <div className="mt-4 text-center text-sm text-gray-500">
+              Processing your audio... This may take a moment.
+            </div>
+          )}
         </div>
       </div>
     </div>

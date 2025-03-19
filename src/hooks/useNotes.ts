@@ -9,7 +9,7 @@ export const useNotes = (selectedGroup: string) => {
     queryFn: async () => {
       let query = supabase
         .from('notes')
-        .select('id, title, created_at, summary, pinned, content, type, file_path, file_type, language, is_rtl')
+        .select('*')
         .order('created_at', { ascending: false });
 
       const { data, error } = await query;

@@ -1,235 +1,167 @@
 
-import React, { useState, useCallback, useEffect } from 'react';
-import { useDropzone } from 'react-dropzone';
-import { Paperclip, AlertCircle } from 'lucide-react';
+import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
-import { handleFileTranscription, MAX_FILE_SIZE } from '@/services/fileUploadService';
 import { UserProfile } from '@/types/notes';
-import ProcessingStatus from './ProcessingStatus';
+import FileUploaderButton from './FileUploaderButton';
+import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
+import { createNote } from '@/services/noteService';
 
 interface FileUploaderProps {
-  profile: UserProfile | undefined | null;
+  profile: UserProfile | null;
   isProcessing: boolean;
   isRecording: boolean;
   onClose: () => void;
 }
 
-const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRecording, onClose }) => {
+const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
   const { toast } = useToast();
-  const [uploadError, setUploadError] = useState<string | null>(null);
-  const [processingProgress, setProcessingProgress] = useState(0);
-  const [processingTitle, setProcessingTitle] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const [fileInfo, setFileInfo] = useState<{ name: string; size: string; type: string; sizeInMB: number } | null>(null);
+  const [processingStage, setProcessingStage] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
 
-  // Set up an event listener for chunked processing updates
-  useEffect(() => {
-    const handleProcessingUpdate = (event: CustomEvent) => {
-      const { currentChunk, totalChunks } = event.detail;
-      const progress = (currentChunk / totalChunks) * 100;
-      setProcessingProgress(progress);
-      setProcessingTitle(`Processing audio chunk ${currentChunk}/${totalChunks}`);
-    };
-
-    window.addEventListener('chunked-processing-update', handleProcessingUpdate as EventListener);
-    
-    return () => {
-      window.removeEventListener('chunked-processing-update', handleProcessingUpdate as EventListener);
-    };
-  }, []);
-
-  const processFile = async (file: File) => {
-    if (!profile) {
-      toast({
-        variant: "destructive",
-        title: "Profile not loaded",
-        description: "Please wait for your profile to load or try refreshing",
-      });
-      return;
-    }
-
+  const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
-      setUploadError(`File size exceeds the maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB.`);
       toast({
         variant: "destructive",
         title: "File too large",
-        description: `File size exceeds the maximum limit of ${MAX_FILE_SIZE / 1024 / 1024}MB.`,
+        description: `Maximum file size is ${Math.round(MAX_FILE_SIZE / 1024 / 1024)}MB. Your file is ${Math.round(file.size / 1024 / 1024)}MB`,
       });
-      return;
+      return false;
     }
 
-    try {
-      setIsUploading(true);
-      setUploadError(null);
-      setProcessingTitle('Preparing file for upload');
-      setProcessingProgress(5);
-      
-      // Calculate file size in MB for easier reference
-      const fileSizeInMB = file.size / 1024 / 1024;
-      
-      // Display file info to the user
-      setFileInfo({
-        name: file.name,
-        size: `${fileSizeInMB.toFixed(2)}MB`,
-        type: file.type,
-        sizeInMB: fileSizeInMB
-      });
-      
-      toast({
-        title: "File preparation",
-        description: `Preparing ${file.name} (${fileSizeInMB.toFixed(2)}MB) for processing...`,
-      });
-
-      // For large files, update the processing title to set proper expectations
-      if (fileSizeInMB > 20) {
-        setProcessingTitle('Preparing large file - this may take several minutes');
-        setProcessingProgress(10);
-        
-        // Provide more specific information based on file size
-        if (fileSizeInMB > 50) {
-          toast({
-            title: "Very large file detected",
-            description: "This file is extremely large and processing may take 10+ minutes. Please be patient.",
-          });
-        } else {
-          toast({
-            title: "Large file detected",
-            description: "This file is quite large and may take several minutes to process. Please be patient.",
-          });
-        }
-      } else {
-        setProcessingTitle('Converting and preparing audio');
-        setProcessingProgress(20);
-      }
-      
-      console.log('Starting file processing:', {
-        fileName: file.name,
-        fileType: file.type,
-        fileSize: `${fileSizeInMB.toFixed(2)}MB`,
-        timestamp: new Date().toISOString()
-      });
-      
-      // Estimate chunk count for UI feedback
-      let estimatedChunks = 1;
-      if (fileSizeInMB > 6 && fileSizeInMB <= 25) {
-        estimatedChunks = Math.ceil(fileSizeInMB / 4);
-      } else if (fileSizeInMB > 25) {
-        estimatedChunks = Math.min(Math.ceil(fileSizeInMB / 2.5), 8);
-      }
-      
-      if (estimatedChunks > 1) {
-        setProcessingTitle(`File will be processed in approximately ${estimatedChunks} chunks`);
-        setProcessingProgress(15);
-      }
-      
-      // Process the file
-      const { transcription, summary, language, isRTL } = await handleFileTranscription(
-        file,
-        profile
-      );
-
-      setProcessingProgress(100);
-      setProcessingTitle('Processing complete');
-      
-      toast({
-        title: "File processed",
-        description: "Your file has been transcribed and summarized.",
-      });
-      
-      setTimeout(() => {
-        onClose();
-      }, 1000);
-    } catch (error: any) {
-      console.error('File processing error:', error, {
-        stack: error.stack,
-        timestamp: new Date().toISOString()
-      });
-      
-      // Provide more specific error messages for common issues
-      let errorMessage = error.message || 'An error occurred while processing the file.';
-      
-      if (errorMessage.includes('timeout') || errorMessage.includes('socket hang up')) {
-        errorMessage = 'The request timed out. The file may be too large for our system. Try compressing the file or splitting it into smaller segments.';
-      } else if (errorMessage.includes('Empty request body') || errorMessage.includes('Invalid request body format')) {
-        errorMessage = 'The system could not process your file due to size limitations. Please try a smaller file or compress this one.';
-      } else if (errorMessage.includes('base64')) {
-        errorMessage = 'The file format is not valid or could not be properly converted for processing.';
-      }
-      
-      setUploadError(errorMessage);
-      setProcessingProgress(0);
-      
+    // Accept both audio and video files
+    const isAudioFile = file.type.startsWith('audio/');
+    const isVideoFile = file.type.startsWith('video/');
+    
+    if (!isAudioFile && !isVideoFile) {
       toast({
         variant: "destructive",
-        title: "Error processing file",
-        description: errorMessage,
+        title: "Invalid file type",
+        description: "Please upload an audio or video file",
       });
-    } finally {
-      setIsUploading(false);
+      return false;
     }
+
+    if (!profile?.user_type || !profile?.field) {
+      toast({
+        variant: "destructive",
+        title: "Profile incomplete",
+        description: "Please complete your profile before uploading files",
+      });
+      return false;
+    }
+
+    return true;
   };
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    const file = acceptedFiles[0];
-    if (file) {
-      await processFile(file);
-    }
-  }, [profile, toast, onClose]);
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file || !profile) return;
 
-  const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    onDrop,
-    multiple: false,
-    accept: {
-      'audio/*': ['.mp3', '.wav', '.ogg', '.flac', '.m4a'],
-      'video/*': ['.mp4', '.mov', '.webm']
-    },
-    maxSize: MAX_FILE_SIZE,
-    disabled: isProcessing || isRecording || isUploading
-  });
+    setErrorDetails(null);
+    setProcessingStage(null);
+    
+    console.log('File upload started:', {
+      name: file.name,
+      type: file.type,
+      size: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+    });
 
-  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files && files.length > 0) {
-      await processFile(files[0]);
+    if (!validateFile(file)) return;
+
+    setIsUploading(true);
+    
+    try {
+      // Provide clear feedback to user on current stage
+      setProcessingStage("Converting file to MP3...");
+      
+      toast({
+        title: "Processing file",
+        description: "Your file is being converted to MP3 format...",
+      });
+
+      try {
+        // Process the file
+        setProcessingStage("Transcribing audio...");
+        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
+        
+        setProcessingStage("Creating note...");
+        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+        
+        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
+        
+        setProcessingStage("Complete!");
+
+        toast({
+          title: "Note created!",
+          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
+        });
+
+        // Wait a moment to show the completion state before closing
+        setTimeout(() => {
+          onClose();
+        }, 1000);
+      } catch (error: any) {
+        console.error('Error processing file:', error);
+        
+        // Extract the detailed error message
+        let errorMessage = error.message || "An unexpected error occurred";
+        
+        // Try to extract more detailed error from nested structure if available
+        if (error.error?.message) {
+          errorMessage = error.error.message;
+        } else if (typeof error.error === 'string') {
+          errorMessage = error.error;
+        }
+        
+        setErrorDetails(errorMessage);
+        setProcessingStage("Error occurred");
+        
+        toast({
+          variant: "destructive",
+          title: "Error processing file",
+          description: "Check the detailed error message below for more information.",
+        });
+      }
+    } finally {
+      setIsUploading(false);
+      
+      // Clear the input so the user can select the same file again if needed
+      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+      if (fileInput) fileInput.value = '';
     }
   };
 
   return (
-    <div className="border rounded-md p-4 flex flex-col items-center justify-center bg-gray-50">
-      <div
-        {...getRootProps()}
-        className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-md cursor-pointer transition-colors ${
-          isDragActive ? 'border-primary-500 bg-primary-50' : 'border-gray-300 bg-white hover:bg-gray-100'
-        } ${isProcessing || isUploading ? 'opacity-50 cursor-not-allowed' : ''}`}
-      >
-        <input {...getInputProps()} onChange={handleFileChange} />
-        <Paperclip className="h-6 w-6 text-gray-400 mb-2" />
-        <p className="text-sm text-gray-500">
-          {isDragActive ? 'Drop the file here...' : 'Drag and drop a file, or click to select'}
-        </p>
-        <p className="text-xs text-gray-400">MP3, WAV, MP4, MOV - Max 100MB</p>
-      </div>
+    <div className="relative">
+      <FileUploaderButton
+        isDisabled={isProcessing || isRecording || isUploading}
+        isUploading={isUploading}
+        onClick={() => document.getElementById('file-upload')?.click()}
+      />
       
-      {fileInfo && (
-        <div className="mt-2 w-full">
-          <p className="text-sm text-gray-500">
-            Processing: <span className="font-medium">{fileInfo.name}</span> ({fileInfo.size}, {fileInfo.type})
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            {fileInfo.sizeInMB > 20 ? 
-              fileInfo.sizeInMB > 50 ?
-                "Very large files are split into chunks and may take 10+ minutes to process." :
-                "Large files are split into chunks and may take several minutes to process." : 
-              "Processing may take a few minutes."}
+      {processingStage && (
+        <div className="mt-2">
+          <p className="text-xs text-gray-500 mt-1 text-center">
+            {errorDetails ? 'Processing failed' : processingStage}
           </p>
         </div>
       )}
       
-      <ProcessingStatus 
-        title={processingTitle}
-        progress={processingProgress}
-        isVisible={(isUploading || processingProgress > 0) && processingProgress < 100}
-        error={uploadError}
+      {errorDetails && (
+        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
+          <p className="font-semibold">Error details:</p>
+          <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
+        </div>
+      )}
+      
+      <input
+        type="file"
+        id="file-upload"
+        accept="audio/*,video/*"
+        onChange={handleFileUpload}
+        className="hidden"
+        disabled={isProcessing || isRecording || isUploading}
       />
     </div>
   );
