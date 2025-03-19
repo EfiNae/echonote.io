@@ -6,7 +6,7 @@ import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, MAX_WHISPER_SIZE, MAX_AUDIO_DURATION, handleFileTranscription, getAudioDuration } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 import { Progress } from "@/components/ui/progress";
-import { AlertCircle, Clock } from "lucide-react";
+import { AlertCircle, Clock, Info } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 interface FileUploaderProps {
@@ -23,6 +23,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
+  const [showLongAudioWarning, setShowLongAudioWarning] = useState(false);
 
   const validateFile = async (file: File): Promise<boolean> => {
     if (file.size > MAX_FILE_SIZE) {
@@ -72,9 +73,10 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       
       // Show warning for long files
       if (duration > 1800) { // 30 minutes
+        setShowLongAudioWarning(true);
         toast({
           title: "Long audio detected",
-          description: `Your file is ${(duration/60).toFixed(1)} minutes long. Processing may take a while.`,
+          description: `Your file is ${(duration/60).toFixed(1)} minutes long. Processing may take several minutes.`,
         });
       }
     } catch (error) {
@@ -101,6 +103,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setProcessingStage(null);
     setProgress(0);
     setAudioDuration(null);
+    setShowLongAudioWarning(false);
     
     console.log('File upload started:', {
       name: file.name,
@@ -126,6 +129,15 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       // Step 2: Transcribing
       setProgress(30);
       setProcessingStage("Transcribing audio...");
+      
+      // For longer files, show a special message
+      if (audioDuration && audioDuration > 1800) { // > 30 minutes
+        toast({
+          title: "Processing longer audio",
+          description: "This may take several minutes. Please keep this window open.",
+        });
+      }
+      
       const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
       
       // Step 3: Creating note
@@ -160,6 +172,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         errorMessage = error.error;
       }
       
+      // Show a specific message for timeout errors
+      if (errorMessage.includes('timed out') || errorMessage.includes('timeout')) {
+        errorMessage = `Processing timed out. For audio files longer than 60 minutes, please try again or use a shorter recording. The system is optimized for recordings under 60 minutes.`;
+      }
+      
       setErrorDetails(errorMessage);
       setProcessingStage("Error occurred");
       setProgress(0);
@@ -191,6 +208,16 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           <Clock className="h-3 w-3" />
           <span>Duration: {(audioDuration / 60).toFixed(1)} minutes</span>
         </div>
+      )}
+      
+      {showLongAudioWarning && (
+        <Alert className="mt-2 bg-amber-50 border-amber-200">
+          <Info className="h-4 w-4 text-amber-500" />
+          <AlertTitle className="text-xs text-amber-700">Long audio file detected</AlertTitle>
+          <AlertDescription className="text-xs text-amber-600">
+            Processing files longer than 30 minutes may take several minutes. Please keep this window open.
+          </AlertDescription>
+        </Alert>
       )}
       
       {isUploading && (

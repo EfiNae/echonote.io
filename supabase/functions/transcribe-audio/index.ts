@@ -54,10 +54,11 @@ serve(async (req) => {
     }
 
     // Log compression results
-    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
+    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB, starting transcription at ${new Date().toISOString()}`);
 
     // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
+    console.log('This may take several minutes for longer audio files...');
     
     let whisperResult;
     try {
@@ -70,8 +71,9 @@ serve(async (req) => {
       // Check if the error might be related to audio duration
       const errorMsg = error.message || '';
       if (errorMsg.includes('duration') || errorMsg.includes('too long') || 
-          errorMsg.includes('Request timed out')) {
-        throw new Error(`The audio file appears to be too long for processing. Maximum duration is ${MAX_AUDIO_DURATION_SECONDS/60} minutes. Please upload a shorter recording.`);
+          errorMsg.includes('Request timed out') || errorMsg.includes('timed out') ||
+          errorMsg.includes('timeout')) {
+        throw new Error(`The audio file processing timed out. For files longer than 60 minutes, processing may take several minutes. Try again with a shorter recording or wait longer for processing to complete. Maximum duration is ${MAX_AUDIO_DURATION_SECONDS/60} minutes.`);
       }
       
       // Re-throw the original error if it's not a duration issue

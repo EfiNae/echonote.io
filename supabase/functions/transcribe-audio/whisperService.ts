@@ -4,6 +4,8 @@ import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/b
 
 const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')
 const MAX_AUDIO_DURATION_SECONDS = 14400; // 4 hours (Whisper API limit)
+// Increased timeout for longer audio processing (10 minutes = 600000ms)
+const WHISPER_API_TIMEOUT = 600000; 
 
 export interface WhisperResponse {
   text: string;
@@ -25,6 +27,9 @@ export async function transcribeWithWhisper(
     bytes[i] = binaryString.charCodeAt(i);
   }
 
+  // Log audio file size for debugging
+  console.log(`Processing audio file with size: ${bytes.length} bytes (${(bytes.length / 1024 / 1024).toFixed(2)}MB)`);
+
   // Create form data for the OpenAI API request
   const formData = new FormData();
   formData.append('file', new Blob([bytes], { type: fileType }), 'audio.mp3');
@@ -33,13 +38,14 @@ export async function transcribeWithWhisper(
   // Do NOT append 'language' parameter to enable auto-detection
   formData.append('temperature', '0.0'); // Lower temperature for more focused output
 
-  console.log('Sending request to OpenAI Whisper API for transcription with auto-language detection');
+  console.log(`Sending request to OpenAI Whisper API for transcription at ${new Date().toISOString()}`);
+  console.log(`Using timeout of ${WHISPER_API_TIMEOUT/1000} seconds for longer audio files`);
 
   let timeout: number | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeout = setTimeout(() => {
-      reject(new Error(`Whisper API request timed out after 5 minutes. Your audio file may exceed the ${MAX_AUDIO_DURATION_SECONDS/60} minute maximum duration.`));
-    }, 5 * 60 * 1000); // 5 minute timeout
+      reject(new Error(`Whisper API request timed out after ${WHISPER_API_TIMEOUT/60000} minutes. Your audio file may exceed the ${MAX_AUDIO_DURATION_SECONDS/60} minute maximum duration.`));
+    }, WHISPER_API_TIMEOUT); // Increased timeout for longer audio files
   });
 
   try {
@@ -51,12 +57,15 @@ export async function transcribeWithWhisper(
       body: formData
     });
 
+    // Add more detailed logging
+    console.log(`Whisper API request sent at ${new Date().toISOString()}, awaiting response...`);
+    
     // Race the fetch against the timeout
     const whisperResponse = await Promise.race([whisperPromise, timeoutPromise]);
 
     if (!whisperResponse.ok) {
       const errorText = await whisperResponse.text();
-      console.error('OpenAI Whisper API error:', errorText);
+      console.error(`OpenAI Whisper API error at ${new Date().toISOString()}:`, errorText);
       
       // Try to parse error as JSON for better error reporting
       try {
@@ -77,20 +86,23 @@ export async function transcribeWithWhisper(
       }
     }
 
+    console.log(`Whisper API response received at ${new Date().toISOString()}, processing JSON...`);
+
     const result = await whisperResponse.json();
     const detectedLanguage = result.language || 'unknown';
     
-    console.log(`Transcription successful, detected language: ${detectedLanguage}, text length: ${result.text.length}`);
+    console.log(`Transcription successful at ${new Date().toISOString()}, detected language: ${detectedLanguage}, text length: ${result.text.length}`);
     
     return {
       text: result.text,
       language: detectedLanguage
     };
   } catch (error) {
-    console.error('Error in transcribeWithWhisper:', error);
+    console.error(`Error in transcribeWithWhisper at ${new Date().toISOString()}:`, error);
     throw error;
   } finally {
     // Clear timeout to prevent memory leaks
     if (timeout) clearTimeout(timeout);
+    console.log(`Whisper transcription process completed at ${new Date().toISOString()}`);
   }
 }
