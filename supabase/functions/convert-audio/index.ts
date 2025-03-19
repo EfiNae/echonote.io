@@ -10,7 +10,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Direct CloudConvert URL
+// Direct CloudConvert URL - no parameter appending
 const CLOUDCONVERT_URL_BASE = 'https://s.cloudconvert.com/7e150783-1732-4747-823a-5a94d075a44a';
 
 serve(async (req) => {
@@ -50,11 +50,8 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Generate a unique ID for this conversion
-    const uniqueId = crypto.randomUUID();
-    
-    // Create direct conversion URL with parameters
-    const directUrl = `${CLOUDCONVERT_URL_BASE}?uuid=${uniqueId}`;
+    // Simply use the base URL directly without additional parameters
+    const directUrl = CLOUDCONVERT_URL_BASE;
     
     console.log('Using direct CloudConvert URL:', directUrl);
 
@@ -75,7 +72,7 @@ serve(async (req) => {
           })
         },
         fileData: base64Data,
-        jobId: uniqueId
+        jobId: crypto.randomUUID() // Still generate a unique ID for tracking
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

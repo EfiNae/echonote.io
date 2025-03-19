@@ -11,6 +11,7 @@ export const uploadToCloudConvert = async (
   fileName: string
 ): Promise<void> => {
   console.log('Uploading to CloudConvert direct URL...');
+  console.log('Upload URL:', uploadUrl);
   const formData = new FormData();
   
   // Add all the parameters from the form first
@@ -22,17 +23,21 @@ export const uploadToCloudConvert = async (
   formData.append('file', fileBlob, fileName);
   
   try {
+    // Log the form data keys being sent (not values for privacy)
+    const formDataKeys = [...formData.keys()];
+    console.log('Form data keys being sent:', formDataKeys);
+    
     const uploadResponse = await fetch(uploadUrl, {
       method: 'POST',
       body: formData,
-      // Don't include Content-Type header - let the browser set it with the boundary
+      // Do NOT set Content-Type header - browser will set it correctly with boundary
     });
     
     if (!uploadResponse.ok) {
-      let uploadErrorText = await uploadResponse.text();
+      let errorText = await uploadResponse.text();
       console.error('CloudConvert upload failed with status:', uploadResponse.status);
-      console.error('Response body:', uploadErrorText);
-      throw new Error(`CloudConvert upload failed: ${uploadResponse.statusText}`);
+      console.error('Response body:', errorText);
+      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}`);
     }
     
     console.log('File uploaded to CloudConvert successfully');

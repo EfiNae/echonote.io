@@ -58,7 +58,7 @@ export const checkCloudConvertJobStatus = async (
   const startTime = Date.now();
   let convertedFileUrl: string | null = null;
   
-  // Direct download URL based on job ID
+  // Direct download URL without parameters
   const directDownloadUrl = `https://s.cloudconvert.com/download/${jobId}`;
   console.log('Using direct download URL:', directDownloadUrl);
   
