@@ -191,7 +191,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
             Processing: <span className="font-medium">{fileInfo.name}</span> ({fileInfo.size}, {fileInfo.type})
           </p>
           <p className="text-xs text-gray-400 mt-1">
-            {file.size > 20 * 1024 * 1024 ? 
+            {fileInfo.size && parseFloat(fileInfo.size) > 20 ? 
               "Large files take longer to process and will be split into chunks." : 
               "Processing may take a few minutes."}
           </p>
