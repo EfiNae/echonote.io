@@ -1,7 +1,8 @@
+
 import { blobToBase64 } from '@/utils/base64Utils';
 
 /**
- * Uploads a file to CloudConvert for processing
+ * Uploads a file to CloudConvert for processing using the direct URL approach
  */
 export const uploadToCloudConvert = async (
   uploadUrl: string,
@@ -9,7 +10,7 @@ export const uploadToCloudConvert = async (
   fileBlob: Blob,
   fileName: string
 ): Promise<void> => {
-  console.log('Uploading to CloudConvert...');
+  console.log('Uploading to CloudConvert direct URL...');
   const formData = new FormData();
   
   // Add all the parameters from the form first

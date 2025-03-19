@@ -81,7 +81,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       });
 
       try {
-        // Process the file
+        // Process the file using direct CloudConvert URL approach
         setProcessingStage("Transcribing audio...");
         const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
         

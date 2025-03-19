@@ -4,12 +4,12 @@ import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvert
 import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
 
 /**
- * Converts an audio or video file to MP3 format using CloudConvert
+ * Converts an audio or video file to MP3 format using CloudConvert with direct URL
  */
 export const convertAudioFile = async (
   file: File
 ): Promise<{ processedBase64: string; processMimeType: string }> => {
-  console.log('Processing audio file through CloudConvert:', {
+  console.log('Processing audio file through CloudConvert direct URL:', {
     fileName: file.name,
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
@@ -19,16 +19,16 @@ export const convertAudioFile = async (
   const base64File = await fileToBase64(file);
   
   try {
-    // Setup CloudConvert job
+    // Setup CloudConvert job using direct URL approach
     const { jobId, uploadUrl, uploadFormData, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
     // Create file blob from base64
     const fileBlob = base64ToBlob(fileData, file.type);
     
-    // Upload to CloudConvert
+    // Upload to CloudConvert direct URL
     await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
-    // Check job status and get result URL
+    // Check job status and get download URL (direct approach)
     const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
     
     // Download and process the converted file

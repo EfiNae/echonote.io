@@ -10,10 +10,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert configuration
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
-
-console.log('CloudConvert API Key present:', !!CLOUDCONVERT_API_KEY);
+// Direct CloudConvert URL
+const CLOUDCONVERT_URL_BASE = 'https://s.cloudconvert.com/7e150783-1732-4747-823a-5a94d075a44a';
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -52,64 +50,32 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Create a job using the CloudConvert REST API directly
-    const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
-    console.log('Creating job directly with CloudConvert API');
-
-    // Enhanced audio compression settings for significant file size reduction
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
-      },
-      body: JSON.stringify({
-        tasks: {
-          'upload-my-file': {
-            operation: 'import/upload'
-          },
-          'convert-my-file': {
-            operation: 'convert',
-            input: 'upload-my-file',
-            output_format: 'mp3',
-            audio_codec: 'mp3',
-            audio_bitrate: 64,        // Reduced to 64kbps
-            audio_channels: 1,         // Convert to mono
-            audio_frequency: 22050,    // Lower sample rate
-            normalize: true            // Normalize audio levels
-          },
-          'export-my-file': {
-            operation: 'export/url',
-            input: 'convert-my-file'
-          }
-        }
-      })
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('CloudConvert job creation error:', errorText);
-      throw new Error(`CloudConvert job creation failed: ${errorText}`);
-    }
-
-    const result = await response.json();
-    console.log('CloudConvert job created successfully:', result);
-
-    // Get the upload task details
-    const uploadTask = result.data.tasks.find((task: any) => task.name === 'upload-my-file');
-    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-      throw new Error('No upload form found in CloudConvert response');
-    }
+    // Generate a unique ID for this conversion
+    const uniqueId = crypto.randomUUID();
+    
+    // Create direct conversion URL with parameters
+    const directUrl = `${CLOUDCONVERT_URL_BASE}/${uniqueId}`;
+    
+    console.log('Using direct CloudConvert URL:', directUrl);
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "CloudConvert job created successfully",
-        jobId: result.data.id,
-        uploadTask: uploadTask,
-        uploadUrl: uploadTask.result.form.url,
-        uploadFormData: uploadTask.result.form.parameters,
-        fileData: base64Data
+        message: "CloudConvert URL created successfully",
+        uploadUrl: directUrl,
+        uploadFormData: {
+          input: "upload",
+          outputformat: "mp3",
+          converteroptions: JSON.stringify({
+            audio_codec: "mp3",
+            audio_bitrate: 64,
+            audio_channels: 1,
+            audio_frequency: 22050,
+            normalize: true
+          })
+        },
+        fileData: base64Data,
+        jobId: uniqueId
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
@@ -119,7 +85,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: error.message || 'Unknown error'
+        error: `CloudConvert URL creation failed: ${error.message || 'Unknown error'}`,
+        timestamp: new Date().toISOString()
       }),
       { 
         status: 500, 
