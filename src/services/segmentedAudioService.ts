@@ -4,6 +4,7 @@ import { UserProfile } from '@/types/notes';
 import { calculateSegmentRanges, SEGMENT_LENGTH_SECONDS, formatTimeRange } from '@/utils/audioSplitter';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
+import { blobToBase64 } from '@/utils/base64Utils';
 
 interface SegmentResult {
   transcription: string;
@@ -38,69 +39,79 @@ export const processLongAudio = async (
       // Request segment trimming from CloudConvert
       console.log(`Requesting trim of segment ${i+1}: ${startTime}s to ${endTime}s`);
       
-      // Invoke trim-audio function with file metadata and time range
-      const { data: segmentData, error: segmentError } = await supabase.functions.invoke('trim-audio', {
+      // Invoke trim-audio function to set up the trimming job
+      const { data: trimData, error: trimError } = await supabase.functions.invoke('trim-audio', {
         body: {
           fileName: file.name,
           fileType: file.type,
           fileSize: file.size,
-          startTime: startTime,
-          endTime: endTime,
-          // Send the file directly as formData in the frontend
-          // The function will create a signed URL for CloudConvert
-        }
-      });
-      
-      if (segmentError) {
-        console.error('Error from trim-audio function:', segmentError);
-        throw segmentError;
-      }
-      
-      if (!segmentData?.signedUrl) {
-        console.error('No signed URL returned from trim-audio function');
-        throw new Error(`Failed to get segment ${i+1} data`);
-      }
-      
-      // Upload the file to the signed URL
-      const formData = new FormData();
-      formData.append('file', file);
-      
-      // Use the signed URL to upload the file
-      const uploadResponse = await fetch(segmentData.signedUrl, {
-        method: 'PUT',
-        body: file
-      });
-      
-      if (!uploadResponse.ok) {
-        console.error('Error uploading file to signed URL:', await uploadResponse.text());
-        throw new Error(`Failed to upload segment ${i+1}`);
-      }
-      
-      // Start the trimming job and wait for completion
-      const { data: trimData, error: trimError } = await supabase.functions.invoke('start-trim-job', {
-        body: {
-          jobId: segmentData.jobId,
-          segmentId: i + 1,
           startTime: startTime,
           endTime: endTime
         }
       });
       
       if (trimError) {
-        console.error('Error starting trim job:', trimError);
+        console.error('Error from trim-audio function:', trimError);
         throw trimError;
+      }
+      
+      if (!trimData?.uploadUrl || !trimData?.uploadFormData || !trimData?.jobId) {
+        console.error('Invalid response from trim-audio function:', trimData);
+        throw new Error(`Failed to get segment ${i+1} data`);
+      }
+      
+      // Upload the file directly to CloudConvert
+      const formData = new FormData();
+      
+      // Add all form parameters
+      for (const [key, value] of Object.entries(trimData.uploadFormData)) {
+        formData.append(key, value as string);
+      }
+      
+      // Add the file
+      formData.append('file', file);
+      
+      // Upload to CloudConvert
+      const uploadResponse = await fetch(trimData.uploadUrl, {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (!uploadResponse.ok) {
+        console.error('Error uploading file to CloudConvert:', await uploadResponse.text());
+        throw new Error(`Failed to upload segment ${i+1}`);
+      }
+      
+      // Start the trimming job
+      const { data: startJobData, error: startJobError } = await supabase.functions.invoke('start-trim-job', {
+        body: {
+          jobId: trimData.jobId,
+          segmentId: i + 1,
+          startTime: startTime,
+          endTime: endTime
+        }
+      });
+      
+      if (startJobError) {
+        console.error('Error starting trim job:', startJobError);
+        throw startJobError;
       }
       
       // Poll for completion and get the processed audio
       const { data: processedData, error: processedError } = await supabase.functions.invoke('get-processed-segment', {
         body: {
-          jobId: segmentData.jobId
+          jobId: trimData.jobId
         }
       });
       
       if (processedError) {
         console.error('Error getting processed segment:', processedError);
         throw processedError;
+      }
+      
+      if (!processedData?.downloadUrl) {
+        console.error('No download URL returned:', processedData);
+        throw new Error(`Failed to get download URL for segment ${i+1}`);
       }
       
       // Transcribe the segment
@@ -116,18 +127,10 @@ export const processLongAudio = async (
       const processedBlob = await processedResponse.blob();
       
       // Convert to base64 for transcription service
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve) => {
-        reader.onloadend = () => {
-          const base64Audio = reader.result as string;
-          resolve(base64Audio.split(',')[1]);
-        };
-      });
-      reader.readAsDataURL(processedBlob);
-      const base64Audio = await base64Promise;
+      const base64Data = await blobToBase64(processedBlob);
       
       const segmentResult = await transcribeAudio(
-        base64Audio, 
+        base64Data.split(',')[1], // Remove the data URL prefix
         profile, 
         'audio/mpeg',
         file.type

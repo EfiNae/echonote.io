@@ -110,7 +110,7 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         message: "Audio segment job created successfully",
-        jobId: result.data.jobId,
+        jobId: result.data.id,
         uploadUrl: uploadTask.result.form.url,
         uploadFormData: uploadTask.result.form.parameters,
         segmentInfo: {
