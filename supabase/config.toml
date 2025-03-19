@@ -2,7 +2,8 @@
 [functions]
 [functions.transcribe-audio]
 verify_jwt = false
-timeout_seconds = 600
+# Changed from timeout_seconds to use the correct property name for timeout configuration
+timeout = 600
 
 [functions.get-recording]
 verify_jwt = false
