@@ -20,7 +20,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
   const [processingProgress, setProcessingProgress] = useState(0);
   const [processingTitle, setProcessingTitle] = useState('');
   const [isUploading, setIsUploading] = useState(false);
-  const [fileInfo, setFileInfo] = useState<{ name: string; size: string; type: string } | null>(null);
+  const [fileInfo, setFileInfo] = useState<{ name: string; size: string; type: string; sizeInMB: number } | null>(null);
 
   // Set up an event listener for chunked processing updates
   useEffect(() => {
@@ -64,27 +64,39 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       setProcessingTitle('Preparing file for upload');
       setProcessingProgress(5);
       
+      // Calculate file size in MB for easier reference
+      const fileSizeInMB = file.size / 1024 / 1024;
+      
       // Display file info to the user
       setFileInfo({
         name: file.name,
-        size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
-        type: file.type
+        size: `${fileSizeInMB.toFixed(2)}MB`,
+        type: file.type,
+        sizeInMB: fileSizeInMB
       });
       
       toast({
         title: "File preparation",
-        description: `Preparing ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB) for processing...`,
+        description: `Preparing ${file.name} (${fileSizeInMB.toFixed(2)}MB) for processing...`,
       });
 
       // For large files, update the processing title to set proper expectations
-      if (file.size > 20 * 1024 * 1024) {
+      if (fileSizeInMB > 20) {
         setProcessingTitle('Preparing large file - this may take several minutes');
         setProcessingProgress(10);
         
-        toast({
-          title: "Large file detected",
-          description: "This file is quite large and may take several minutes to process. Please be patient.",
-        });
+        // Provide more specific information based on file size
+        if (fileSizeInMB > 50) {
+          toast({
+            title: "Very large file detected",
+            description: "This file is extremely large and processing may take 10+ minutes. Please be patient.",
+          });
+        } else {
+          toast({
+            title: "Large file detected",
+            description: "This file is quite large and may take several minutes to process. Please be patient.",
+          });
+        }
       } else {
         setProcessingTitle('Converting and preparing audio');
         setProcessingProgress(20);
@@ -93,11 +105,24 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       console.log('Starting file processing:', {
         fileName: file.name,
         fileType: file.type,
-        fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+        fileSize: `${fileSizeInMB.toFixed(2)}MB`,
         timestamp: new Date().toISOString()
       });
       
-      // When processing the file
+      // Estimate chunk count for UI feedback
+      let estimatedChunks = 1;
+      if (fileSizeInMB > 6 && fileSizeInMB <= 25) {
+        estimatedChunks = Math.ceil(fileSizeInMB / 4);
+      } else if (fileSizeInMB > 25) {
+        estimatedChunks = Math.min(Math.ceil(fileSizeInMB / 2.5), 8);
+      }
+      
+      if (estimatedChunks > 1) {
+        setProcessingTitle(`File will be processed in approximately ${estimatedChunks} chunks`);
+        setProcessingProgress(15);
+      }
+      
+      // Process the file
       const { transcription, summary, language, isRTL } = await handleFileTranscription(
         file,
         profile
@@ -187,12 +212,14 @@ const FileUploader: React.FC<FileUploaderProps> = ({ profile, isProcessing, isRe
       
       {fileInfo && (
         <div className="mt-2 w-full">
-          <p className="text-xs text-gray-500">
+          <p className="text-sm text-gray-500">
             Processing: <span className="font-medium">{fileInfo.name}</span> ({fileInfo.size}, {fileInfo.type})
           </p>
           <p className="text-xs text-gray-400 mt-1">
-            {fileInfo.size && parseFloat(fileInfo.size) > 20 ? 
-              "Large files take longer to process and will be split into chunks." : 
+            {fileInfo.sizeInMB > 20 ? 
+              fileInfo.sizeInMB > 50 ?
+                "Very large files are split into chunks and may take 10+ minutes to process." :
+                "Large files are split into chunks and may take several minutes to process." : 
               "Processing may take a few minutes."}
           </p>
         </div>

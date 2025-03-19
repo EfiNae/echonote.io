@@ -72,12 +72,52 @@ serve(async (req) => {
     
     // Parse request body with better error handling
     let body;
-    let rawText;
+    let rawText = '';
     
     try {
-      // Check if the request body is empty or too large
-      rawText = await req.text();
+      // First check if we can read the request body
+      try {
+        // Try to read the request body as a stream first
+        const reader = req.body?.getReader();
+        if (!reader) {
+          throw new Error('Request body is empty or not readable');
+        }
+        
+        const chunks: Uint8Array[] = [];
+        let totalSize = 0;
+        
+        // Read the stream in chunks
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          chunks.push(value);
+          totalSize += value.length;
+          
+          // Safety check - don't read more than 50MB to prevent memory issues
+          if (totalSize > 50 * 1024 * 1024) {
+            console.error('Request body too large, stopping read at 50MB');
+            break;
+          }
+        }
+        
+        // Combine chunks
+        const entireBody = new Uint8Array(totalSize);
+        let position = 0;
+        for (const chunk of chunks) {
+          entireBody.set(chunk, position);
+          position += chunk.length;
+        }
+        
+        // Convert to text
+        rawText = new TextDecoder().decode(entireBody);
+        console.log(`Successfully read request body, length: ${rawText.length}`);
+      } catch (streamError) {
+        console.error('Error reading request body stream:', streamError);
+        throw new Error(`Failed to read request body: ${streamError.message}`);
+      }
       
+      // Check if the request body is empty
       if (!rawText || rawText.trim() === '') {
         console.error('Request body is empty');
         throw new Error('Empty request body');
@@ -91,11 +131,13 @@ serve(async (req) => {
         console.log('Request body successfully parsed as JSON');
       } catch (parseError) {
         console.error('JSON parse error:', parseError);
+        
         // If the parse error is due to the large size, log that specifically
         if (rawText.length > 6 * 1024 * 1024) { // > 6MB
           console.error('Request body is too large, likely exceeding payload limits');
           throw new Error('Request body exceeds size limits. Please use chunked processing.');
         }
+        
         // Log a sample of the body text to diagnose the issue
         console.error('Body text sample (first 100 chars):', rawText.substring(0, 100));
         throw new Error(`Failed to parse JSON: ${parseError.message}`);

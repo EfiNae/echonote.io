@@ -6,8 +6,8 @@
  */
 export const splitAudioFile = async (
   base64Audio: string,
-  maxChunkSize: number = 3 * 1024 * 1024, // Default to 3MB chunks for safety
-  overlap: number = 500000 // Overlap in bytes to ensure no speech is cut at boundaries
+  maxChunkSize: number = 4 * 1024 * 1024, // Increased to 4MB chunks for better efficiency
+  overlap: number = 300000 // Reduced overlap to 300KB - still sufficient for continuity
 ): Promise<string[]> => {
   console.log(`Splitting audio file of size ${Math.round(base64Audio.length * 0.75 / 1024 / 1024)}MB into chunks of max ${Math.round(maxChunkSize / 1024 / 1024)}MB`);
   
@@ -29,24 +29,25 @@ export const splitAudioFile = async (
     return [cleanBase64];
   }
   
+  // Calculate optimal number of chunks based on file size
+  const estimatedSizeBytes = cleanBase64.length * 0.75;
+  const idealChunks = Math.min(
+    Math.ceil(estimatedSizeBytes / maxChunkSize),
+    8 // Cap max chunks at 8 to prevent excessive processing
+  );
+  
+  // Recalculate chunk size based on ideal number of chunks
+  const adjustedChunkSize = Math.ceil(estimatedSizeBytes / idealChunks) + overlap;
+  console.log(`Optimizing to use ${idealChunks} chunks of approximately ${Math.round(adjustedChunkSize / 1024 / 1024)}MB each`);
+  
   // Calculate effective chunk size accounting for overlap
-  const effectiveChunkSize = maxChunkSize - overlap;
+  const effectiveChunkSize = adjustedChunkSize - overlap;
   
   // Base64 chunks must be multiples of 4 characters to maintain valid encoding
   const chunks: string[] = [];
   let position = 0;
   
-  // For extra large files, use smaller chunks to avoid timeouts
-  const isExtraLarge = cleanBase64.length * 0.75 > 50 * 1024 * 1024; // Over 50MB
-  const adjustedChunkSize = isExtraLarge ? 
-    Math.min(maxChunkSize, 2 * 1024 * 1024) : // Use 2MB chunks for very large files
-    maxChunkSize;
-  
-  if (isExtraLarge) {
-    console.log(`Extra large file detected (${Math.round(cleanBase64.length * 0.75 / 1024 / 1024)}MB), using smaller chunks of ${Math.round(adjustedChunkSize / 1024 / 1024)}MB`);
-  }
-  
-  console.log(`Creating approximately ${Math.ceil(cleanBase64.length * 0.75 / effectiveChunkSize)} chunks...`);
+  console.log(`Creating approximately ${idealChunks} chunks...`);
   
   while (position < cleanBase64.length) {
     // Calculate where this chunk should end based on the effective chunk size

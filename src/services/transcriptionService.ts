@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 import { splitAudioFile } from './audioSplittingService';
@@ -93,15 +92,25 @@ export const transcribeAudio = async (
       isValidLength: processedBase64.length % 4 === 0
     });
 
-    // For any file over 4MB, use the chunked approach regardless of total size
-    // This ensures we don't hit Supabase Edge Function payload limits
-    if (processedBase64.length > MAX_PAYLOAD_SIZE) {
-      console.log(`Audio data exceeds recommended payload size (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB), using chunked approach`);
+    // Check file size and determine approach
+    const estimatedSize = processedBase64.length * 0.75;
+    console.log(`Estimated file size: ${(estimatedSize / 1024 / 1024).toFixed(2)}MB`);
+    
+    // For smaller files (under 6MB), use the standard approach
+    if (estimatedSize <= 6 * 1024 * 1024) {
+      console.log('Using standard transcription for smaller file');
+      return await transcribeSmallAudio(processedBase64, processMimeType, originalMimeType);
+    }
+    
+    // For medium files (6-25MB), use chunked approach with larger chunks
+    if (estimatedSize <= 25 * 1024 * 1024) {
+      console.log('Using optimized chunking for medium-sized file');
       return await transcribeLargeAudio(processedBase64, processMimeType, originalMimeType);
     }
     
-    // For smaller files, use the standard transcription process
-    return await transcribeSmallAudio(processedBase64, processMimeType, originalMimeType);
+    // For very large files (>25MB), use more aggressive chunking
+    console.log('Using aggressive chunking for very large file');
+    return await transcribeVeryLargeAudio(processedBase64, processMimeType, originalMimeType);
   } catch (error: any) {
     console.error('Error in transcription step:', error);
     throw new Error(`Transcription failed: ${error.message || 'Unknown error'}`);
@@ -161,21 +170,21 @@ const transcribeSmallAudio = async (
 };
 
 /**
- * Chunked transcription process for files over payload size limit with improved chunking
+ * Chunked transcription process for medium-sized files (6-25MB)
  */
 const transcribeLargeAudio = async (
   processedBase64: string,
   processMimeType: string,
   originalMimeType: string
 ): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
-  // Calculate optimal chunk size based on the Edge Function's payload limit
-  const OPTIMAL_CHUNK_SIZE = 3 * 1024 * 1024; // 3MB per chunk (for safety)
+  // Use larger chunks for medium files (4MB per chunk)
+  const OPTIMAL_CHUNK_SIZE = 4 * 1024 * 1024;
   
-  // Split the audio into chunks
-  console.log(`Splitting large audio file into smaller chunks for processing (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB total)`);
+  // Split the audio into chunks with the optimized algorithm
+  console.log(`Splitting medium-sized audio file into chunks for processing (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB total)`);
   const chunks = await splitAudioFile(processedBase64, OPTIMAL_CHUNK_SIZE);
   
-  console.log(`Processing large audio file in ${chunks.length} chunks`);
+  console.log(`Processing audio in ${chunks.length} chunks (optimized)`);
   
   let allTranscriptions: string[] = [];
   let detectedLanguage: string | undefined;
@@ -258,6 +267,119 @@ const transcribeLargeAudio = async (
   }
   
   console.log('Large file processing complete', {
+    totalChunks: chunks.length,
+    transcriptionLength: completeTranscription.length,
+    summaryLength: summaryData.summary.length,
+    language: detectedLanguage || 'unknown'
+  });
+  
+  return {
+    transcription: completeTranscription,
+    summary: summaryData.summary,
+    language: detectedLanguage,
+    isRTL: isRTL
+  };
+};
+
+/**
+ * More aggressive chunking for very large files (>25MB)
+ */
+const transcribeVeryLargeAudio = async (
+  processedBase64: string,
+  processMimeType: string,
+  originalMimeType: string
+): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
+  // Use smaller chunks for very large files to ensure processing success
+  const SMALL_CHUNK_SIZE = 2.5 * 1024 * 1024;
+  
+  // Split the audio into smaller chunks
+  console.log(`Splitting very large audio file into smaller chunks (${(processedBase64.length / 1024 / 1024).toFixed(2)}MB total)`);
+  const chunks = await splitAudioFile(processedBase64, SMALL_CHUNK_SIZE, 200000);
+  
+  console.log(`Processing very large audio in ${chunks.length} chunks`);
+  
+  // Use the same processing logic as the medium files but with smaller chunks
+  let allTranscriptions: string[] = [];
+  let detectedLanguage: string | undefined;
+  let isRTL = false;
+  
+  // Process each chunk with a more robust approach
+  for (let i = 0; i < chunks.length; i++) {
+    // Update progress tracking
+    const progressData = {
+      currentChunk: i + 1,
+      totalChunks: chunks.length
+    };
+    
+    localStorage.setItem('chunkedProcessingStatus', JSON.stringify(progressData));
+    
+    const updateEvent = new CustomEvent('chunked-processing-update', {
+      detail: progressData
+    });
+    window.dispatchEvent(updateEvent);
+    
+    console.log(`Processing chunk ${i + 1} of ${chunks.length}, size: ${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`);
+    
+    // More aggressive retry for very large files
+    const { data, error } = await callWithRetry('transcribe-audio', {
+      audioData: chunks[i],
+      fileType: processMimeType,
+      originalMimeType: originalMimeType,
+      estimatedSize: `${(chunks[i].length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+      isChunked: true,
+      chunkInfo: {
+        index: i,
+        total: chunks.length
+      }
+    }, 5, 5000); // 5 retries with longer initial delay for reliability
+    
+    if (error) {
+      console.error(`Error processing chunk ${i + 1}:`, error);
+      throw error;
+    }
+    
+    if (!data?.transcription) {
+      console.error(`Invalid response for chunk ${i + 1}:`, data);
+      throw new Error(`No transcription received for chunk ${i + 1}`);
+    }
+    
+    allTranscriptions.push(data.transcription);
+    
+    // Use the first chunk's language detection
+    if (i === 0 && data.language) {
+      detectedLanguage = data.language;
+      isRTL = !!data.isRTL;
+    }
+    
+    console.log(`Completed chunk ${i + 1}, transcription length: ${data.transcription.length}`);
+  }
+  
+  // Clean up localStorage
+  localStorage.removeItem('chunkedProcessingStatus');
+  
+  // Combine and process summary as with medium files
+  const completeTranscription = allTranscriptions.join('\n\n');
+  console.log(`Combined transcription complete, total length: ${completeTranscription.length}`);
+  
+  // Generate summary
+  const { data: summaryData, error: summaryError } = await callWithRetry('transcribe-audio', {
+    transcriptionOnly: completeTranscription,
+    detectedLanguage: detectedLanguage,
+    isRTL: isRTL,
+    generateSummaryOnly: true
+  }, 5, 5000);
+  
+  if (summaryError) {
+    console.error('Summary generation error:', summaryError);
+    throw summaryError;
+  }
+  
+  if (!summaryData?.summary) {
+    console.error('Invalid response from summary service:', summaryData);
+    throw new Error('No summary received from service');
+  }
+  
+  console.log('Very large file processing complete', {
     totalChunks: chunks.length,
     transcriptionLength: completeTranscription.length,
     summaryLength: summaryData.summary.length,
