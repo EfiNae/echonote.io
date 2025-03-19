@@ -43,75 +43,25 @@ serve(async (req) => {
       fileSize: `${(fileSize / 1024 / 1024).toFixed(2)}MB`
     });
 
-    // Verify API key exists
-    if (!CLOUDCONVERT_API_KEY) {
-      console.error('CloudConvert API key is missing or invalid');
-      throw new Error('CloudConvert API key is not configured');
-    }
-
-    // Create a job using the CloudConvert REST API directly
-    const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
-    console.log('Creating job directly with CloudConvert API');
-
+    // Generate a simple conversion URL using the CloudConvert URL format
     try {
-      // Enhanced audio compression settings for significant file size reduction
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
-        },
-        body: JSON.stringify({
-          tasks: {
-            'upload-my-file': {
-              operation: 'import/upload'
-            },
-            'convert-my-file': {
-              operation: 'convert',
-              input: 'upload-my-file',
-              output_format: 'mp3',
-              audio_codec: 'mp3',
-              audio_bitrate: 32,        // Reduced to 32kbps for extreme compression
-              audio_channels: 1,         // Convert to mono
-              audio_frequency: 16000,    // Further reduced sample rate that works well with Whisper
-              normalize: true            // Normalize audio levels
-            },
-            'export-my-file': {
-              operation: 'export/url',
-              input: 'convert-my-file'
-            }
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('CloudConvert job creation error:', errorText);
-        throw new Error(`CloudConvert job creation failed: ${response.status} ${errorText}`);
-      }
-
-      const result = await response.json();
-      console.log('CloudConvert job created successfully:', result.data.id);
-
-      // Get the upload task details
-      const uploadTask = result.data.tasks.find((task: any) => task.name === 'upload-my-file');
-      if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-        throw new Error('No upload form found in CloudConvert response');
-      }
+      // Instead of using the API to create a job, generate a direct conversion URL
+      // This URL will allow for direct uploading to CloudConvert
+      const directUrl = `https://s.cloudconvert.com/${CLOUDCONVERT_API_KEY}`; 
+      
+      console.log('Generated direct CloudConvert URL');
 
       return new Response(
         JSON.stringify({
           success: true,
-          message: "CloudConvert job created successfully",
-          jobId: result.data.id,
-          uploadUrl: uploadTask.result.form.url,
-          uploadFormData: uploadTask.result.form.parameters
+          message: "Direct CloudConvert URL generated",
+          directUrl: directUrl
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     } catch (fetchError) {
-      console.error('Error making request to CloudConvert:', fetchError);
-      throw new Error(`CloudConvert API error: ${fetchError.message}`);
+      console.error('Error generating CloudConvert URL:', fetchError);
+      throw new Error(`CloudConvert URL error: ${fetchError.message}`);
     }
     
   } catch (error) {

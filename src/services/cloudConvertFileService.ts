@@ -1,32 +1,25 @@
+
 /**
- * Uploads a file to CloudConvert for processing
+ * Uploads a file directly to CloudConvert for processing
  */
 export const uploadToCloudConvert = async (
-  uploadUrl: string,
-  uploadFormData: Record<string, string>,
+  directUrl: string,
   file: File
-): Promise<void> => {
-  console.log('Uploading to CloudConvert...', {
+): Promise<string> => {
+  console.log('Uploading to CloudConvert directly...', {
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
     fileName: file.name
   });
   
   const formData = new FormData();
-  
-  // Add all the parameters from the form first
-  for (const [key, value] of Object.entries(uploadFormData)) {
-    formData.append(key, value as string);
-  }
-  
-  // Add the file directly
   formData.append('file', file);
   
-  const uploadResponse = await fetch(uploadUrl, {
+  const uploadResponse = await fetch(directUrl, {
     method: 'POST',
     body: formData
   });
   
-  if (!uploadResponse.ok) {
+  if (!uploadResponse.ok && !uploadResponse.redirected) {
     let uploadErrorText = await uploadResponse.text();
     try {
       // Try to parse as JSON for better error reporting
@@ -39,7 +32,21 @@ export const uploadToCloudConvert = async (
     throw new Error(`CloudConvert upload failed: ${uploadErrorText}`);
   }
   
-  console.log('File uploaded to CloudConvert successfully');
+  // If redirected, the response URL is the download URL
+  if (uploadResponse.redirected) {
+    console.log('File uploaded and converted, result URL:', uploadResponse.url);
+    return uploadResponse.url;
+  }
+  
+  // Try to extract download URL from response
+  const responseText = await uploadResponse.text();
+  const urlMatch = responseText.match(/https:\/\/storage\.cloudconvert\.com\/[^"'\s]+/);
+  if (urlMatch && urlMatch[0]) {
+    console.log('Extracted download URL:', urlMatch[0]);
+    return urlMatch[0];
+  }
+  
+  throw new Error('Could not extract file URL from CloudConvert response');
 };
 
 /**

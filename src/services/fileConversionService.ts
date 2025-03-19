@@ -1,7 +1,4 @@
 
-import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
-import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvertJobService';
-
 /**
  * Converts an audio or video file to MP3 format using CloudConvert
  * @returns A Blob of the converted MP3 file
@@ -16,22 +13,32 @@ export const convertAudioFile = async (
   });
 
   try {
-    // Setup CloudConvert job with file metadata (not sending base64 data)
-    const { jobId, uploadUrl, uploadFormData } = await setupCloudConvertJob(file);
+    // Get a direct CloudConvert URL
+    const { directUrl } = await setupCloudConvertJob(file);
     
-    // Upload file directly to CloudConvert
-    await uploadToCloudConvert(uploadUrl, uploadFormData, file);
+    // Convert the file directly
+    const convertedFileUrl = await monitorCloudConvertUrl(directUrl, file);
     
-    // Check job status and get result URL
-    const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
+    // Download the converted file
+    const response = await fetch(convertedFileUrl);
+    if (!response.ok) {
+      throw new Error('Failed to download converted file');
+    }
     
-    // Download the converted file as a blob
-    return await downloadConvertedFile(convertedFileUrl);
+    const convertedBlob = await response.blob();
+    console.log('File converted successfully:', {
+      processedSize: `${(convertedBlob.size / 1024 / 1024).toFixed(2)}MB`,
+    });
+    
+    return convertedBlob;
   } catch (error: any) {
     console.error('Error in file conversion:', error);
     throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
   }
 };
+
+// Import necessary functions
+import { setupCloudConvertJob, monitorCloudConvertUrl } from './cloudConvertJobService';
 
 // Re-export base64 utilities for backward compatibility
 export { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
