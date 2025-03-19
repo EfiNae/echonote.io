@@ -154,27 +154,32 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           setProgress(10 + Math.floor(segmentProgress * 80));
         };
         
-        const { transcription, summary, language, isRTL } = await processLongAudio(
-          file, 
-          profile, 
-          duration,
-          handleSegmentProgress
-        );
-        
-        // Step 3: Creating note
-        setProgress(90);
-        setProcessingStage("Creating note...");
-        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
-        
-        await createNote(profile, transcription, summary, file.type, language);
-        
-        setProgress(100);
-        setProcessingStage("Complete!");
-        
-        toast({
-          title: "Note created!",
-          description: `Your file has been processed in ${calculateSegmentCount(duration)} segments and summarized.`,
-        });
+        try {
+          const { transcription, summary, language, isRTL } = await processLongAudio(
+            file, 
+            profile, 
+            duration,
+            handleSegmentProgress
+          );
+          
+          // Step 3: Creating note
+          setProgress(90);
+          setProcessingStage("Creating note...");
+          console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+          
+          await createNote(profile, transcription, summary, file.type, language);
+          
+          setProgress(100);
+          setProcessingStage("Complete!");
+          
+          toast({
+            title: "Note created!",
+            description: `Your file has been processed in ${calculateSegmentCount(duration)} segments and summarized.`,
+          });
+        } catch (segmentError: any) {
+          console.error('Error in segment processing:', segmentError);
+          throw new Error(`Segment processing failed: ${segmentError.message}`);
+        }
       } else {
         // Process normally for shorter files
         // Step 1: Converting file
@@ -198,22 +203,27 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           });
         }
         
-        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
-        
-        // Step 3: Creating note
-        setProgress(80);
-        setProcessingStage("Creating note...");
-        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
-        
-        await createNote(profile, transcription, summary, file.type, language);
-        
-        setProgress(100);
-        setProcessingStage("Complete!");
+        try {
+          const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
+          
+          // Step 3: Creating note
+          setProgress(80);
+          setProcessingStage("Creating note...");
+          console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+          
+          await createNote(profile, transcription, summary, file.type, language);
+          
+          setProgress(100);
+          setProcessingStage("Complete!");
 
-        toast({
-          title: "Note created!",
-          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
-        });
+          toast({
+            title: "Note created!",
+            description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
+          });
+        } catch (processingError: any) {
+          console.error('Error in file processing:', processingError);
+          throw processingError;
+        }
       }
 
       // Wait a moment to show the completion state before closing
@@ -236,6 +246,16 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       // Show a specific message for timeout errors
       if (errorMessage.includes('timed out') || errorMessage.includes('timeout')) {
         errorMessage = `Processing timed out. For audio files longer than 45 minutes, we'll now split them into segments automatically.`;
+      }
+      
+      // Check for CloudConvert API errors
+      if (errorMessage.includes('CloudConvert')) {
+        errorMessage = `File processing error: ${errorMessage}. Please try again with a different file or contact support.`;
+      }
+      
+      // Add request ID if available for better debugging
+      if (error.requestId) {
+        errorMessage += ` (Request ID: ${error.requestId})`;
       }
       
       setErrorDetails(errorMessage);
