@@ -6,6 +6,7 @@ import { createNote } from './noteService';
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
 export const MAX_WHISPER_SIZE = 25 * 1024 * 1024; // 25MB Whisper API limit
+export const MAX_AUDIO_DURATION = 14400; // 4 hours (14400 seconds) max for Whisper API
 
 // Validate file before processing
 const validateFile = (file: File): { valid: boolean; message?: string } => {
@@ -36,6 +37,32 @@ const validateFile = (file: File): { valid: boolean; message?: string } => {
   return { valid: true };
 };
 
+// Check audio duration
+export const getAudioDuration = (file: File): Promise<number> => {
+  return new Promise((resolve, reject) => {
+    try {
+      const audio = new Audio();
+      const objectUrl = URL.createObjectURL(file);
+      
+      audio.addEventListener('loadedmetadata', () => {
+        // Get duration in seconds
+        const duration = audio.duration;
+        URL.revokeObjectURL(objectUrl);
+        resolve(duration);
+      });
+      
+      audio.addEventListener('error', (err) => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error(`Error reading audio metadata: ${err.message || 'Unknown error'}`));
+      });
+      
+      audio.src = objectUrl;
+    } catch (error) {
+      reject(new Error(`Failed to analyze audio file: ${error.message || 'Unknown error'}`));
+    }
+  });
+};
+
 export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
@@ -50,6 +77,24 @@ export const handleFileTranscription = async (
   const validation = validateFile(file);
   if (!validation.valid) {
     throw new Error(validation.message);
+  }
+
+  // Check audio duration
+  try {
+    const duration = await getAudioDuration(file);
+    console.log(`Audio duration: ${duration.toFixed(2)} seconds (${(duration/60).toFixed(2)} minutes)`);
+    
+    if (duration > MAX_AUDIO_DURATION) {
+      throw new Error(`Audio is too long (${(duration/60).toFixed(2)} minutes). Maximum allowed duration is ${MAX_AUDIO_DURATION/60} minutes. Please upload a shorter recording.`);
+    }
+    
+    if (duration > 3600) { // Warning for files over 1 hour
+      console.warn(`Long audio detected (${(duration/60).toFixed(2)} minutes). Processing may take a while.`);
+    }
+  } catch (error: any) {
+    console.error('Error checking audio duration:', error);
+    // Continue even if we couldn't check duration - the API might still handle it
+    console.log('Continuing without duration check');
   }
 
   // Determine if we need to process the file

@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { MAX_FILE_SIZE, MAX_WHISPER_SIZE, handleFileTranscription } from '@/services/fileUploadService';
+import { MAX_FILE_SIZE, MAX_WHISPER_SIZE, MAX_AUDIO_DURATION, handleFileTranscription, getAudioDuration } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 import { Progress } from "@/components/ui/progress";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Clock } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 interface FileUploaderProps {
@@ -22,8 +22,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [progress, setProgress] = useState(0);
+  const [audioDuration, setAudioDuration] = useState<number | null>(null);
 
-  const validateFile = (file: File): boolean => {
+  const validateFile = async (file: File): Promise<boolean> => {
     if (file.size > MAX_FILE_SIZE) {
       toast({
         variant: "destructive",
@@ -55,6 +56,32 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       return false;
     }
 
+    // Check duration
+    try {
+      const duration = await getAudioDuration(file);
+      setAudioDuration(duration);
+      
+      if (duration > MAX_AUDIO_DURATION) {
+        toast({
+          variant: "destructive",
+          title: "Audio too long",
+          description: `Maximum duration is ${MAX_AUDIO_DURATION/60} minutes. Your audio is ${(duration/60).toFixed(1)} minutes.`,
+        });
+        return false;
+      }
+      
+      // Show warning for long files
+      if (duration > 1800) { // 30 minutes
+        toast({
+          title: "Long audio detected",
+          description: `Your file is ${(duration/60).toFixed(1)} minutes long. Processing may take a while.`,
+        });
+      }
+    } catch (error) {
+      console.error("Could not determine audio duration:", error);
+      // Continue even if we couldn't check duration
+    }
+
     // Show warning for large files
     if (file.size > MAX_WHISPER_SIZE) {
       toast({
@@ -73,6 +100,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setErrorDetails(null);
     setProcessingStage(null);
     setProgress(0);
+    setAudioDuration(null);
     
     console.log('File upload started:', {
       name: file.name,
@@ -80,7 +108,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       size: `${(file.size / 1024 / 1024).toFixed(2)}MB`
     });
 
-    if (!validateFile(file)) return;
+    const isValid = await validateFile(file);
+    if (!isValid) return;
 
     setIsUploading(true);
     
@@ -156,6 +185,13 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         isUploading={isUploading}
         onClick={() => document.getElementById('file-upload')?.click()}
       />
+      
+      {audioDuration && (
+        <div className="mt-2 text-xs flex items-center gap-1 text-gray-500">
+          <Clock className="h-3 w-3" />
+          <span>Duration: {(audioDuration / 60).toFixed(1)} minutes</span>
+        </div>
+      )}
       
       {isUploading && (
         <div className="mt-4">

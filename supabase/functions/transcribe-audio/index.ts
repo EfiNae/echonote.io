@@ -9,6 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+const MAX_AUDIO_DURATION_SECONDS = 14400; // 4 hours
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -56,9 +58,25 @@ serve(async (req) => {
 
     // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
-    const whisperResult = await transcribeWithWhisper(audioData, fileType);
-    console.log('Whisper transcription completed at', new Date().toISOString());
-    console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
+    
+    let whisperResult;
+    try {
+      whisperResult = await transcribeWithWhisper(audioData, fileType);
+      console.log('Whisper transcription completed at', new Date().toISOString());
+      console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
+    } catch (error: any) {
+      console.error('Whisper API error:', error);
+      
+      // Check if the error might be related to audio duration
+      const errorMsg = error.message || '';
+      if (errorMsg.includes('duration') || errorMsg.includes('too long') || 
+          errorMsg.includes('Request timed out')) {
+        throw new Error(`The audio file appears to be too long for processing. Maximum duration is ${MAX_AUDIO_DURATION_SECONDS/60} minutes. Please upload a shorter recording.`);
+      }
+      
+      // Re-throw the original error if it's not a duration issue
+      throw error;
+    }
     
     // Detect if the transcription is in Hebrew or another RTL language
     const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
