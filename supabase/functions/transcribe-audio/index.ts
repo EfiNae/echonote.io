@@ -9,8 +9,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const MAX_AUDIO_DURATION_SECONDS = 14400; // 4 hours
-
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -50,35 +48,17 @@ serve(async (req) => {
     
     if (base64Size > MAX_SIZE) {
       console.error(`File too large for OpenAI API: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit`);
-      throw new Error(`Audio file too large for OpenAI's Whisper API: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit. Please upload a smaller file or record a shorter audio clip.`);
+      throw new Error(`Audio file too large for OpenAI's Whisper API: ${Math.round(base64Size / 1024 / 1024)}MB exceeds ${Math.round(MAX_SIZE / 1024 / 1024)}MB limit. The file was compressed but is still too large.`);
     }
 
     // Log compression results
-    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB, starting transcription at ${new Date().toISOString()}`);
+    console.log(`Audio file size after compression: ${Math.round(base64Size / 1024 / 1024)}MB`);
 
     // Step 1: Get transcription from Whisper with auto-language detection
     console.log('Starting transcription with Whisper at', new Date().toISOString());
-    console.log('This may take several minutes for longer audio files...');
-    
-    let whisperResult;
-    try {
-      whisperResult = await transcribeWithWhisper(audioData, fileType);
-      console.log('Whisper transcription completed at', new Date().toISOString());
-      console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
-    } catch (error: any) {
-      console.error('Whisper API error:', error);
-      
-      // Check if the error might be related to audio duration
-      const errorMsg = error.message || '';
-      if (errorMsg.includes('duration') || errorMsg.includes('too long') || 
-          errorMsg.includes('Request timed out') || errorMsg.includes('timed out') ||
-          errorMsg.includes('timeout')) {
-        throw new Error(`The audio file processing timed out. For files longer than 60 minutes, processing may take several minutes. Try again with a shorter recording or wait longer for processing to complete. Maximum duration is ${MAX_AUDIO_DURATION_SECONDS/60} minutes.`);
-      }
-      
-      // Re-throw the original error if it's not a duration issue
-      throw error;
-    }
+    const whisperResult = await transcribeWithWhisper(audioData, fileType);
+    console.log('Whisper transcription completed at', new Date().toISOString());
+    console.log(`Detected language: ${whisperResult.language || 'unknown'}`);
     
     // Detect if the transcription is in Hebrew or another RTL language
     const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
