@@ -54,7 +54,7 @@ serve(async (req) => {
     const uniqueId = crypto.randomUUID();
     
     // Create direct conversion URL with parameters
-    const directUrl = `${CLOUDCONVERT_URL_BASE}/${uniqueId}`;
+    const directUrl = `${CLOUDCONVERT_URL_BASE}?uuid=${uniqueId}`;
     
     console.log('Using direct CloudConvert URL:', directUrl);
 
