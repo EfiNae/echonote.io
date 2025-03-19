@@ -5,7 +5,6 @@ import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
 import { shouldSplitAudio } from '@/utils/audioSplitter';
 import { processLongAudio } from '@/services/segmentedAudioService';
-import { blobToBase64 } from '@/utils/base64Utils';
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
 export const MAX_WHISPER_SIZE = 25 * 1024 * 1024; // 25MB Whisper API limit
@@ -114,26 +113,19 @@ export const handleFileTranscription = async (
   if (isAudioFile || isVideoFile) {
     try {
       // Convert the file to compressed MP3 using CloudConvert
-      const processedBlob = await convertAudioFile(file);
+      const { processedBase64, processMimeType } = await convertAudioFile(file);
       
-      // Calculate blob size after compression
-      console.log(`File size after compression: ${(processedBlob.size / 1024 / 1024).toFixed(2)}MB`);
+      // Calculate base64 size after compression
+      const processedSize = processedBase64.length * 0.75; // Approximate actual size in bytes
+      console.log(`File size after compression: ${(processedSize / 1024 / 1024).toFixed(2)}MB`);
       
       // Check if still too large after compression
-      if (processedBlob.size > MAX_WHISPER_SIZE) {
-        throw new Error(`File is still too large after compression (${(processedBlob.size / 1024 / 1024).toFixed(2)}MB). Please upload a smaller file or record a shorter audio clip.`);
+      if (processedSize > MAX_WHISPER_SIZE) {
+        throw new Error(`File is still too large after compression (${(processedSize / 1024 / 1024).toFixed(2)}MB). Please upload a smaller file or record a shorter audio clip.`);
       }
       
-      // Convert the blob to base64 for the transcription service
-      const processedBase64 = await blobToBase64(processedBlob);
-      
       // Transcribe the compressed audio using OpenAI Whisper API
-      return await transcribeAudio(
-        processedBase64.split(',')[1], // Remove the data URL prefix
-        profile, 
-        processedBlob.type, 
-        file.type
-      );
+      return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);

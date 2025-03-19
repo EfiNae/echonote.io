@@ -1,25 +1,31 @@
+import { blobToBase64 } from '@/utils/base64Utils';
 
 /**
- * Uploads a file directly to CloudConvert for processing
+ * Uploads a file to CloudConvert for processing
  */
 export const uploadToCloudConvert = async (
-  directUrl: string,
-  file: File
-): Promise<string> => {
-  console.log('Uploading to CloudConvert directly...', {
-    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
-    fileName: file.name
-  });
-  
+  uploadUrl: string,
+  uploadFormData: Record<string, string>,
+  fileBlob: Blob,
+  fileName: string
+): Promise<void> => {
+  console.log('Uploading to CloudConvert...');
   const formData = new FormData();
-  formData.append('file', file);
   
-  const uploadResponse = await fetch(directUrl, {
+  // Add all the parameters from the form first
+  for (const [key, value] of Object.entries(uploadFormData)) {
+    formData.append(key, value as string);
+  }
+  
+  // Add the file last
+  formData.append('file', fileBlob, fileName);
+  
+  const uploadResponse = await fetch(uploadUrl, {
     method: 'POST',
     body: formData
   });
   
-  if (!uploadResponse.ok && !uploadResponse.redirected) {
+  if (!uploadResponse.ok) {
     let uploadErrorText = await uploadResponse.text();
     try {
       // Try to parse as JSON for better error reporting
@@ -32,21 +38,7 @@ export const uploadToCloudConvert = async (
     throw new Error(`CloudConvert upload failed: ${uploadErrorText}`);
   }
   
-  // If redirected, the response URL is the download URL
-  if (uploadResponse.redirected) {
-    console.log('File uploaded and converted, result URL:', uploadResponse.url);
-    return uploadResponse.url;
-  }
-  
-  // Try to extract download URL from response
-  const responseText = await uploadResponse.text();
-  const urlMatch = responseText.match(/https:\/\/storage\.cloudconvert\.com\/[^"'\s]+/);
-  if (urlMatch && urlMatch[0]) {
-    console.log('Extracted download URL:', urlMatch[0]);
-    return urlMatch[0];
-  }
-  
-  throw new Error('Could not extract file URL from CloudConvert response');
+  console.log('File uploaded to CloudConvert successfully');
 };
 
 /**
@@ -54,7 +46,7 @@ export const uploadToCloudConvert = async (
  */
 export const downloadConvertedFile = async (
   fileUrl: string
-): Promise<Blob> => {
+): Promise<string> => {
   console.log('Downloading converted file from:', fileUrl);
   
   // Download the converted file
@@ -63,12 +55,18 @@ export const downloadConvertedFile = async (
     throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
   }
   
-  // Return the blob directly
+  // Convert to base64
   const convertedBlob = await downloadResponse.blob();
+  let base64Data = await blobToBase64(convertedBlob);
+  
+  // Remove data URL prefix if present
+  if (base64Data.includes('base64,')) {
+    base64Data = base64Data.split('base64,')[1];
+  }
   
   console.log('File converted successfully:', {
-    processedSize: `${(convertedBlob.size / 1024 / 1024).toFixed(2)}MB`,
+    processedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
   });
   
-  return convertedBlob;
+  return base64Data;
 };

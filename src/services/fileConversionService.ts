@@ -1,44 +1,48 @@
 
+import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
+import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvertJobService';
+import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
+
 /**
  * Converts an audio or video file to MP3 format using CloudConvert
- * @returns A Blob of the converted MP3 file
  */
 export const convertAudioFile = async (
   file: File
-): Promise<Blob> => {
+): Promise<{ processedBase64: string; processMimeType: string }> => {
   console.log('Processing audio file through CloudConvert:', {
     fileName: file.name,
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
   });
 
+  // Convert file to base64
+  const base64File = await fileToBase64(file);
+  
   try {
-    // Get a direct CloudConvert URL
-    const { directUrl } = await setupCloudConvertJob(file);
+    // Setup CloudConvert job
+    const { jobId, uploadUrl, uploadFormData, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
-    // Convert the file directly
-    const convertedFileUrl = await monitorCloudConvertUrl(directUrl, file);
+    // Create file blob from base64
+    const fileBlob = base64ToBlob(fileData, file.type);
     
-    // Download the converted file
-    const response = await fetch(convertedFileUrl);
-    if (!response.ok) {
-      throw new Error('Failed to download converted file');
-    }
+    // Upload to CloudConvert
+    await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
-    const convertedBlob = await response.blob();
-    console.log('File converted successfully:', {
-      processedSize: `${(convertedBlob.size / 1024 / 1024).toFixed(2)}MB`,
-    });
+    // Check job status and get result URL
+    const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
     
-    return convertedBlob;
+    // Download and process the converted file
+    const processedBase64 = await downloadConvertedFile(convertedFileUrl);
+    
+    return {
+      processedBase64,
+      processMimeType: 'audio/mpeg'  // Default to MP3 output format
+    };
   } catch (error: any) {
     console.error('Error in file conversion:', error);
     throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
   }
 };
-
-// Import necessary functions
-import { setupCloudConvertJob, monitorCloudConvertUrl } from './cloudConvertJobService';
 
 // Re-export base64 utilities for backward compatibility
 export { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
