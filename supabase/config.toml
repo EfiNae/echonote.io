@@ -19,3 +19,7 @@ verify_jwt = false
 
 [functions.check-job-status]
 verify_jwt = false
+
+[functions.trim-audio]
+verify_jwt = false
+timeout = 150

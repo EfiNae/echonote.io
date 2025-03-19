@@ -3,6 +3,8 @@ import { UserProfile } from '@/types/notes';
 import { convertAudioFile } from './fileConversionService';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
+import { shouldSplitAudio } from '@/utils/audioSplitter';
+import { processLongAudio } from '@/services/segmentedAudioService';
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
 export const MAX_WHISPER_SIZE = 25 * 1024 * 1024; // 25MB Whisper API limit
@@ -86,6 +88,13 @@ export const handleFileTranscription = async (
     
     if (duration > MAX_AUDIO_DURATION) {
       throw new Error(`Audio is too long (${(duration/60).toFixed(2)} minutes). Maximum allowed duration is ${MAX_AUDIO_DURATION/60} minutes. Please upload a shorter recording.`);
+    }
+    
+    // Check if we need to use segmented processing
+    if (shouldSplitAudio(duration)) {
+      console.log(`Audio exceeds segment length. Will process in segments.`);
+      return await processLongAudio(file, profile, duration, 
+        (segment, total, message) => console.log(message));
     }
     
     if (duration > 3600) { // Warning for files over 1 hour

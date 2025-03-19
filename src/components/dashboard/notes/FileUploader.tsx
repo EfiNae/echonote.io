@@ -8,6 +8,8 @@ import { createNote } from '@/services/noteService';
 import { Progress } from "@/components/ui/progress";
 import { AlertCircle, Clock, Info } from "lucide-react";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { shouldSplitAudio, SEGMENT_LENGTH_SECONDS, calculateSegmentCount, formatTimeRange } from '@/utils/audioSplitter';
+import { processLongAudio } from '@/services/segmentedAudioService';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -24,6 +26,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [progress, setProgress] = useState(0);
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const [showLongAudioWarning, setShowLongAudioWarning] = useState(false);
+  const [currentSegment, setCurrentSegment] = useState<number | null>(null);
+  const [totalSegments, setTotalSegments] = useState<number | null>(null);
 
   const validateFile = async (file: File): Promise<boolean> => {
     if (file.size > MAX_FILE_SIZE) {
@@ -71,8 +75,16 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         return false;
       }
       
-      // Show warning for long files
-      if (duration > 1800) { // 30 minutes
+      // Check if we need to split the file
+      if (shouldSplitAudio(duration)) {
+        const segments = calculateSegmentCount(duration);
+        setTotalSegments(segments);
+        setShowLongAudioWarning(true);
+        toast({
+          title: "Long audio detected",
+          description: `Your file is ${(duration/60).toFixed(1)} minutes long and will be processed in ${segments} segments. This may take up to ${segments * 3} minutes.`,
+        });
+      } else if (duration > 1800) { // 30 minutes
         setShowLongAudioWarning(true);
         toast({
           title: "Long audio detected",
@@ -104,6 +116,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setProgress(0);
     setAudioDuration(null);
     setShowLongAudioWarning(false);
+    setCurrentSegment(null);
+    setTotalSegments(null);
     
     console.log('File upload started:', {
       name: file.name,
@@ -117,43 +131,90 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     setIsUploading(true);
     
     try {
-      // Step 1: Converting file
-      setProcessingStage("Converting file to MP3...");
-      setProgress(10);
+      // Step 1: Check if we need to process in segments
+      const duration = audioDuration as number;
       
-      toast({
-        title: "Processing file",
-        description: "Your file is being converted to MP3 format...",
-      });
-
-      // Step 2: Transcribing
-      setProgress(30);
-      setProcessingStage("Transcribing audio...");
-      
-      // For longer files, show a special message
-      if (audioDuration && audioDuration > 1800) { // > 30 minutes
+      if (shouldSplitAudio(duration)) {
+        // Process long audio file in segments
+        setProcessingStage("Processing long audio in segments...");
+        setProgress(10);
+        
         toast({
-          title: "Processing longer audio",
-          description: "This may take several minutes. Please keep this window open.",
+          title: "Processing long audio",
+          description: `Your ${(duration/60).toFixed(1)} minute file will be processed in ${calculateSegmentCount(duration)} segments.`,
+        });
+        
+        // Process each segment
+        const handleSegmentProgress = (segment: number, total: number, message: string) => {
+          setCurrentSegment(segment);
+          setTotalSegments(total);
+          setProcessingStage(message);
+          // Calculate overall progress: 10% for setup, 80% for segments, 10% for final processing
+          const segmentProgress = (segment - 1) / total;
+          setProgress(10 + Math.floor(segmentProgress * 80));
+        };
+        
+        const { transcription, summary, language, isRTL } = await processLongAudio(
+          file, 
+          profile, 
+          duration,
+          handleSegmentProgress
+        );
+        
+        // Step 3: Creating note
+        setProgress(90);
+        setProcessingStage("Creating note...");
+        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+        
+        await createNote(profile, transcription, summary, file.type, language);
+        
+        setProgress(100);
+        setProcessingStage("Complete!");
+        
+        toast({
+          title: "Note created!",
+          description: `Your file has been processed in ${calculateSegmentCount(duration)} segments and summarized.`,
+        });
+      } else {
+        // Process normally for shorter files
+        // Step 1: Converting file
+        setProcessingStage("Converting file to MP3...");
+        setProgress(10);
+        
+        toast({
+          title: "Processing file",
+          description: "Your file is being converted to MP3 format...",
+        });
+
+        // Step 2: Transcribing
+        setProgress(30);
+        setProcessingStage("Transcribing audio...");
+        
+        // For longer files, show a special message
+        if (audioDuration && audioDuration > 1800) { // > 30 minutes
+          toast({
+            title: "Processing longer audio",
+            description: "This may take several minutes. Please keep this window open.",
+          });
+        }
+        
+        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
+        
+        // Step 3: Creating note
+        setProgress(80);
+        setProcessingStage("Creating note...");
+        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+        
+        await createNote(profile, transcription, summary, file.type, language);
+        
+        setProgress(100);
+        setProcessingStage("Complete!");
+
+        toast({
+          title: "Note created!",
+          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
         });
       }
-      
-      const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
-      
-      // Step 3: Creating note
-      setProgress(80);
-      setProcessingStage("Creating note...");
-      console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
-      
-      await createNote(profile, transcription, summary, file.type, language);
-      
-      setProgress(100);
-      setProcessingStage("Complete!");
-
-      toast({
-        title: "Note created!",
-        description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
-      });
 
       // Wait a moment to show the completion state before closing
       setTimeout(() => {
@@ -174,7 +235,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       
       // Show a specific message for timeout errors
       if (errorMessage.includes('timed out') || errorMessage.includes('timeout')) {
-        errorMessage = `Processing timed out. For audio files longer than 60 minutes, please try again or use a shorter recording. The system is optimized for recordings under 60 minutes.`;
+        errorMessage = `Processing timed out. For audio files longer than 45 minutes, we'll now split them into segments automatically.`;
       }
       
       setErrorDetails(errorMessage);
@@ -207,6 +268,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         <div className="mt-2 text-xs flex items-center gap-1 text-gray-500">
           <Clock className="h-3 w-3" />
           <span>Duration: {(audioDuration / 60).toFixed(1)} minutes</span>
+          {totalSegments && totalSegments > 1 && (
+            <span className="ml-1 text-amber-600">
+              (Will be processed in {totalSegments} segments)
+            </span>
+          )}
         </div>
       )}
       
@@ -215,7 +281,10 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           <Info className="h-4 w-4 text-amber-500" />
           <AlertTitle className="text-xs text-amber-700">Long audio file detected</AlertTitle>
           <AlertDescription className="text-xs text-amber-600">
-            Processing files longer than 30 minutes may take several minutes. Please keep this window open.
+            {totalSegments && totalSegments > 1 
+              ? `This ${(audioDuration as number / 60).toFixed(1)} minute file will be processed in ${totalSegments} segments. Please keep this window open.`
+              : `Processing files longer than 30 minutes may take several minutes. Please keep this window open.`
+            }
           </AlertDescription>
         </Alert>
       )}
@@ -227,6 +296,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
             {progress > 0 && <span>{progress}%</span>}
           </div>
           <Progress value={progress} className="h-2" />
+          
+          {currentSegment && totalSegments && (
+            <div className="mt-1 text-xs text-gray-500">
+              Processing segment {currentSegment} of {totalSegments}
+            </div>
+          )}
         </div>
       )}
       
