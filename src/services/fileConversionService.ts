@@ -52,13 +52,18 @@ export const convertAudioFile = async (
       throw new Error(`CloudConvert job execution failed: ${errorText}`);
     }
     
-    // Parse the job response
+    // Parse the job response - for the /convert endpoint, this gives us the job ID directly
     const jobData = await jobResponse.json();
     
     console.log('CloudConvert job created successfully:', jobData);
     
     // Poll for job completion
-    const jobId = jobData.data.id;
+    const jobId = jobData.id || jobData.data?.id; // Handle both response formats
+    
+    if (!jobId) {
+      throw new Error('No job ID found in the CloudConvert response');
+    }
+    
     let conversionComplete = false;
     let maxAttempts = 30; // Maximum number of polling attempts
     let exportUrl = '';

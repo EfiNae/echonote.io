@@ -109,8 +109,8 @@ serve(async (req) => {
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
-    // Generate the signed URL - use the public-facing cloudconvert.com URL instead of API
-    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
+    // Generate the signed URL - use the correct cloudconvert.com domain for conversion
+    const signedUrl = `https://cloudconvert.com/convert?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
     console.log('Generated unique ID:', jobId);
