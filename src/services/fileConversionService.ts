@@ -12,7 +12,8 @@ export const convertAudioFile = async (
   console.log('Processing audio file through CloudConvert direct URL approach:', {
     fileName: file.name,
     fileType: file.type,
-    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+    timestamp: new Date().toISOString() // Add timestamp to track when conversion starts
   });
 
   // Convert file to base64
@@ -60,6 +61,8 @@ export const convertAudioFile = async (
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {
       errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;
+    } else if (errorMessage.includes('Failed to send a request')) {
+      errorMessage = `${errorMessage} Please check your network connection and ensure the Supabase Edge Functions are deployed correctly.`;
     }
     
     throw new Error(`File conversion failed: ${errorMessage}`);

@@ -39,15 +39,21 @@ serve(async (req) => {
     console.log('[check-job-status] Checking download URL:', downloadUrl);
     
     // Call the download URL to see if the file is ready
-    const downloadResponse = await fetch(downloadUrl, {
-      method: 'HEAD',
-    });
-    
-    console.log('[check-job-status] Download URL check response:', {
-      status: downloadResponse.status,
-      statusText: downloadResponse.statusText,
-      headers: Object.fromEntries([...downloadResponse.headers.entries()]),
-    });
+    let downloadResponse;
+    try {
+      downloadResponse = await fetch(downloadUrl, {
+        method: 'HEAD',
+      });
+      
+      console.log('[check-job-status] Download URL check response:', {
+        status: downloadResponse.status,
+        statusText: downloadResponse.statusText,
+        headers: Object.fromEntries([...downloadResponse.headers.entries()]),
+      });
+    } catch (fetchError) {
+      console.error('[check-job-status] Error fetching download URL:', fetchError);
+      throw new Error(`Download URL check failed: ${fetchError.message}`);
+    }
     
     if (downloadResponse.ok) {
       console.log('[check-job-status] File is ready for download');
@@ -66,7 +72,8 @@ serve(async (req) => {
           success: true,
           downloadUrl: downloadUrl,
           fileReady: false,
-          status: downloadResponse.status
+          status: downloadResponse.status,
+          statusText: downloadResponse.statusText
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -78,6 +85,7 @@ serve(async (req) => {
       JSON.stringify({ 
         success: false, 
         error: `Job status check failed: ${error.message || 'Unknown error'}`,
+        stack: error.stack,
         timestamp: new Date().toISOString()
       }),
       { 

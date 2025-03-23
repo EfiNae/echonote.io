@@ -5,6 +5,7 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -73,17 +74,24 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     try {
       // Provide clear feedback to user on current stage
-      setProcessingStage("Converting file to MP3...");
+      setProcessingStage("Setting up CloudConvert job...");
       
       toast({
         title: "Processing file",
-        description: "Your file is being converted to MP3 format...",
+        description: "Your file is being prepared for conversion...",
       });
 
       try {
         // Process the file using direct CloudConvert URL approach
-        setProcessingStage("Transcribing audio...");
-        const { transcription, summary, language, isRTL } = await handleFileTranscription(file, profile);
+        setProcessingStage("Converting file to MP3...");
+        
+        // Add a timeout to detect when the Edge Function isn't responding
+        const { transcription, summary, language, isRTL } = await Promise.race([
+          handleFileTranscription(file, profile),
+          new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error("Request to Edge Function timed out after 30 seconds. The service might be unavailable.")), 30000);
+          })
+        ]);
         
         setProcessingStage("Creating note...");
         console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
@@ -149,9 +157,13 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       )}
       
       {errorDetails && (
-        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
-          <p className="font-semibold">Error details:</p>
-          <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
+        <div className="mt-2">
+          <Alert variant="destructive">
+            <AlertTitle>Error details</AlertTitle>
+            <AlertDescription className="max-h-32 overflow-y-auto break-words whitespace-pre-wrap text-xs">
+              {errorDetails}
+            </AlertDescription>
+          </Alert>
         </div>
       )}
       

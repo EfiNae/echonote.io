@@ -60,7 +60,7 @@ export const uploadToCloudConvert = async (
       status: uploadResponse.status,
       statusText: uploadResponse.statusText,
       responseTime: `${endTime - startTime}ms`,
-      headers: Object.fromEntries([...uploadResponse.headers.entries()]),
+      headers: uploadResponse.headers ? Object.fromEntries([...uploadResponse.headers.entries()]) : 'No headers',
     });
     
     // Try to get response body for better error logging
@@ -76,12 +76,16 @@ export const uploadToCloudConvert = async (
       console.error('CloudConvert upload failed with status:', uploadResponse.status);
       console.error('Response body:', responseBody || 'No response body available');
       
-      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${responseBody?.slice(0, 200) || 'No response body'}`);
+      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${responseBody?.slice(0, 500) || 'No response body'}`);
     }
     
     console.log('File uploaded to CloudConvert successfully');
   } catch (error) {
     console.error('Error during CloudConvert upload:', error);
+    // Add more context to the error
+    if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+      throw new Error(`Network error when uploading to CloudConvert: ${error.message}. This could be due to CORS, network connectivity, or an invalid URL.`);
+    }
     throw error;
   }
 };
@@ -104,7 +108,7 @@ export const downloadConvertedFile = async (
       status: downloadResponse.status,
       statusText: downloadResponse.statusText,
       responseTime: `${endTime - startTime}ms`,
-      headers: Object.fromEntries([...downloadResponse.headers.entries()]),
+      headers: downloadResponse.headers ? Object.fromEntries([...downloadResponse.headers.entries()]) : 'No headers',
     });
     
     if (!downloadResponse.ok) {
@@ -117,7 +121,7 @@ export const downloadConvertedFile = async (
       
       console.error('Download failed with status:', downloadResponse.status);
       console.error('Response body:', errorText || 'No response body available');
-      throw new Error(`Failed to download converted file (${downloadResponse.status}): ${downloadResponse.statusText}. Response: ${errorText ? errorText.slice(0, 200) : 'No response body'}`);
+      throw new Error(`Failed to download converted file (${downloadResponse.status}): ${downloadResponse.statusText}. Response: ${errorText ? errorText.slice(0, 500) : 'No response body'}`);
     }
     
     // Convert to base64
@@ -141,6 +145,10 @@ export const downloadConvertedFile = async (
     return base64Data;
   } catch (error) {
     console.error('Error downloading converted file:', error);
+    // Add more context to the error
+    if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
+      throw new Error(`Network error when downloading converted file: ${error.message}. This could be due to CORS, network connectivity, or an invalid URL.`);
+    }
     throw error;
   }
 };

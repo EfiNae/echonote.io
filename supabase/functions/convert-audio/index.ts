@@ -11,8 +11,10 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert URL configuration
+// CloudConvert direct URL configuration 
+// Must end with a trailing slash to correctly accept uploads
 const CLOUDCONVERT_UPLOAD_URL = "https://sync.api.cloudconvert.com/v2/import/upload";
+// Format for direct URL downloads
 const CLOUDCONVERT_DOWNLOAD_FORMAT = "https://sync.api.cloudconvert.com/v2/export/url";
 
 serve(async (req) => {
@@ -22,7 +24,7 @@ serve(async (req) => {
   }
 
   try {
-    console.log('[convert-audio] Function invoked');
+    console.log('[convert-audio] Function invoked at:', new Date().toISOString());
     
     // Parse request body
     let body;
@@ -31,7 +33,7 @@ serve(async (req) => {
       console.log('[convert-audio] Request body successfully parsed');
     } catch (err) {
       console.error('[convert-audio] Error parsing request body:', err);
-      throw new Error('Invalid request body format');
+      throw new Error(`Invalid request body format: ${err.message}`);
     }
     
     const { fileData, fileName, fileType } = body || {};
@@ -56,6 +58,12 @@ serve(async (req) => {
     const uniqueId = crypto.randomUUID();
     console.log('[convert-audio] Generated unique ID:', uniqueId);
     
+    // Verify the CloudConvert URLs are properly formatted
+    if (!CLOUDCONVERT_UPLOAD_URL || !CLOUDCONVERT_DOWNLOAD_FORMAT) {
+      console.error('[convert-audio] CloudConvert URLs not properly configured');
+      throw new Error('CloudConvert URLs not properly configured');
+    }
+    
     // Construct direct upload URL for the file
     const uploadUrl = CLOUDCONVERT_UPLOAD_URL;
     console.log('[convert-audio] Using upload URL:', uploadUrl);
@@ -68,14 +76,14 @@ serve(async (req) => {
     const uploadFormData = {
       task: "convert",
       output_format: "mp3",
-      input_format: fileType.split('/')[1] || "mp4",
+      input_format: fileType ? fileType.split('/')[1] || "mp4" : "mp4",
       engine: "ffmpeg",
       audio_codec: "mp3",
       audio_bitrate: "64k",
       audio_channels: "1",
       audio_frequency: "22050",
       normalize: "true",
-      filename: fileName || `${uniqueId}.${fileType.split('/')[1] || 'mp4'}`,
+      filename: fileName || `${uniqueId}.${fileType ? fileType.split('/')[1] || 'mp4' : 'mp4'}`,
       output_target: downloadUrl,
       timeout: "300"  // 5 minute timeout
     };
@@ -100,6 +108,7 @@ serve(async (req) => {
       JSON.stringify({ 
         success: false, 
         error: `CloudConvert process failed: ${error.message || 'Unknown error'}`,
+        stack: error.stack,
         timestamp: new Date().toISOString()
       }),
       { 
