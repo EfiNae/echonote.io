@@ -4,7 +4,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module for encoding
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
-import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac.ts"
+import { createHmac } from "https://deno.land/std@0.208.0/crypto/mod.ts"
 import { toHashString } from "https://deno.land/std@0.208.0/crypto/to_hash_string.ts"
 
 // CORS headers
@@ -26,9 +26,9 @@ async function signPayload(payload: any): Promise<string> {
   // Create an HMAC-SHA256 signature using the signing secret
   const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
   const message = new TextEncoder().encode(jsonPayload);
-  const hmac = new HmacSha256(key);
-  hmac.update(message);
-  const signature = toHashString(hmac.digest());
+  const hmac = await createHmac("sha256", key);
+  await hmac.update(message);
+  const signature = toHashString(await hmac.digest());
   
   console.log('Generated signature for payload:', signature);
   return signature;
