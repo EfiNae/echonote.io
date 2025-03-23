@@ -1,6 +1,6 @@
 
 import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
-import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvertJobService';
+import { setupCloudConvertJob } from './cloudConvertJobService';
 import { downloadConvertedFile } from './cloudConvertFileService';
 
 /**
@@ -27,40 +27,25 @@ export const convertAudioFile = async (
   try {
     console.log('Setting up CloudConvert job using signed URL approach...');
     // Setup CloudConvert job using signed URL approach
-    const { signedUrl, fileData, uniqueId } = await setupCloudConvertJob(base64File, file.name, file.type);
+    const { signedUrl, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
-    console.log('Submitting job using the signed URL:', {
+    console.log('Converting using the signed URL:', {
       signedUrlLength: signedUrl.length,
       signedUrlPrefix: signedUrl.substring(0, 30) + '...',
-      uniqueId: uniqueId,
       timestamp: new Date().toISOString()
     });
     
-    // For CloudConvert convert endpoint, we need to redirect the user
-    // and then monitor the job status separately
-    console.log('Processing the job using the CloudConvert convert endpoint...');
+    // In the direct signed URL approach, we need to fetch the resource directly
+    // instead of polling for job status
+    console.log('Fetching converted file directly from CloudConvert...');
     
-    // Open the URL in a hidden iframe or new window
-    const iframe = document.createElement('iframe');
-    iframe.style.display = 'none';
-    iframe.src = signedUrl;
-    document.body.appendChild(iframe);
+    const response = await fetch(signedUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch converted file: ${response.status} ${response.statusText}`);
+    }
     
-    // Wait a short time for the request to be initiated
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Clean up the iframe
-    document.body.removeChild(iframe);
-    
-    console.log('Job submitted, checking status using job ID:', uniqueId);
-    
-    // Check if file is ready and get download URL
-    // We'll use the tag (uniqueId) to find our job
-    const convertedFileUrl = await checkCloudConvertJobStatus(uniqueId);
-    
-    console.log('Download URL received, downloading and processing the converted file...');
-    // Download and process the converted file
-    const processedBase64 = await downloadConvertedFile(convertedFileUrl);
+    // The response should be the converted file
+    const processedBase64 = await response.text();
     
     console.log('File conversion completed successfully:', {
       processedBase64Length: processedBase64.length,

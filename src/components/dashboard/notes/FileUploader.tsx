@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -77,7 +76,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     try {
       // Provide clear feedback to user on current stage
-      setProcessingStage("Setting up CloudConvert job...");
+      setProcessingStage("Converting file with CloudConvert...");
       
       toast({
         title: "Processing file",
@@ -85,17 +84,14 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       });
 
       try {
-        // Process the file using signed URL approach
-        setProcessingStage("Converting file to MP3 using signed URL approach...");
-        
         // Start progress simulation
         startProgressSimulation();
         
-        // Increased timeout to 90 seconds
+        // Process the file using direct signed URL approach 
         const { transcription, summary, language, isRTL } = await Promise.race([
           handleFileTranscription(file, profile),
           new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error("Request to Edge Function timed out after 90 seconds. The service might be unavailable or the file is too large.")), 90000);
+            setTimeout(() => reject(new Error("Request timed out after 90 seconds. The service might be unavailable or the file is too large.")), 90000);
           })
         ]);
         
