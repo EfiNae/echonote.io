@@ -2,9 +2,6 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-// Use the correct crypto module for HMAC-SHA256
-import { createHash } from "https://deno.land/std@0.208.0/crypto/mod.ts";
-// Use the native crypto module for encoding
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
 // CORS headers
@@ -85,13 +82,14 @@ serve(async (req) => {
       tag: uniqueId
     };
     
-    // Sign the payload with HMAC-SHA256
+    // Convert payload to string for signing
     const payload = JSON.stringify(uploadJob);
+    
+    // Create HMAC signature using Deno's crypto API
     const encoder = new TextEncoder();
     const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
     const message = encoder.encode(payload);
     
-    // Use Deno's crypto API for HMAC-SHA256
     const key = await crypto.subtle.importKey(
       "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
     );
@@ -103,9 +101,9 @@ serve(async (req) => {
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
     
-    console.log('[convert-audio] Generated job payload and signature');
+    console.log('[convert-audio] Generated signature for CloudConvert job');
     
-    // Create a job in CloudConvert
+    // Create a job using the CloudConvert Jobs API
     const jobResponse = await fetch(`${CLOUDCONVERT_API_URL}/jobs`, {
       method: 'POST',
       headers: {
@@ -117,7 +115,7 @@ serve(async (req) => {
     
     if (!jobResponse.ok) {
       const errorText = await jobResponse.text();
-      console.error('[convert-audio] Job creation failed:', errorText);
+      console.error(`[convert-audio] Job creation failed: Status ${jobResponse.status}`, errorText);
       throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText}. ${errorText}`);
     }
     
@@ -134,12 +132,9 @@ serve(async (req) => {
     const uploadUrl = uploadTask.result.form.url;
     const uploadFormData = uploadTask.result.form.parameters;
     
-    console.log('[convert-audio] Upload URL and parameters extracted from job:', {
-      uploadUrl: uploadUrl,
-      formParameters: Object.keys(uploadFormData)
-    });
+    console.log('[convert-audio] Upload URL and parameters extracted from job');
     
-    // Find the export task to get the download URL format
+    // Find the export task to get the task ID for later download URL retrieval
     const exportTask = Object.values(jobData.data.tasks).find(task => task.operation === 'export/url');
     if (!exportTask) {
       console.error('[convert-audio] Export task missing in job response');

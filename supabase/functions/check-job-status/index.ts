@@ -68,6 +68,7 @@ serve(async (req) => {
       .join('');
     
     // Check job status
+    console.log(`[check-job-status] Sending request to ${CLOUDCONVERT_API_URL}${endpoint}`);
     const statusResponse = await fetch(`${CLOUDCONVERT_API_URL}${endpoint}`, {
       method: 'GET',
       headers: {
@@ -78,7 +79,7 @@ serve(async (req) => {
     
     if (!statusResponse.ok) {
       const errorText = await statusResponse.text();
-      console.error('[check-job-status] Job status check failed:', errorText);
+      console.error(`[check-job-status] Job status check failed: Status ${statusResponse.status}`, errorText);
       throw new Error(`Failed to check job status: ${statusResponse.status} ${statusResponse.statusText}. ${errorText}`);
     }
     
