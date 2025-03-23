@@ -12,8 +12,7 @@ const corsHeaders = {
 
 // CloudConvert configuration
 const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
-// Hardcode the signing secret for debugging purposes to ensure we use the correct value
-// We'll verify it matches what the user provided: 8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6
+// Hardcode the signing secret with the exact value provided by the user
 const CLOUDCONVERT_SIGNING_SECRET = "8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6"; 
 
 serve(async (req) => {
@@ -42,7 +41,7 @@ serve(async (req) => {
       throw new Error('No file name provided');
     }
 
-    console.log('Using hardcoded signing secret:', CLOUDCONVERT_SIGNING_SECRET);
+    console.log('Using signing secret:', CLOUDCONVERT_SIGNING_SECRET);
     
     console.log('Creating signed URL for file conversion:', {
       fileName: fileName || 'unnamed',
@@ -109,7 +108,7 @@ serve(async (req) => {
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
-    // Use the CloudConvert API v2 URL format which is required for upload jobs
+    // Create the CloudConvert signed URL
     const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
