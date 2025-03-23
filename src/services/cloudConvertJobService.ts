@@ -20,14 +20,24 @@ export const setupCloudConvertJob = async (
     estimatedSize: `${(base64File.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
   });
   
+  // First check - ensure the base64 string is valid
+  if (!base64File || base64File.length < 100) {
+    throw new Error('Invalid base64 file data: file is empty or too small');
+  }
+  
   try {
     const startTime = Date.now();
     console.log('Invoking convert-audio Edge Function with request timestamp:', new Date().toISOString());
     
+    // Extract base64 data if it includes the data URL prefix
+    const cleanBase64 = base64File.includes('base64,') 
+      ? base64File.split('base64,')[1] 
+      : base64File;
+    
     // Add timeout using Promise.race
     const functionPromise = supabase.functions.invoke('convert-audio', {
       body: {
-        fileData: base64File,
+        fileData: cleanBase64,
         fileName: fileName,
         fileType: fileType
       }
@@ -103,10 +113,15 @@ export const setupCloudConvertJob = async (
       timestamp: new Date().toISOString()
     });
     
-    // If the error is from the Edge Function, provide additional context
+    // Add more detailed error messages for common issues
     if (error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
-      throw new Error('Failed to send a request to the Edge Function. This could be due to network connectivity issues, a timeout, or the Edge Function might be unavailable.');
+      throw new Error('Failed to connect to the Edge Function. This could be due to network connectivity issues, a timeout, or the Edge Function might be unavailable. Please try again in a few minutes.');
     }
+    
+    if (error.message?.includes('timed out')) {
+      throw new Error('The request to the Edge Function timed out. This could be due to high server load or network issues. Please try again with a smaller file or at a later time.');
+    }
+    
     throw error;
   }
 };

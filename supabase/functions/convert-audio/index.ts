@@ -22,6 +22,12 @@ serve(async (req) => {
   try {
     console.log('[convert-audio] Function invoked at:', new Date().toISOString());
     
+    // Verify CLOUDCONVERT_SIGNING_SECRET is set
+    if (!CLOUDCONVERT_SIGNING_SECRET) {
+      console.error('[convert-audio] Error: CLOUDCONVERT_SIGNING_SECRET is not set in environment variables');
+      throw new Error('CLOUDCONVERT_SIGNING_SECRET is not set in environment variables');
+    }
+    
     // Parse request body
     let body;
     try {
@@ -45,10 +51,11 @@ serve(async (req) => {
       fileDataLength: fileData ? fileData.length : 0
     });
 
-    // Extract the base64 data if it includes the data URL prefix
-    const base64Data = fileData.includes('base64,') 
-      ? fileData.split('base64,')[1] 
-      : fileData;
+    // Basic validation of file data
+    if (fileData.length < 100) {
+      console.error('[convert-audio] File data is too small to be valid');
+      throw new Error('File data is too small to be valid - possible corruption or transmission error');
+    }
 
     // Generate a unique ID for this conversion
     const uniqueId = crypto.randomUUID();
@@ -92,16 +99,13 @@ serve(async (req) => {
     // Create signature with detailed logging
     console.log('[convert-audio] Creating signature with message:', `${jobString}${expiresTimestamp}`);
     
-    if (!CLOUDCONVERT_SIGNING_SECRET) {
-      throw new Error('CLOUDCONVERT_SIGNING_SECRET is not set in environment variables');
-    }
-    
-    const encoder = new TextEncoder();
-    const message = encoder.encode(`${jobString}${expiresTimestamp}`);
-    
     try {
+      const encoder = new TextEncoder();
+      const message = encoder.encode(`${jobString}${expiresTimestamp}`);
+      
       // Import HMAC key
       console.log('[convert-audio] Importing HMAC key with secret length:', CLOUDCONVERT_SIGNING_SECRET.length);
+      
       const key = await crypto.subtle.importKey(
         "raw", 
         encoder.encode(CLOUDCONVERT_SIGNING_SECRET), 
@@ -131,13 +135,19 @@ serve(async (req) => {
         signedUrl.substring(signedUrl.length - 20)
       );
       
+      // Verify the signed URL is valid
+      if (!signedUrl || signedUrl.length < 50) {
+        console.error('[convert-audio] Generated invalid signed URL:', signedUrl);
+        throw new Error('Failed to generate valid CloudConvert signed URL');
+      }
+      
       // Return the signed URL and file data
       return new Response(
         JSON.stringify({
           success: true,
           message: "CloudConvert signed URL created",
           signedUrl: signedUrl,
-          fileData: base64Data,
+          fileData: fileData,
           uniqueId: uniqueId
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

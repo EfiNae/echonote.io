@@ -6,6 +6,8 @@ import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -20,6 +22,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -56,6 +59,74 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     return true;
   };
 
+  const processFile = async (file: File) => {
+    setIsUploading(true);
+    setErrorDetails(null);
+    setProcessingStage("Converting file with CloudConvert...");
+    setUploadProgress(0);
+    
+    try {
+      // Start progress simulation
+      startProgressSimulation();
+      
+      toast({
+        title: "Processing file",
+        description: "Your file is being prepared for conversion...",
+      });
+      
+      // Process the file using direct signed URL approach 
+      const { transcription, summary, language, isRTL } = await Promise.race([
+        handleFileTranscription(file, profile!),
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error("Request timed out after 90 seconds. The service might be unavailable or the file is too large.")), 90000);
+        })
+      ]);
+      
+      // Success - set progress to 100%
+      setUploadProgress(100);
+      
+      setProcessingStage("Creating note...");
+      console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
+      
+      await createNote(profile!, transcription, summary, "audio/mpeg", language); // Pass language info
+      
+      setProcessingStage("Complete!");
+
+      toast({
+        title: "Note created!",
+        description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
+      });
+
+      // Wait a moment to show the completion state before closing
+      setTimeout(() => {
+        onClose();
+      }, 1000);
+    } catch (error: any) {
+      console.error('Error processing file:', error);
+      
+      // Extract the detailed error message
+      let errorMessage = error.message || "An unexpected error occurred";
+      
+      // Try to extract more detailed error from nested structure if available
+      if (error.error?.message) {
+        errorMessage = error.error.message;
+      } else if (typeof error.error === 'string') {
+        errorMessage = error.error;
+      }
+      
+      setErrorDetails(errorMessage);
+      setProcessingStage("Error occurred");
+      
+      toast({
+        variant: "destructive",
+        title: "Error processing file",
+        description: "Check the detailed error message below for more information.",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file || !profile) return;
@@ -73,77 +144,25 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
     if (!validateFile(file)) return;
 
-    setIsUploading(true);
+    setCurrentFile(file);
+    await processFile(file);
     
-    try {
-      // Provide clear feedback to user on current stage
-      setProcessingStage("Converting file with CloudConvert...");
-      
+    // Clear the input so the user can select the same file again if needed
+    const fileInput = document.getElementById('file-upload') as HTMLInputElement;
+    if (fileInput) fileInput.value = '';
+  };
+
+  const handleRetry = async () => {
+    if (!currentFile || !profile) {
       toast({
-        title: "Processing file",
-        description: "Your file is being prepared for conversion...",
+        variant: "destructive",
+        title: "Cannot retry",
+        description: "No file available for retry",
       });
-
-      try {
-        // Start progress simulation
-        startProgressSimulation();
-        
-        // Process the file using direct signed URL approach 
-        const { transcription, summary, language, isRTL } = await Promise.race([
-          handleFileTranscription(file, profile),
-          new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error("Request timed out after 90 seconds. The service might be unavailable or the file is too large.")), 90000);
-          })
-        ]);
-        
-        // Success - set progress to 100%
-        setUploadProgress(100);
-        
-        setProcessingStage("Creating note...");
-        console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
-        
-        await createNote(profile, transcription, summary, "audio/mpeg", language); // Pass language info
-        
-        setProcessingStage("Complete!");
-
-        toast({
-          title: "Note created!",
-          description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
-        });
-
-        // Wait a moment to show the completion state before closing
-        setTimeout(() => {
-          onClose();
-        }, 1000);
-      } catch (error: any) {
-        console.error('Error processing file:', error);
-        
-        // Extract the detailed error message
-        let errorMessage = error.message || "An unexpected error occurred";
-        
-        // Try to extract more detailed error from nested structure if available
-        if (error.error?.message) {
-          errorMessage = error.error.message;
-        } else if (typeof error.error === 'string') {
-          errorMessage = error.error;
-        }
-        
-        setErrorDetails(errorMessage);
-        setProcessingStage("Error occurred");
-        
-        toast({
-          variant: "destructive",
-          title: "Error processing file",
-          description: "Check the detailed error message below for more information.",
-        });
-      }
-    } finally {
-      setIsUploading(false);
-      
-      // Clear the input so the user can select the same file again if needed
-      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
-      if (fileInput) fileInput.value = '';
+      return;
     }
+    
+    await processFile(currentFile);
   };
 
   // Simulate progress for better user experience
@@ -200,6 +219,19 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
               {errorDetails}
             </AlertDescription>
           </Alert>
+          
+          <div className="mt-2 flex justify-center">
+            <Button 
+              size="sm" 
+              variant="outline" 
+              onClick={handleRetry} 
+              disabled={!currentFile || isUploading}
+              className="text-xs flex items-center gap-1"
+            >
+              <RefreshCw size={14} />
+              Retry
+            </Button>
+          </div>
         </div>
       )}
       
