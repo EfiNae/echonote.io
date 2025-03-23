@@ -14,7 +14,7 @@ export const setupCloudConvertJob = async (
   uploadFormData: Record<string, string>;
   fileData: string;
 }> => {
-  console.log('Setting up CloudConvert job via direct URL...');
+  console.log('Setting up CloudConvert job via direct signed URL...');
   console.log('File details:', {
     fileName: fileName,
     fileType: fileType,
@@ -32,10 +32,15 @@ export const setupCloudConvertJob = async (
   });
   const endTime = Date.now();
   
-  console.log('Supabase function response received:', {
+  console.log('Supabase convert-audio function response received:', {
     responseTime: `${endTime - startTime}ms`,
     success: !setupError,
-    error: setupError ? setupError.message : null
+    error: setupError ? setupError.message : null,
+    data: jobData ? {
+      jobId: jobData.jobId,
+      hasUploadUrl: !!jobData.uploadUrl,
+      hasFormData: !!jobData.uploadFormData
+    } : null
   });
 
   if (setupError) {
@@ -70,7 +75,7 @@ export const setupCloudConvertJob = async (
  */
 export const checkCloudConvertJobStatus = async (
   jobId: string,
-  pollTimeout: number = 60000
+  pollTimeout: number = 120000 // Increased timeout to 2 minutes
 ): Promise<string> => {
   console.log('Checking CloudConvert job status:', { jobId, pollTimeout });
   const startTime = Date.now();
@@ -85,12 +90,20 @@ export const checkCloudConvertJobStatus = async (
     attemptCount++;
     try {
       console.log(`Checking download availability (attempt ${attemptCount})...`);
-      // Check if the download URL is available
-      const response = await fetch(directDownloadUrl, { method: 'HEAD' });
+      // Check if the download URL is available with more detailed logging
+      const headStartTime = Date.now();
+      const response = await fetch(directDownloadUrl, { 
+        method: 'HEAD',
+        headers: {
+          'Cache-Control': 'no-cache'
+        }
+      });
+      const headEndTime = Date.now();
       
       console.log('Status check response:', {
         status: response.status,
         statusText: response.statusText,
+        responseTime: `${headEndTime - headStartTime}ms`,
         headers: Object.fromEntries([...response.headers.entries()]),
       });
       
@@ -107,8 +120,8 @@ export const checkCloudConvertJobStatus = async (
       console.warn(`Error checking download URL (attempt ${attemptCount}, will retry):`, error);
     }
     
-    // Wait before polling again
-    const delayMs = 2000;
+    // Wait before polling again with increased delay for later attempts
+    const delayMs = Math.min(2000 + (attemptCount * 500), 10000); // Gradually increase delay, max 10s
     console.log(`Waiting ${delayMs}ms before next attempt...`);
     await new Promise(resolve => setTimeout(resolve, delayMs));
   }
@@ -121,7 +134,7 @@ export const checkCloudConvertJobStatus = async (
   });
   
   if (!convertedFileUrl) {
-    throw new Error(`Conversion timed out after ${pollTimeout/1000} seconds and ${attemptCount} attempts`);
+    throw new Error(`Conversion timed out after ${pollTimeout/1000} seconds and ${attemptCount} attempts. The file might be too large or CloudConvert might be experiencing issues.`);
   }
   
   return convertedFileUrl;

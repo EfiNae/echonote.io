@@ -9,7 +9,7 @@ import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileS
 export const convertAudioFile = async (
   file: File
 ): Promise<{ processedBase64: string; processMimeType: string }> => {
-  console.log('Processing audio file through CloudConvert direct URL:', {
+  console.log('Processing audio file through CloudConvert direct signed URL:', {
     fileName: file.name,
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
@@ -29,12 +29,12 @@ export const convertAudioFile = async (
     // Create file blob from base64
     const fileBlob = base64ToBlob(fileData, file.type);
     
-    console.log('Uploading to CloudConvert...');
+    console.log('Uploading to CloudConvert signed URL...');
     // Upload to CloudConvert direct URL
     await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
     console.log('Checking job status and waiting for download URL...');
-    // Check job status and get download URL (direct approach)
+    // Check job status and get download URL
     const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
     
     console.log('Downloading and processing the converted file...');
@@ -53,7 +53,7 @@ export const convertAudioFile = async (
     
     // Check for common error scenarios and provide better error messages
     if (errorMessage.includes('404')) {
-      errorMessage = 'CloudConvert endpoint not found (404). Please check the CloudConvert URL configuration.';
+      errorMessage = 'CloudConvert endpoint not found (404). Please verify the CloudConvert signed URL is correct and still active.';
     } else if (errorMessage.includes('timed out')) {
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {

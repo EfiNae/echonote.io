@@ -18,28 +18,32 @@ export const uploadToCloudConvert = async (
     fileType: fileBlob.type
   });
   
+  // Create a fresh FormData object
   const formData = new FormData();
   
-  // Add all the parameters from the form first
+  // Add form parameters first
   for (const [key, value] of Object.entries(uploadFormData)) {
     formData.append(key, value as string);
     console.log(`Adding form field: ${key} = ${value}`);
   }
   
-  // Add the file last
-  console.log('Adding file to form data:', fileName);
+  // Add the file last, using 'file' as the field name
+  console.log('Adding file to form data with field name "file"');
   formData.append('file', fileBlob, fileName);
   
   try {
-    // Log the form data keys being sent
-    const formDataKeys = [...formData.keys()];
-    console.log('Form data keys being sent:', formDataKeys);
+    // Log the form data entries for debugging
+    const formDataEntries = Array.from(formData.entries()).map(([key, value]) => {
+      if (value instanceof Blob) {
+        return [key, `[Blob ${value.size} bytes]`];
+      }
+      return [key, value];
+    });
+    console.log('FormData entries:', Object.fromEntries(formDataEntries));
     
-    // Log the request that's about to be sent
     console.log('Sending POST request to CloudConvert:', {
       url: uploadUrl,
       method: 'POST',
-      formDataKeys: formDataKeys,
       timestamp: new Date().toISOString()
     });
     
@@ -47,7 +51,7 @@ export const uploadToCloudConvert = async (
     const uploadResponse = await fetch(uploadUrl, {
       method: 'POST',
       body: formData,
-      // Do NOT set Content-Type header - browser will set it correctly with boundary
+      // Do NOT set Content-Type header - browser will set it with boundary
     });
     const endTime = Date.now();
     
@@ -59,10 +63,17 @@ export const uploadToCloudConvert = async (
     });
     
     if (!uploadResponse.ok) {
-      let errorText = await uploadResponse.text();
+      let errorText;
+      try {
+        errorText = await uploadResponse.text();
+      } catch (e) {
+        errorText = 'Unable to extract response text';
+      }
+      
       console.error('CloudConvert upload failed with status:', uploadResponse.status);
       console.error('Response body:', errorText);
-      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${errorText.slice(0, 200)}...`);
+      
+      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${errorText?.slice(0, 200) || 'No response body'}`);
     }
     
     console.log('File uploaded to CloudConvert successfully');
