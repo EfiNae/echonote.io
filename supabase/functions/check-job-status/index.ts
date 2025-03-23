@@ -36,6 +36,10 @@ serve(async (req) => {
       throw new Error('No jobId provided');
     }
 
+    if (!CLOUDCONVERT_API_KEY) {
+      throw new Error('CloudConvert API key not configured');
+    }
+
     console.log('Checking status for job:', jobId);
 
     // Check job status using the CloudConvert API
@@ -62,7 +66,7 @@ serve(async (req) => {
     let message = '';
 
     if (status === 'finished') {
-      const exportTask = result.data.tasks.find((task: any) => task.name === 'export-my-file');
+      const exportTask = result.data.tasks.find((task: any) => task.operation === 'export/url');
       if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
         exportUrl = exportTask.result.files[0].url;
         console.log('Export URL found:', exportUrl);

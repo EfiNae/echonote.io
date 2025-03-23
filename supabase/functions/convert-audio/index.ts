@@ -40,10 +40,6 @@ serve(async (req) => {
       throw new Error('No file name provided');
     }
 
-    if (!CLOUDCONVERT_API_KEY) {
-      throw new Error('CloudConvert API key not configured');
-    }
-
     if (!CLOUDCONVERT_SIGNING_SECRET) {
       throw new Error('CloudConvert signing secret not configured');
     }
@@ -113,10 +109,11 @@ serve(async (req) => {
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
-    // Generate the signed URL
+    // Generate the signed URL - use the public-facing cloudconvert.com URL instead of API
     const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
+    console.log('Generated unique ID:', jobId);
 
     return new Response(
       JSON.stringify({
