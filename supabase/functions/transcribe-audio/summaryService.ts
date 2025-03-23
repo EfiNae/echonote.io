@@ -2,8 +2,37 @@
 // Handles getting summaries from OpenAI Chat API
 const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY')
 
-// Default system prompt as a reliable fallback
-const DEFAULT_SYSTEM_PROMPT = `You are an expert note-taking assistant designed to help professionals and students.
+export async function generateSummary(
+  transcription: string,
+  maxChunkLength = 14000
+): Promise<string> {
+  if (!OPENAI_API_KEY) {
+    throw new Error('OpenAI API key not configured');
+  }
+
+  try {
+    console.log('Starting summary generation process...');
+    console.log(`Processing transcription of length: ${transcription.length} characters`);
+    
+    // Fetch system prompt at the point of summarization
+    console.log('Fetching system prompt from system_prompts table...');
+    const systemPrompt = await fetchSystemPrompt();
+    console.log(`System prompt fetched successfully. Length: ${systemPrompt.length} characters`);
+    console.log('First 100 chars of system prompt:', systemPrompt.substring(0, 100) + '...');
+
+    if (transcription.length > maxChunkLength) {
+      console.log(`Transcription exceeds max length (${transcription.length} > ${maxChunkLength}), processing in chunks...`);
+      return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
+    }
+
+    console.log(`Processing complete transcription (${transcription.length} chars) in a single request...`);
+    return await getSingleSummary(transcription, systemPrompt);
+  } catch (error) {
+    console.error('Error in generateSummary:', error);
+    console.log('Falling back to default system prompt due to error');
+    
+    // Fallback to default system prompt if fetching fails
+    const defaultSystemPrompt = `You are an expert note-taking assistant designed to help professionals and students.
 
 Your task is to create a clear, well-structured summary of the following meeting or lecture transcription.
 
@@ -18,79 +47,34 @@ Key guidelines:
 
 Your summary should be comprehensive yet concise, capturing all essential information while eliminating redundancy.`;
 
-export async function generateSummary(
-  transcription: string,
-  maxChunkLength = 14000
-): Promise<string> {
-  if (!OPENAI_API_KEY) {
-    throw new Error('OpenAI API key not configured');
-  }
-
-  try {
-    console.log('Starting summary generation process with transcription length:', transcription.length);
+    console.log('Using default system prompt:', defaultSystemPrompt.substring(0, 100) + '...');
     
-    let systemPrompt;
-    
-    try {
-      // Only fetch system prompt here, at the beginning of the summary generation
-      console.log('Attempting to fetch system prompt from database...');
-      systemPrompt = await fetchSystemPrompt();
-      console.log('System prompt successfully fetched from database.');
-    } catch (error) {
-      // Use default prompt if fetching fails
-      console.error('Error fetching system prompt:', error.message);
-      console.log('Using default system prompt as fallback');
-      systemPrompt = DEFAULT_SYSTEM_PROMPT;
-    }
-    
-    console.log(`Using system prompt with length: ${systemPrompt.length} characters`);
-    console.log('First 100 chars of system prompt:', systemPrompt.substring(0, 100) + '...');
-
     if (transcription.length > maxChunkLength) {
-      console.log(`Transcription exceeds max length (${transcription.length} > ${maxChunkLength}), processing in chunks...`);
-      return await processSummaryInChunks(transcription, systemPrompt, maxChunkLength);
-    }
-
-    console.log(`Processing complete transcription (${transcription.length} chars) in a single request...`);
-    return await getSingleSummary(transcription, systemPrompt);
-  } catch (error) {
-    console.error('Error in generateSummary:', error);
-    console.log('Falling back to default system prompt due to error');
-    
-    // Fallback to default system prompt for any errors
-    if (transcription.length > maxChunkLength) {
-      return await processSummaryInChunks(transcription, DEFAULT_SYSTEM_PROMPT, maxChunkLength);
+      return await processSummaryInChunks(transcription, defaultSystemPrompt, maxChunkLength);
     }
     
-    return await getSingleSummary(transcription, DEFAULT_SYSTEM_PROMPT);
+    return await getSingleSummary(transcription, defaultSystemPrompt);
   }
 }
 
-// Function to fetch the system prompt from the system_prompts table
+// New function to fetch the system prompt from the system_prompts table
 async function fetchSystemPrompt(): Promise<string> {
   console.log('Connecting to Supabase to fetch system prompt...');
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   
   if (!supabaseUrl || !supabaseKey) {
-    console.error('Supabase credentials not configured');
     throw new Error('Supabase credentials not configured');
   }
 
   console.log('Making API request to fetch system prompt...');
-  let response;
-  try {
-    response = await fetch(`${supabaseUrl}/rest/v1/system_prompts?name=eq.summarization`, {
-      headers: {
-        'Content-Type': 'application/json',
-        'apikey': supabaseKey,
-        'Authorization': `Bearer ${supabaseKey}`
-      }
-    });
-  } catch (error) {
-    console.error('Network error when fetching system prompt:', error);
-    throw new Error(`Network error when fetching system prompt: ${error.message}`);
-  }
+  const response = await fetch(`${supabaseUrl}/rest/v1/system_prompts?name=eq.summarization`, {
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': supabaseKey,
+      'Authorization': `Bearer ${supabaseKey}`
+    }
+  });
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -98,13 +82,7 @@ async function fetchSystemPrompt(): Promise<string> {
     throw new Error(`Failed to fetch system prompt: ${response.status} ${response.statusText}`);
   }
 
-  let prompts;
-  try {
-    prompts = await response.json();
-  } catch (error) {
-    console.error('Error parsing system prompt response:', error);
-    throw new Error(`Error parsing system prompt response: ${error.message}`);
-  }
+  const prompts = await response.json();
   
   if (!prompts || prompts.length === 0) {
     console.error('No system prompt found with name "summarization"');

@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { X } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
@@ -18,6 +19,7 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
 
   const processRecording = async (audioUrl: string | null) => {
     console.log('processRecording started');
+    console.log('Profile state:', { profile, isLoading: profileLoading });
     console.log('Audio URL state:', audioUrl);
     console.log('Processing state:', isProcessing);
 
@@ -37,6 +39,16 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
         variant: "destructive",
         title: "Profile not loaded",
         description: "Please wait for your profile to load or try refreshing",
+      });
+      return;
+    }
+
+    if (!profile.user_type || !profile.field) {
+      console.log('Stopping due to incomplete profile:', profile);
+      toast({
+        variant: "destructive",
+        title: "Incomplete profile",
+        description: "Your profile is missing required information",
       });
       return;
     }
@@ -66,11 +78,22 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
         description: "Your recording is being transcribed and summarized...",
       });
 
-      console.log('Calling transcribe-audio function');
+      console.log('Calling transcribe-audio function with context:', {
+        userType: profile.user_type,
+        field: profile.field,
+        hasTopics: Boolean(profile.topics),
+        hasPreferences: Boolean(profile.ai_preferences)
+      });
 
       const { data, error } = await supabase.functions.invoke('transcribe-audio', {
         body: {
-          audioData: base64Audio
+          audioData: base64Audio,
+          userContext: {
+            userType: profile.user_type,
+            field: profile.field,
+            topics: profile.topics || [],
+            ai_preferences: profile.ai_preferences || {}
+          }
         }
       });
 

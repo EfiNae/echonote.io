@@ -31,7 +31,7 @@ export async function transcribeWithWhisper(
   formData.append('language', 'en'); // Default to English for better accuracy
   formData.append('temperature', '0.0'); // Lower temperature for more focused output
 
-  console.log('Sending request to OpenAI Whisper API for pure transcription');
+  console.log('Sending request to OpenAI Whisper API');
 
   const whisperResponse = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
@@ -52,3 +52,4 @@ export async function transcribeWithWhisper(
   
   return result;
 }
+
