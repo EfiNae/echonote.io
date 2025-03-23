@@ -2,7 +2,7 @@
 import { blobToBase64 } from '@/utils/base64Utils';
 
 /**
- * Uploads a file to CloudConvert for processing using the direct URL approach
+ * Uploads a file to CloudConvert for processing using the signed URL approach
  */
 export const uploadToCloudConvert = async (
   uploadUrl: string,
@@ -10,7 +10,7 @@ export const uploadToCloudConvert = async (
   fileBlob: Blob,
   fileName: string
 ): Promise<void> => {
-  console.log('Uploading to CloudConvert direct URL...');
+  console.log('Uploading to CloudConvert using signed URL...');
   console.log('Upload URL:', uploadUrl);
   console.log('File details:', {
     fileName: fileName,

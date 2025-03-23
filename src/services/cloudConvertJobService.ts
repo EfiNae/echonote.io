@@ -2,19 +2,20 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Sets up a new conversion job with CloudConvert using direct URL only method
+ * Sets up a new conversion job with CloudConvert using the signed URL approach
  */
 export const setupCloudConvertJob = async (
   base64File: string,
   fileName: string,
   fileType: string
 ): Promise<{
+  jobId: string;
   uploadUrl: string;
   uploadFormData: Record<string, string>;
   fileData: string;
-  downloadUrl: string;
+  exportTaskId: string;
 }> => {
-  console.log('Setting up CloudConvert job via direct URL approach...');
+  console.log('Setting up CloudConvert job via signed URL approach...');
   console.log('File details:', {
     fileName: fileName,
     fileType: fileType,
@@ -50,24 +51,26 @@ export const setupCloudConvertJob = async (
       throw new Error('No response data received from conversion service');
     }
 
-    if (!conversionData.uploadUrl || !conversionData.uploadFormData || !conversionData.downloadUrl) {
+    if (!conversionData.uploadUrl || !conversionData.uploadFormData || !conversionData.jobId || !conversionData.exportTaskId) {
       console.error('Invalid response from convert-audio service:', conversionData);
       throw new Error(`Invalid CloudConvert setup received: ${JSON.stringify(conversionData)}`);
     }
 
-    console.log('CloudConvert setup created successfully:', {
+    console.log('CloudConvert job created successfully:', {
+      jobId: conversionData.jobId,
       uploadUrl: conversionData.uploadUrl,
       hasFormData: !!conversionData.uploadFormData,
       formDataKeys: Object.keys(conversionData.uploadFormData || {}),
       hasFileData: !!conversionData.fileData,
-      downloadUrl: conversionData.downloadUrl
+      exportTaskId: conversionData.exportTaskId
     });
 
     return {
+      jobId: conversionData.jobId,
       uploadUrl: conversionData.uploadUrl,
       uploadFormData: conversionData.uploadFormData,
       fileData: conversionData.fileData,
-      downloadUrl: conversionData.downloadUrl
+      exportTaskId: conversionData.exportTaskId
     };
   } catch (error: any) {
     console.error('Error in setupCloudConvertJob:', error);
@@ -83,11 +86,12 @@ export const setupCloudConvertJob = async (
  * Checks if the converted file is ready for download
  */
 export const checkCloudConvertJobStatus = async (
-  downloadUrl: string,
+  jobId: string,
+  exportTaskId: string,
   maxAttempts: number = 30,
   pollInterval: number = 2000
 ): Promise<string> => {
-  console.log('Checking if converted file is ready:', { downloadUrl, maxAttempts, pollInterval });
+  console.log('Checking if converted file is ready:', { jobId, exportTaskId, maxAttempts, pollInterval });
   const startTime = Date.now();
   let attemptCount = 0;
   
@@ -99,7 +103,8 @@ export const checkCloudConvertJobStatus = async (
       // Check if the file is ready for download
       const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
         body: {
-          downloadUrl: downloadUrl
+          jobId: jobId,
+          exportTaskId: exportTaskId
         }
       });
       
@@ -113,10 +118,10 @@ export const checkCloudConvertJobStatus = async (
         throw new Error(`Error checking file status: ${statusError.message || 'Unknown error'}`);
       }
       
-      if (statusData?.fileReady) {
-        console.log('File is ready for download at:', downloadUrl);
+      if (statusData?.fileReady && statusData?.downloadUrl) {
+        console.log('File is ready for download at:', statusData.downloadUrl);
         console.log('Total time elapsed:', `${(Date.now() - startTime) / 1000}s`);
-        return downloadUrl;
+        return statusData.downloadUrl;
       }
       
       // Wait before next attempt

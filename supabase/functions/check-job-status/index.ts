@@ -2,13 +2,17 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { delay } from "https://deno.land/std@0.208.0/async/delay.ts"
+import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac/sha256.ts";
 
 // CORS headers
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
+
+// CloudConvert signing configuration
+const CLOUDCONVERT_SIGNING_SECRET = "j4RVT5iDuOS6r35q2aKhnM7wm9XRVjln";
+const CLOUDCONVERT_API_URL = "https://api.cloudconvert.com/v2";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -29,55 +33,77 @@ serve(async (req) => {
       throw new Error('Invalid request body format');
     }
     
-    const { downloadUrl } = body || {};
+    const { jobId, exportTaskId } = body || {};
     
-    if (!downloadUrl) {
-      console.error('[check-job-status] No download URL provided in request');
-      throw new Error('No download URL provided');
+    if (!jobId || !exportTaskId) {
+      console.error('[check-job-status] Missing job ID or export task ID in request');
+      throw new Error('Job ID and export task ID are required');
     }
 
-    console.log('[check-job-status] Checking download URL:', downloadUrl);
+    console.log('[check-job-status] Checking job status:', { jobId, exportTaskId });
     
-    // Call the download URL to see if the file is ready
-    let downloadResponse;
-    try {
-      downloadResponse = await fetch(downloadUrl, {
-        method: 'HEAD',
-      });
-      
-      console.log('[check-job-status] Download URL check response:', {
-        status: downloadResponse.status,
-        statusText: downloadResponse.statusText,
-        headers: Object.fromEntries([...downloadResponse.headers.entries()]),
-      });
-    } catch (fetchError) {
-      console.error('[check-job-status] Error fetching download URL:', fetchError);
-      throw new Error(`Download URL check failed: ${fetchError.message}`);
+    // Create a payload to check job status
+    const payload = JSON.stringify({ job_id: jobId });
+    
+    // Sign the payload with HMAC-SHA256
+    const encoder = new TextEncoder();
+    const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
+    const message = encoder.encode(payload);
+    const hmac = new HmacSha256(secretKey);
+    hmac.update(message);
+    const signature = hmac.hex();
+    
+    // Check the job status
+    const statusResponse = await fetch(`${CLOUDCONVERT_API_URL}/jobs/${jobId}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${signature}`
+      }
+    });
+    
+    if (!statusResponse.ok) {
+      const errorText = await statusResponse.text();
+      console.error('[check-job-status] Job status check failed:', errorText);
+      throw new Error(`Failed to check job status: ${statusResponse.status} ${statusResponse.statusText}. ${errorText}`);
     }
     
-    if (downloadResponse.ok) {
-      console.log('[check-job-status] File is ready for download');
-      return new Response(
-        JSON.stringify({
-          success: true,
-          downloadUrl: downloadUrl,
-          fileReady: true
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    } else {
-      console.log('[check-job-status] File is not ready yet, status:', downloadResponse.status);
-      return new Response(
-        JSON.stringify({
-          success: true,
-          downloadUrl: downloadUrl,
-          fileReady: false,
-          status: downloadResponse.status,
-          statusText: downloadResponse.statusText
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    const statusData = await statusResponse.json();
+    console.log('[check-job-status] Job status response:', {
+      id: statusData.data.id,
+      status: statusData.data.status,
+      tasks: Object.keys(statusData.data.tasks).length
+    });
+    
+    // Find the export task to check if it's completed
+    const exportTask = statusData.data.tasks[exportTaskId];
+    if (!exportTask) {
+      console.error('[check-job-status] Export task not found in job data');
+      throw new Error(`Export task ${exportTaskId} not found in job data`);
     }
+    
+    const taskStatus = exportTask.status;
+    console.log('[check-job-status] Export task status:', taskStatus);
+    
+    let fileReady = false;
+    let downloadUrl = null;
+    
+    if (taskStatus === 'finished') {
+      fileReady = true;
+      downloadUrl = exportTask.result.files[0].url;
+      console.log('[check-job-status] File is ready for download at:', downloadUrl);
+    }
+    
+    return new Response(
+      JSON.stringify({
+        success: true,
+        jobId: jobId,
+        status: statusData.data.status,
+        taskStatus: taskStatus,
+        fileReady: fileReady,
+        downloadUrl: downloadUrl
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
     
   } catch (error) {
     console.error('[check-job-status] Error:', error);

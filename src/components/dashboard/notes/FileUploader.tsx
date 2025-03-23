@@ -83,8 +83,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       });
 
       try {
-        // Process the file using direct CloudConvert URL approach
-        setProcessingStage("Converting file to MP3 using direct URL...");
+        // Process the file using signed URL approach
+        setProcessingStage("Converting file to MP3 using signed URL approach...");
         
         // Add a timeout to detect when the Edge Function isn't responding
         const { transcription, summary, language, isRTL } = await Promise.race([
