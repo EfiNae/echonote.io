@@ -10,8 +10,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert configuration
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
 // Hardcode the signing secret with the exact value provided by the user
 const CLOUDCONVERT_SIGNING_SECRET = "8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6"; 
 
@@ -108,8 +106,8 @@ serve(async (req) => {
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
-    // Create the CloudConvert signed URL
-    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
+    // Create the CloudConvert signed URL using the format provided by user
+    const signedUrl = `https://cloudconvert.com/convert?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
     console.log('Generated URL:', signedUrl.substring(0, 100) + '...');

@@ -88,7 +88,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       try {
         // Convert and transcribe the file
         setProcessingStage("Converting file to MP3...");
-        addLog("Starting file conversion with CloudConvert");
+        addLog("Starting file conversion with CloudConvert direct signed URL");
         
         const { processedBase64, processMimeType } = await convertAudioFile(file);
         addLog("File successfully converted to MP3");
