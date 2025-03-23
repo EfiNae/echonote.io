@@ -116,9 +116,9 @@ serve(async (req) => {
       
       console.log('[convert-audio] Generated signature (first 10 chars):', signatureHex.substring(0, 10) + '...');
     
-      // Create the signed URL with proper encoding
+      // Create the signed URL with proper encoding - UPDATED to use the correct endpoint
       const encodedJob = encodeURIComponent(jobString);
-      const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
+      const signedUrl = `https://cloudconvert.com/convert?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
       
       console.log('[convert-audio] Created signed URL (length):', signedUrl.length);
       // Log the first part of the URL (for security, not the full URL)

@@ -102,14 +102,15 @@ export const setupCloudConvertJob = async (
 
 /**
  * Checks if the converted file is ready for download
+ * Now uses the uniqueId (tag) to locate the job rather than a direct job ID
  */
 export const checkCloudConvertJobStatus = async (
-  jobId: string,
+  uniqueId: string,
   maxAttempts: number = 30,
   pollInterval: number = 2000
 ): Promise<string> => {
   console.log('Checking if converted file is ready:', { 
-    jobId, 
+    uniqueId, 
     maxAttempts, 
     pollInterval,
     timestamp: new Date().toISOString()
@@ -122,12 +123,12 @@ export const checkCloudConvertJobStatus = async (
     console.log(`Attempt ${attemptCount}/${maxAttempts} to check if file is ready...`);
     
     try {
-      console.log(`Invoking check-job-status Edge Function for job ${jobId}, attempt ${attemptCount}`);
+      console.log(`Invoking check-job-status Edge Function for tag ${uniqueId}, attempt ${attemptCount}`);
       
       // Check if the file is ready for download
       const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
         body: {
-          jobId: jobId
+          tag: uniqueId  // Changed from jobId to tag
         }
       });
       

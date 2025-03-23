@@ -36,55 +36,27 @@ export const convertAudioFile = async (
       timestamp: new Date().toISOString()
     });
     
-    // Submit the job using the signed URL
-    const jobResponse = await fetch(signedUrl);
+    // For CloudConvert convert endpoint, we need to redirect the user
+    // and then monitor the job status separately
+    console.log('Processing the job using the CloudConvert convert endpoint...');
     
-    console.log('Job submission response received:', {
-      status: jobResponse.status,
-      statusText: jobResponse.statusText,
-      ok: jobResponse.ok,
-      headers: Object.fromEntries([...jobResponse.headers.entries()]),
-      timestamp: new Date().toISOString()
-    });
+    // Open the URL in a hidden iframe or new window
+    const iframe = document.createElement('iframe');
+    iframe.style.display = 'none';
+    iframe.src = signedUrl;
+    document.body.appendChild(iframe);
     
-    if (!jobResponse.ok) {
-      let errorText;
-      try {
-        errorText = await jobResponse.text();
-        console.error('Error response body:', errorText);
-      } catch (e) {
-        console.error('Could not read error response body:', e);
-        errorText = 'Could not read error response';
-      }
-      
-      console.error('Failed to create job with signed URL:', {
-        status: jobResponse.status,
-        statusText: jobResponse.statusText,
-        errorText: errorText,
-        timestamp: new Date().toISOString()
-      });
-      
-      throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText}. ${errorText}`);
-    }
+    // Wait a short time for the request to be initiated
+    await new Promise(resolve => setTimeout(resolve, 2000));
     
-    let jobData;
-    try {
-      jobData = await jobResponse.json();
-      console.log('Job data received:', {
-        jobId: jobData.data?.id,
-        status: jobData.data?.status,
-        timestamp: new Date().toISOString()
-      });
-    } catch (parseError) {
-      console.error('Error parsing job response:', parseError);
-      throw new Error(`Error parsing CloudConvert job response: ${parseError.message}`);
-    }
+    // Clean up the iframe
+    document.body.removeChild(iframe);
     
-    console.log('Job created successfully:', jobData.data.id);
+    console.log('Job submitted, checking status using job ID:', uniqueId);
     
-    console.log('Checking if converted file is ready and waiting for download URL...');
     // Check if file is ready and get download URL
-    const convertedFileUrl = await checkCloudConvertJobStatus(jobData.data.id);
+    // We'll use the tag (uniqueId) to find our job
+    const convertedFileUrl = await checkCloudConvertJobStatus(uniqueId);
     
     console.log('Download URL received, downloading and processing the converted file...');
     // Download and process the converted file
