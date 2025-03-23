@@ -63,8 +63,7 @@ serve(async (req) => {
     const jobParameters = {
       tasks: {
         "import-1": {
-          operation: "import/upload",
-          api_key: CLOUDCONVERT_API_KEY
+          operation: "import/upload"
         },
         "task-1": {
           operation: "convert",
