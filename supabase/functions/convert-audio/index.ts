@@ -12,9 +12,8 @@ const corsHeaders = {
 }
 
 // CloudConvert configuration
+const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
 const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
-
-console.log('CloudConvert Signing Secret present:', !!CLOUDCONVERT_SIGNING_SECRET);
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -54,22 +53,32 @@ serve(async (req) => {
     // Generate a unique ID for this conversion job
     const jobId = crypto.randomUUID();
     
+    // Current timestamp (expiration time)
+    const timestamp = Math.floor(Date.now() / 1000) + 3600; // 1 hour validity
+    
     // Create the CloudConvert job parameters
     const jobParameters = {
-      input: "upload",
-      file: true,
-      output_format: "mp3",
-      audio_codec: "mp3",
-      audio_bitrate: 64,        // Reduced to 64kbps
-      audio_channels: 1,         // Convert to mono
-      audio_frequency: 22050,    // Lower sample rate
-      normalize: true,           // Normalize audio levels
-      filename: fileName
+      tasks: {
+        "import-1": {
+          operation: "import/upload"
+        },
+        "task-1": {
+          operation: "convert",
+          input: "import-1",
+          output_format: "mp3",
+          audio_codec: "mp3",
+          audio_bitrate: 64,        // Reduced to 64kbps
+          audio_channels: 1,         // Convert to mono
+          audio_frequency: 22050,    // Lower sample rate
+          normalize: true            // Normalize audio levels
+        },
+        "export-1": {
+          operation: "export/url",
+          input: "task-1"
+        }
+      }
     };
 
-    // Current timestamp
-    const timestamp = Math.floor(Date.now() / 1000);
-    
     // Convert job parameters to JSON string
     const jobParametersStr = JSON.stringify(jobParameters);
     
@@ -85,7 +94,7 @@ serve(async (req) => {
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
     // Generate the signed URL
-    const signedUrl = `https://api.cloudconvert.com/v2/convert?input=upload&job=${encodedJobParameters}&timestamp=${timestamp}&signature=${signature}`;
+    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signature}`;
     
     console.log('CloudConvert signed URL generated successfully');
 
