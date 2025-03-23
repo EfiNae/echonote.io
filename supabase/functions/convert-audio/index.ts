@@ -3,7 +3,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module for encoding
-import { encode as base64Encode } from "https://deno.land/std@0.encoding/base64.ts"
+import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac.ts"
 import { toHashString } from "https://deno.land/std@0.208.0/crypto/to_hash_string.ts"
 
