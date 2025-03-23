@@ -23,6 +23,8 @@ export const setupCloudConvertJob = async (
   
   try {
     const startTime = Date.now();
+    console.log('Invoking convert-audio Edge Function with request timestamp:', new Date().toISOString());
+    
     const { data: conversionData, error: setupError } = await supabase.functions.invoke('convert-audio', {
       body: {
         fileData: base64File,
@@ -36,11 +38,18 @@ export const setupCloudConvertJob = async (
       responseTime: `${endTime - startTime}ms`,
       success: !setupError,
       error: setupError ? setupError.message : null,
-      dataReceived: !!conversionData
+      dataReceived: !!conversionData,
+      timestamp: new Date().toISOString()
     });
 
     if (setupError) {
       console.error('Error setting up CloudConvert job:', setupError);
+      if (setupError.message) {
+        console.error('Error message:', setupError.message);
+      }
+      if (setupError.context) {
+        console.error('Error context:', setupError.context);
+      }
       throw new Error(`Error setting up CloudConvert job: ${setupError.message || 'Unknown error'}`);
     }
 
@@ -49,13 +58,22 @@ export const setupCloudConvertJob = async (
       throw new Error('No response data received from conversion service');
     }
 
+    console.log('Conversion response data structure:', {
+      keys: Object.keys(conversionData),
+      hasSignedUrl: !!conversionData.signedUrl,
+      hasUniqueId: !!conversionData.uniqueId,
+      hasFileData: !!conversionData.fileData,
+      signedUrlLength: conversionData.signedUrl ? conversionData.signedUrl.length : 0
+    });
+
     if (!conversionData.signedUrl || !conversionData.uniqueId) {
-      console.error('Invalid response from convert-audio service:', conversionData);
-      throw new Error(`Invalid CloudConvert setup received: ${JSON.stringify(conversionData)}`);
+      console.error('Invalid response from convert-audio service:', JSON.stringify(conversionData).substring(0, 200));
+      throw new Error(`Invalid CloudConvert setup received: Missing required fields`);
     }
 
     console.log('CloudConvert signed URL created successfully:', {
-      signedUrl: conversionData.signedUrl,
+      signedUrlPrefix: conversionData.signedUrl.substring(0, 30) + '...',
+      signedUrlLength: conversionData.signedUrl.length,
       uniqueId: conversionData.uniqueId,
       hasFileData: !!conversionData.fileData
     });
@@ -67,6 +85,13 @@ export const setupCloudConvertJob = async (
     };
   } catch (error: any) {
     console.error('Error in setupCloudConvertJob:', error);
+    console.error('Error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      timestamp: new Date().toISOString()
+    });
+    
     // If the error is from the Edge Function, provide additional context
     if (error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
       throw new Error('Failed to send a request to the Edge Function. This could be due to network connectivity issues or the Edge Function might be unavailable.');
@@ -83,7 +108,12 @@ export const checkCloudConvertJobStatus = async (
   maxAttempts: number = 30,
   pollInterval: number = 2000
 ): Promise<string> => {
-  console.log('Checking if converted file is ready:', { jobId, maxAttempts, pollInterval });
+  console.log('Checking if converted file is ready:', { 
+    jobId, 
+    maxAttempts, 
+    pollInterval,
+    timestamp: new Date().toISOString()
+  });
   const startTime = Date.now();
   let attemptCount = 0;
   
@@ -92,6 +122,8 @@ export const checkCloudConvertJobStatus = async (
     console.log(`Attempt ${attemptCount}/${maxAttempts} to check if file is ready...`);
     
     try {
+      console.log(`Invoking check-job-status Edge Function for job ${jobId}, attempt ${attemptCount}`);
+      
       // Check if the file is ready for download
       const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
         body: {
@@ -100,26 +132,41 @@ export const checkCloudConvertJobStatus = async (
       });
       
       console.log(`Status check response (attempt ${attemptCount}):`, {
-        data: statusData,
-        error: statusError ? statusError.message : null
+        success: !!statusData?.success,
+        fileReady: !!statusData?.fileReady,
+        status: statusData?.status || 'unknown',
+        downloadUrl: statusData?.downloadUrl ? statusData.downloadUrl.substring(0, 20) + '...' : 'none',
+        error: statusError ? statusError.message : null,
+        timestamp: new Date().toISOString()
       });
       
       if (statusError) {
         console.error('Error checking file status:', statusError);
+        console.error('Status error details:', {
+          name: statusError.name,
+          message: statusError.message,
+          context: statusError.context
+        });
         throw new Error(`Error checking file status: ${statusError.message || 'Unknown error'}`);
       }
       
       if (statusData?.fileReady && statusData?.downloadUrl) {
-        console.log('File is ready for download at:', statusData.downloadUrl);
-        console.log('Total time elapsed:', `${(Date.now() - startTime) / 1000}s`);
+        console.log('File is ready for download at:', statusData.downloadUrl.substring(0, 30) + '...');
+        console.log('Total time elapsed for conversion:', `${(Date.now() - startTime) / 1000}s`);
         return statusData.downloadUrl;
       }
       
       // Wait before next attempt
-      console.log(`File not ready yet, waiting ${pollInterval}ms before next check...`);
+      console.log(`File not ready yet (status: ${statusData?.status || 'unknown'}), waiting ${pollInterval}ms before next check...`);
       await new Promise(resolve => setTimeout(resolve, pollInterval));
     } catch (error: any) {
       console.error(`Error in status check attempt ${attemptCount}:`, error);
+      console.error('Error details:', {
+        name: error.name,
+        message: error.message,
+        stack: error.stack,
+        timestamp: new Date().toISOString()
+      });
       
       // If this is not the last attempt, continue to the next one
       if (attemptCount < maxAttempts) {
@@ -132,5 +179,6 @@ export const checkCloudConvertJobStatus = async (
     }
   }
   
+  console.error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s)`);
   throw new Error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s)`);
 };

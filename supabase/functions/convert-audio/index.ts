@@ -83,47 +83,67 @@ serve(async (req) => {
     
     // Convert job to string for URL
     const jobString = JSON.stringify(job);
+    console.log('[convert-audio] Job configuration:', jobString);
     
     // Create expiration timestamp (1 hour from now)
     const expiresTimestamp = Math.floor(Date.now() / 1000) + 3600;
+    console.log('[convert-audio] Expiration timestamp:', expiresTimestamp);
     
-    // Create signature
+    // Create signature with detailed logging
+    console.log('[convert-audio] Creating signature with message:', `${jobString}${expiresTimestamp}`);
+    
     const encoder = new TextEncoder();
     const message = encoder.encode(`${jobString}${expiresTimestamp}`);
-    const key = await crypto.subtle.importKey(
-      "raw", 
-      encoder.encode(CLOUDCONVERT_SIGNING_SECRET), 
-      { name: "HMAC", hash: "SHA-256" }, 
-      false, 
-      ["sign"]
-    );
     
-    const signature = await crypto.subtle.sign("HMAC", key, message);
-    const signatureHex = Array.from(new Uint8Array(signature))
-      .map(b => b.toString(16).padStart(2, '0'))
-      .join('');
+    try {
+      // Import HMAC key
+      console.log('[convert-audio] Importing HMAC key with secret length:', CLOUDCONVERT_SIGNING_SECRET.length);
+      const key = await crypto.subtle.importKey(
+        "raw", 
+        encoder.encode(CLOUDCONVERT_SIGNING_SECRET), 
+        { name: "HMAC", hash: "SHA-256" }, 
+        false, 
+        ["sign"]
+      );
+      
+      console.log('[convert-audio] Key imported successfully, signing message...');
+      const signature = await crypto.subtle.sign("HMAC", key, message);
+      
+      // Convert signature to hex string
+      const signatureHex = Array.from(new Uint8Array(signature))
+        .map(b => b.toString(16).padStart(2, '0'))
+        .join('');
+      
+      console.log('[convert-audio] Generated signature (first 10 chars):', signatureHex.substring(0, 10) + '...');
     
-    console.log('[convert-audio] Generated signature for CloudConvert signed URL');
+      // Create the signed URL with proper encoding
+      const encodedJob = encodeURIComponent(jobString);
+      const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
+      
+      console.log('[convert-audio] Created signed URL (length):', signedUrl.length);
+      // Log the first part of the URL (for security, not the full URL)
+      console.log('[convert-audio] Signed URL pattern:', 
+        signedUrl.substring(0, 50) + '...' + 
+        signedUrl.substring(signedUrl.length - 20)
+      );
+      
+      // Return the signed URL and file data
+      return new Response(
+        JSON.stringify({
+          success: true,
+          message: "CloudConvert signed URL created",
+          signedUrl: signedUrl,
+          fileData: base64Data,
+          uniqueId: uniqueId
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    } catch (signError) {
+      console.error('[convert-audio] Error during signature creation:', signError);
+      throw new Error(`Failed to create signature: ${signError.message}`);
+    }
     
-    // Create the signed URL
-    const encodedJob = encodeURIComponent(jobString);
-    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
-    
-    console.log('[convert-audio] Created signed URL for CloudConvert job');
-    
-    // Return the signed URL and file data
-    return new Response(
-      JSON.stringify({
-        success: true,
-        message: "CloudConvert signed URL created",
-        signedUrl: signedUrl,
-        fileData: base64Data,
-        uniqueId: uniqueId
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-    
-  } catch (error) {
+  } catch (error: any) {
     console.error('[convert-audio] Error:', error);
     return new Response(
       JSON.stringify({ 
