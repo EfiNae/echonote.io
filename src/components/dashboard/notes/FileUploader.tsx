@@ -65,7 +65,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     console.log('File upload started:', {
       name: file.name,
       type: file.type,
-      size: `${(file.size / 1024 / 1024).toFixed(2)}MB`
+      size: `${(file.size / 1024 / 1024).toFixed(2)}MB`,
+      timestamp: new Date().toISOString()
     });
 
     if (!validateFile(file)) return;
@@ -83,7 +84,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
       try {
         // Process the file using direct CloudConvert URL approach
-        setProcessingStage("Converting file to MP3...");
+        setProcessingStage("Converting file to MP3 using direct URL...");
         
         // Add a timeout to detect when the Edge Function isn't responding
         const { transcription, summary, language, isRTL } = await Promise.race([

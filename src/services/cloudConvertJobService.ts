@@ -2,7 +2,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Sets up a new conversion job with CloudConvert using direct URL base method
+ * Sets up a new conversion job with CloudConvert using direct URL only method
  */
 export const setupCloudConvertJob = async (
   base64File: string,

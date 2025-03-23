@@ -11,11 +11,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert direct URL configuration 
-// Must end with a trailing slash to correctly accept uploads
-const CLOUDCONVERT_UPLOAD_URL = "https://sync.api.cloudconvert.com/v2/import/upload";
-// Format for direct URL downloads
-const CLOUDCONVERT_DOWNLOAD_FORMAT = "https://sync.api.cloudconvert.com/v2/export/url";
+// Direct CloudConvert URL base (without any API or signing)
+const CLOUDCONVERT_DIRECT_URL = "https://s.cloudconvert.com/a4f4e0c7-2ec4-440f-83c2-8b706a7f5de6";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -58,21 +55,15 @@ serve(async (req) => {
     const uniqueId = crypto.randomUUID();
     console.log('[convert-audio] Generated unique ID:', uniqueId);
     
-    // Verify the CloudConvert URLs are properly formatted
-    if (!CLOUDCONVERT_UPLOAD_URL || !CLOUDCONVERT_DOWNLOAD_FORMAT) {
-      console.error('[convert-audio] CloudConvert URLs not properly configured');
-      throw new Error('CloudConvert URLs not properly configured');
-    }
-    
-    // Construct direct upload URL for the file
-    const uploadUrl = CLOUDCONVERT_UPLOAD_URL;
-    console.log('[convert-audio] Using upload URL:', uploadUrl);
+    // Construct the direct upload URL using the provided URL
+    const uploadUrl = CLOUDCONVERT_DIRECT_URL;
+    console.log('[convert-audio] Using direct upload URL:', uploadUrl);
     
     // Construct the download URL where the converted file will be available
-    const downloadUrl = `${CLOUDCONVERT_DOWNLOAD_FORMAT}/${uniqueId}/output.mp3`;
+    const downloadUrl = `${CLOUDCONVERT_DIRECT_URL}/${uniqueId}/output.mp3`;
     console.log('[convert-audio] Generated download URL:', downloadUrl);
     
-    // Create form parameters for direct upload
+    // Create form parameters for direct upload - no API keys, only conversion parameters
     const uploadFormData = {
       task: "convert",
       output_format: "mp3",
