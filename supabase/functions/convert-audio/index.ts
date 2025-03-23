@@ -4,7 +4,6 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module instead of the specific imports
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
-import { createHmac } from "https://deno.land/std@0.208.0/crypto/mod.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -85,16 +84,33 @@ serve(async (req) => {
     // Create the message to be signed (job parameters + timestamp)
     const message = jobParametersStr + timestamp;
     
-    // Generate the signature using HMAC SHA256
-    const signature = createHmac("sha256", CLOUDCONVERT_SIGNING_SECRET)
-      .update(message)
-      .digest("hex");
+    // Generate the signature using HMAC SHA256 with Deno's native crypto
+    const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
+    const data = new TextEncoder().encode(message);
+    
+    // Using crypto.subtle.sign for HMAC SHA-256
+    const signature = await crypto.subtle.sign(
+      { name: "HMAC", hash: "SHA-256" },
+      await crypto.subtle.importKey(
+        "raw",
+        key,
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["sign"]
+      ),
+      data
+    );
+    
+    // Convert the signature to hex string
+    const signatureHex = Array.from(new Uint8Array(signature))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
     
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
     // Generate the signed URL
-    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signature}`;
+    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
 
