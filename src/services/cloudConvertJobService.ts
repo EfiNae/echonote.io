@@ -2,20 +2,19 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Sets up a new conversion job with CloudConvert using signed API requests
+ * Sets up a new conversion job with CloudConvert using direct URL base method
  */
 export const setupCloudConvertJob = async (
   base64File: string,
   fileName: string,
   fileType: string
 ): Promise<{
-  jobId: string;
   uploadUrl: string;
   uploadFormData: Record<string, string>;
   fileData: string;
-  jobInfo?: any;
+  downloadUrl: string;
 }> => {
-  console.log('Setting up CloudConvert job via proper signed API request...');
+  console.log('Setting up CloudConvert job via direct URL approach...');
   console.log('File details:', {
     fileName: fileName,
     fileType: fileType,
@@ -24,7 +23,7 @@ export const setupCloudConvertJob = async (
   });
   
   const startTime = Date.now();
-  const { data: jobData, error: setupError } = await supabase.functions.invoke('convert-audio', {
+  const { data: conversionData, error: setupError } = await supabase.functions.invoke('convert-audio', {
     body: {
       fileData: base64File,
       fileName: fileName,
@@ -37,7 +36,7 @@ export const setupCloudConvertJob = async (
     responseTime: `${endTime - startTime}ms`,
     success: !setupError,
     error: setupError ? setupError.message : null,
-    dataReceived: !!jobData
+    dataReceived: !!conversionData
   });
 
   if (setupError) {
@@ -45,61 +44,70 @@ export const setupCloudConvertJob = async (
     throw new Error(`Error setting up CloudConvert job: ${setupError.message || 'Unknown error'}`);
   }
 
-  if (!jobData || !jobData.uploadUrl || !jobData.uploadFormData) {
-    console.error('Invalid response from convert-audio service:', jobData);
-    throw new Error('Invalid CloudConvert job setup received');
+  if (!conversionData || !conversionData.uploadUrl || !conversionData.uploadFormData || !conversionData.downloadUrl) {
+    console.error('Invalid response from convert-audio service:', conversionData);
+    throw new Error('Invalid CloudConvert setup received');
   }
 
-  console.log('CloudConvert job setup created successfully:', {
-    jobId: jobData.jobId,
-    uploadUrl: jobData.uploadUrl,
-    hasFormData: !!jobData.uploadFormData,
-    formDataKeys: Object.keys(jobData.uploadFormData || {}),
-    hasFileData: !!jobData.fileData,
-    hasJobInfo: !!jobData.jobInfo
+  console.log('CloudConvert setup created successfully:', {
+    uploadUrl: conversionData.uploadUrl,
+    hasFormData: !!conversionData.uploadFormData,
+    formDataKeys: Object.keys(conversionData.uploadFormData || {}),
+    hasFileData: !!conversionData.fileData,
+    downloadUrl: conversionData.downloadUrl
   });
 
   return {
-    jobId: jobData.jobId,
-    uploadUrl: jobData.uploadUrl,
-    uploadFormData: jobData.uploadFormData,
-    fileData: jobData.fileData,
-    jobInfo: jobData.jobInfo
+    uploadUrl: conversionData.uploadUrl,
+    uploadFormData: conversionData.uploadFormData,
+    fileData: conversionData.fileData,
+    downloadUrl: conversionData.downloadUrl
   };
 };
 
 /**
- * Checks the status of a conversion job
+ * Checks if the converted file is ready for download
  */
 export const checkCloudConvertJobStatus = async (
-  jobId: string,
-  pollTimeout: number = 120000 // 2 minutes timeout
+  downloadUrl: string,
+  maxAttempts: number = 30,
+  pollInterval: number = 2000
 ): Promise<string> => {
-  console.log('Checking CloudConvert job status:', { jobId, pollTimeout });
+  console.log('Checking if converted file is ready:', { downloadUrl, maxAttempts, pollInterval });
   const startTime = Date.now();
-  let convertedFileUrl: string | null = null;
   let attemptCount = 0;
   
-  // Call CloudConvert API directly to check the job status
-  const { data: jobStatusData, error: jobStatusError } = await supabase.functions.invoke('check-job-status', {
-    body: {
-      jobId: jobId
+  while (attemptCount < maxAttempts) {
+    attemptCount++;
+    console.log(`Attempt ${attemptCount}/${maxAttempts} to check if file is ready...`);
+    
+    // Check if the file is ready for download
+    const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
+      body: {
+        downloadUrl: downloadUrl
+      }
+    });
+    
+    console.log(`Status check response (attempt ${attemptCount}):`, {
+      data: statusData,
+      error: statusError ? statusError.message : null
+    });
+    
+    if (statusError) {
+      console.error('Error checking file status:', statusError);
+      throw new Error(`Error checking file status: ${statusError.message || 'Unknown error'}`);
     }
-  });
-  
-  if (jobStatusError) {
-    console.error('Error checking job status:', jobStatusError);
-    throw new Error(`Error checking job status: ${jobStatusError.message || 'Unknown error'}`);
+    
+    if (statusData?.fileReady) {
+      console.log('File is ready for download at:', downloadUrl);
+      console.log('Total time elapsed:', `${(Date.now() - startTime) / 1000}s`);
+      return downloadUrl;
+    }
+    
+    // Wait before next attempt
+    console.log(`File not ready yet, waiting ${pollInterval}ms before next check...`);
+    await new Promise(resolve => setTimeout(resolve, pollInterval));
   }
   
-  if (!jobStatusData || !jobStatusData.downloadUrl) {
-    throw new Error('No download URL received from job status check');
-  }
-  
-  console.log('Job status check successful:', {
-    downloadUrl: jobStatusData.downloadUrl,
-    elapsedTime: `${Date.now() - startTime}ms`,
-  });
-  
-  return jobStatusData.downloadUrl;
+  throw new Error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s)`);
 };

@@ -17,6 +17,7 @@ export const uploadToCloudConvert = async (
     fileSize: `${(fileBlob.size / 1024 / 1024).toFixed(2)}MB`,
     fileType: fileBlob.type
   });
+  console.log('Form data:', uploadFormData);
   
   // Create a fresh FormData object
   const formData = new FormData();
@@ -62,18 +63,20 @@ export const uploadToCloudConvert = async (
       headers: Object.fromEntries([...uploadResponse.headers.entries()]),
     });
     
+    // Try to get response body for better error logging
+    let responseBody;
+    try {
+      responseBody = await uploadResponse.text();
+      console.log('Response body:', responseBody.substring(0, 500) + (responseBody.length > 500 ? '...' : ''));
+    } catch (e) {
+      console.log('Could not get response body:', e);
+    }
+    
     if (!uploadResponse.ok) {
-      let errorText;
-      try {
-        errorText = await uploadResponse.text();
-      } catch (e) {
-        errorText = 'Unable to extract response text';
-      }
-      
       console.error('CloudConvert upload failed with status:', uploadResponse.status);
-      console.error('Response body:', errorText);
+      console.error('Response body:', responseBody || 'No response body available');
       
-      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${errorText?.slice(0, 200) || 'No response body'}`);
+      throw new Error(`CloudConvert upload failed (${uploadResponse.status}): ${uploadResponse.statusText}. Response: ${responseBody?.slice(0, 200) || 'No response body'}`);
     }
     
     console.log('File uploaded to CloudConvert successfully');
@@ -105,10 +108,16 @@ export const downloadConvertedFile = async (
     });
     
     if (!downloadResponse.ok) {
-      const errorText = await downloadResponse.text();
+      let errorText;
+      try {
+        errorText = await downloadResponse.text();
+      } catch (e) {
+        errorText = 'Unable to extract response text';
+      }
+      
       console.error('Download failed with status:', downloadResponse.status);
-      console.error('Response body:', errorText);
-      throw new Error(`Failed to download converted file (${downloadResponse.status}): ${downloadResponse.statusText}. Response: ${errorText.slice(0, 200)}...`);
+      console.error('Response body:', errorText || 'No response body available');
+      throw new Error(`Failed to download converted file (${downloadResponse.status}): ${downloadResponse.statusText}. Response: ${errorText ? errorText.slice(0, 200) : 'No response body'}`);
     }
     
     // Convert to base64

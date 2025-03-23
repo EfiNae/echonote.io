@@ -4,12 +4,12 @@ import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvert
 import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
 
 /**
- * Converts an audio or video file to MP3 format using CloudConvert with proper API authentication
+ * Converts an audio or video file to MP3 format using CloudConvert direct URL approach
  */
 export const convertAudioFile = async (
   file: File
 ): Promise<{ processedBase64: string; processMimeType: string }> => {
-  console.log('Processing audio file through CloudConvert properly authenticated API:', {
+  console.log('Processing audio file through CloudConvert direct URL approach:', {
     fileName: file.name,
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
@@ -21,21 +21,21 @@ export const convertAudioFile = async (
   console.log('File converted to base64 successfully');
   
   try {
-    console.log('Setting up CloudConvert job...');
-    // Setup CloudConvert job using properly signed API request
-    const { jobId, uploadUrl, uploadFormData, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
+    console.log('Setting up CloudConvert direct URL conversion...');
+    // Setup CloudConvert job using direct URL approach
+    const { uploadUrl, uploadFormData, fileData, downloadUrl } = await setupCloudConvertJob(base64File, file.name, file.type);
     
     console.log('Creating file blob from base64...');
     // Create file blob from base64
     const fileBlob = base64ToBlob(fileData, file.type);
     
-    console.log('Uploading to CloudConvert...');
+    console.log('Uploading to CloudConvert direct URL...');
     // Upload to CloudConvert
     await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
-    console.log('Checking job status and waiting for download URL...');
-    // Check job status and get download URL
-    const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
+    console.log('Checking if converted file is ready and waiting for download URL...');
+    // Check if file is ready and get download URL
+    const convertedFileUrl = await checkCloudConvertJobStatus(downloadUrl);
     
     console.log('Downloading and processing the converted file...');
     // Download and process the converted file
@@ -53,10 +53,10 @@ export const convertAudioFile = async (
     
     // Check for common error scenarios and provide better error messages
     if (errorMessage.includes('404')) {
-      errorMessage = 'CloudConvert endpoint not found (404). Please verify the CloudConvert API configuration.';
+      errorMessage = 'CloudConvert endpoint not found (404). Please verify the CloudConvert URL configuration.';
     } else if (errorMessage.includes('401') || errorMessage.includes('403')) {
-      errorMessage = 'Authentication error with CloudConvert. Please verify your API key and signing secret.';
-    } else if (errorMessage.includes('timed out')) {
+      errorMessage = 'Authentication error with CloudConvert. Please verify your upload parameters.';
+    } else if (errorMessage.includes('timed out') || errorMessage.includes('not ready after')) {
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {
       errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;

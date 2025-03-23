@@ -4,8 +4,6 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module for encoding
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
-import { createHmac } from "https://deno.land/std@0.208.0/crypto/mod.ts"
-import { toHashString } from "https://deno.land/std@0.208.0/crypto/to_hash_string.ts"
 
 // CORS headers
 const corsHeaders = {
@@ -13,26 +11,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert API configuration
-const CLOUDCONVERT_BASE_URL = 'https://sync.api.cloudconvert.com';
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY') || '';
-const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET') || '';
-
-// Function to sign the payload for CloudConvert
-async function signPayload(payload: any): Promise<string> {
-  // Create a JSON string from the payload
-  const jsonPayload = JSON.stringify(payload);
-  
-  // Create an HMAC-SHA256 signature using the signing secret
-  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
-  const message = new TextEncoder().encode(jsonPayload);
-  const hmac = await createHmac("sha256", key);
-  await hmac.update(message);
-  const signature = toHashString(await hmac.digest());
-  
-  console.log('Generated signature for payload:', signature);
-  return signature;
-}
+// CloudConvert URL configuration
+const CLOUDCONVERT_UPLOAD_URL = "https://sync.api.cloudconvert.com/v2/import/upload";
+const CLOUDCONVERT_DOWNLOAD_FORMAT = "https://sync.api.cloudconvert.com/v2/export/url";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -41,26 +22,26 @@ serve(async (req) => {
   }
 
   try {
-    console.log('convert-audio function invoked');
+    console.log('[convert-audio] Function invoked');
     
     // Parse request body
     let body;
     try {
       body = await req.json();
-      console.log('Request body successfully parsed');
+      console.log('[convert-audio] Request body successfully parsed');
     } catch (err) {
-      console.error('Error parsing request body:', err);
+      console.error('[convert-audio] Error parsing request body:', err);
       throw new Error('Invalid request body format');
     }
     
     const { fileData, fileName, fileType } = body || {};
     
     if (!fileData) {
-      console.error('No file data provided in request');
+      console.error('[convert-audio] No file data provided in request');
       throw new Error('No file data provided');
     }
 
-    console.log('Processing file conversion request:', {
+    console.log('[convert-audio] Processing file conversion request:', {
       fileName: fileName || 'unnamed',
       fileType: fileType || 'unknown',
       fileDataLength: fileData ? fileData.length : 0
@@ -71,92 +52,50 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Generate a unique job ID
-    const jobId = crypto.randomUUID();
-    console.log('Generated job ID:', jobId);
+    // Generate a unique ID for this conversion
+    const uniqueId = crypto.randomUUID();
+    console.log('[convert-audio] Generated unique ID:', uniqueId);
     
-    // Create payload for the CloudConvert API
-    const payload = {
-      tasks: {
-        upload_task: {
-          operation: "import/upload"
-        },
-        convert_task: {
-          operation: "convert",
-          input: "upload_task",
-          output_format: "mp3",
-          engine: "ffmpeg",
-          options: {
-            audio_codec: "mp3",
-            audio_bitrate: "64k",
-            audio_channels: 1,
-            audio_frequency: 22050,
-            normalize: true
-          }
-        },
-        export_task: {
-          operation: "export/url",
-          input: "convert_task"
-        }
-      },
-      tag: jobId
+    // Construct direct upload URL for the file
+    const uploadUrl = CLOUDCONVERT_UPLOAD_URL;
+    console.log('[convert-audio] Using upload URL:', uploadUrl);
+    
+    // Construct the download URL where the converted file will be available
+    const downloadUrl = `${CLOUDCONVERT_DOWNLOAD_FORMAT}/${uniqueId}/output.mp3`;
+    console.log('[convert-audio] Generated download URL:', downloadUrl);
+    
+    // Create form parameters for direct upload
+    const uploadFormData = {
+      task: "convert",
+      output_format: "mp3",
+      input_format: fileType.split('/')[1] || "mp4",
+      engine: "ffmpeg",
+      audio_codec: "mp3",
+      audio_bitrate: "64k",
+      audio_channels: "1",
+      audio_frequency: "22050",
+      normalize: "true",
+      filename: fileName || `${uniqueId}.${fileType.split('/')[1] || 'mp4'}`,
+      output_target: downloadUrl,
+      timeout: "300"  // 5 minute timeout
     };
     
-    // Sign the payload
-    const signature = await signPayload(payload);
-    
-    console.log('Creating CloudConvert job with signed payload...');
-    
-    // Call the CloudConvert API to create the job
-    const jobResponse = await fetch(`${CLOUDCONVERT_BASE_URL}/v2/jobs`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`,
-        'Webhook-Signature': signature
-      },
-      body: JSON.stringify(payload)
-    });
-    
-    if (!jobResponse.ok) {
-      const errorText = await jobResponse.text();
-      console.error('CloudConvert job creation failed:', errorText);
-      throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText} - ${errorText}`);
-    }
-    
-    const jobData = await jobResponse.json();
-    console.log('CloudConvert job created:', JSON.stringify(jobData));
-    
-    // Get the upload task details
-    const uploadTask = jobData.data.tasks.find((task: any) => task.name === 'upload_task');
-    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-      throw new Error('No upload form received from CloudConvert');
-    }
-    
-    const uploadUrl = uploadTask.result.form.url;
-    const uploadFormData = uploadTask.result.form.parameters;
-    
-    console.log('Returning CloudConvert upload details:', {
-      uploadUrl: uploadUrl,
-      hasFormParams: Object.keys(uploadFormData).length > 0,
-      jobId: jobId
-    });
+    console.log('[convert-audio] Upload form parameters:', uploadFormData);
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "CloudConvert job created successfully",
+        message: "CloudConvert upload parameters generated",
         uploadUrl: uploadUrl,
         uploadFormData: uploadFormData,
         fileData: base64Data,
-        jobId: jobId,
-        jobInfo: jobData.data
+        downloadUrl: downloadUrl
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
     
   } catch (error) {
-    console.error('Error in convert-audio function:', error);
+    console.error('[convert-audio] Error:', error);
     return new Response(
       JSON.stringify({ 
         success: false, 
