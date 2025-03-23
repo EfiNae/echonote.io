@@ -1,7 +1,7 @@
 
 import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
 import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvertJobService';
-import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
+import { downloadConvertedFile } from './cloudConvertFileService';
 
 /**
  * Converts an audio or video file to MP3 format using CloudConvert signed URL approach
@@ -24,19 +24,24 @@ export const convertAudioFile = async (
   try {
     console.log('Setting up CloudConvert job using signed URL approach...');
     // Setup CloudConvert job using signed URL approach
-    const { jobId, uploadUrl, uploadFormData, fileData, exportTaskId } = await setupCloudConvertJob(base64File, file.name, file.type);
+    const { signedUrl, fileData, uniqueId } = await setupCloudConvertJob(base64File, file.name, file.type);
     
-    console.log('Creating file blob from base64...');
-    // Create file blob from base64
-    const fileBlob = base64ToBlob(fileData, file.type);
+    console.log('Submitting job using the signed URL...');
+    // Submit the job using the signed URL
+    const jobResponse = await fetch(signedUrl);
     
-    console.log('Uploading to CloudConvert using signed URL...');
-    // Upload to CloudConvert
-    await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
+    if (!jobResponse.ok) {
+      const errorText = await jobResponse.text();
+      console.error('Failed to create job with signed URL:', errorText);
+      throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText}. ${errorText}`);
+    }
+    
+    const jobData = await jobResponse.json();
+    console.log('Job created successfully:', jobData.data.id);
     
     console.log('Checking if converted file is ready and waiting for download URL...');
     // Check if file is ready and get download URL
-    const convertedFileUrl = await checkCloudConvertJobStatus(jobId, exportTaskId);
+    const convertedFileUrl = await checkCloudConvertJobStatus(jobData.data.id);
     
     console.log('Downloading and processing the converted file...');
     // Download and process the converted file

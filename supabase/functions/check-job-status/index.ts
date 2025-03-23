@@ -11,7 +11,6 @@ const corsHeaders = {
 
 // CloudConvert signing configuration
 const CLOUDCONVERT_SIGNING_SECRET = "j4RVT5iDuOS6r35q2aKhnM7wm9XRVjln";
-const CLOUDCONVERT_API_URL = "https://api.cloudconvert.com/v2";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -32,32 +31,30 @@ serve(async (req) => {
       throw new Error(`Invalid request body format: ${err.message}`);
     }
     
-    const { jobId, exportTaskId } = body || {};
+    const { jobId } = body || {};
     
     if (!jobId) {
       console.error('[check-job-status] No job ID provided in request');
       throw new Error('Job ID is required');
     }
-
-    if (!exportTaskId) {
-      console.error('[check-job-status] No export task ID provided in request');
-      throw new Error('Export task ID is required');
-    }
     
-    console.log('[check-job-status] Checking status of job:', {
-      jobId,
-      exportTaskId
-    });
+    console.log('[check-job-status] Checking status of job:', { jobId });
 
-    // Create signature for job status check
+    // Create expiration timestamp (1 hour from now)
+    const expiresTimestamp = Math.floor(Date.now() / 1000) + 3600;
+    
+    // Create message to sign
     const endpoint = `/jobs/${jobId}`;
     const encoder = new TextEncoder();
-    const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
-    const message = encoder.encode(endpoint);
+    const message = encoder.encode(`${endpoint}${expiresTimestamp}`);
     
     // Use Deno's crypto API for HMAC-SHA256
     const key = await crypto.subtle.importKey(
-      "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      "raw", 
+      encoder.encode(CLOUDCONVERT_SIGNING_SECRET), 
+      { name: "HMAC", hash: "SHA-256" }, 
+      false, 
+      ["sign"]
     );
     
     const signature = await crypto.subtle.sign("HMAC", key, message);
@@ -67,15 +64,12 @@ serve(async (req) => {
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
     
-    // Check job status
-    console.log(`[check-job-status] Sending request to ${CLOUDCONVERT_API_URL}${endpoint}`);
-    const statusResponse = await fetch(`${CLOUDCONVERT_API_URL}${endpoint}`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${signatureHex}`
-      }
-    });
+    // Create the signed URL for checking job status
+    const signedUrl = `https://api.cloudconvert.com/v2${endpoint}?expires=${expiresTimestamp}&signature=${signatureHex}`;
+    console.log(`[check-job-status] Created signed URL for status check: ${signedUrl}`);
+    
+    // Check job status using the signed URL
+    const statusResponse = await fetch(signedUrl);
     
     if (!statusResponse.ok) {
       const errorText = await statusResponse.text();
@@ -86,11 +80,21 @@ serve(async (req) => {
     const statusData = await statusResponse.json();
     console.log('[check-job-status] Job status checked successfully:', statusData.data.status);
     
-    // Find the export task
-    const exportTask = Object.values(statusData.data.tasks).find(task => task.id === exportTaskId);
+    // Find export task with download URL
+    const exportTask = Object.values(statusData.data.tasks)
+      .find(task => task.operation === 'export/url');
+    
     if (!exportTask) {
       console.error('[check-job-status] Export task not found in job data');
-      throw new Error('Export task not found in CloudConvert job data');
+      return new Response(
+        JSON.stringify({
+          success: true,
+          fileReady: false,
+          status: "processing",
+          message: "Export task not yet available"
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
     
     console.log('[check-job-status] Export task status:', exportTask.status);

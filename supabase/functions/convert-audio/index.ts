@@ -12,7 +12,6 @@ const corsHeaders = {
 
 // CloudConvert signing configuration
 const CLOUDCONVERT_SIGNING_SECRET = "j4RVT5iDuOS6r35q2aKhnM7wm9XRVjln";
-const CLOUDCONVERT_API_URL = "https://api.cloudconvert.com/v2";
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -55,8 +54,8 @@ serve(async (req) => {
     const uniqueId = crypto.randomUUID();
     console.log('[convert-audio] Generated unique ID:', uniqueId);
     
-    // Create the import/upload job payload
-    const uploadJob = {
+    // Create the conversion job
+    const job = {
       tasks: {
         'import-1': {
           operation: 'import/upload'
@@ -82,75 +81,44 @@ serve(async (req) => {
       tag: uniqueId
     };
     
-    // Convert payload to string for signing
-    const payload = JSON.stringify(uploadJob);
+    // Convert job to string for URL
+    const jobString = JSON.stringify(job);
     
-    // Create HMAC signature using Deno's crypto API
+    // Create expiration timestamp (1 hour from now)
+    const expiresTimestamp = Math.floor(Date.now() / 1000) + 3600;
+    
+    // Create signature
     const encoder = new TextEncoder();
-    const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
-    const message = encoder.encode(payload);
-    
+    const message = encoder.encode(`${jobString}${expiresTimestamp}`);
     const key = await crypto.subtle.importKey(
-      "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      "raw", 
+      encoder.encode(CLOUDCONVERT_SIGNING_SECRET), 
+      { name: "HMAC", hash: "SHA-256" }, 
+      false, 
+      ["sign"]
     );
     
     const signature = await crypto.subtle.sign("HMAC", key, message);
-    
-    // Convert signature to hex string
     const signatureHex = Array.from(new Uint8Array(signature))
       .map(b => b.toString(16).padStart(2, '0'))
       .join('');
     
-    console.log('[convert-audio] Generated signature for CloudConvert job');
+    console.log('[convert-audio] Generated signature for CloudConvert signed URL');
     
-    // Create a job using the CloudConvert Jobs API
-    const jobResponse = await fetch(`${CLOUDCONVERT_API_URL}/jobs`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${signatureHex}`
-      },
-      body: payload
-    });
+    // Create the signed URL
+    const encodedJob = encodeURIComponent(jobString);
+    const signedUrl = `https://api.cloudconvert.com/v2/jobs?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
     
-    if (!jobResponse.ok) {
-      const errorText = await jobResponse.text();
-      console.error(`[convert-audio] Job creation failed: Status ${jobResponse.status}`, errorText);
-      throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText}. ${errorText}`);
-    }
+    console.log('[convert-audio] Created signed URL for CloudConvert job');
     
-    const jobData = await jobResponse.json();
-    console.log('[convert-audio] Job created successfully:', jobData.data.id);
-    
-    // Get the upload URL from the job data
-    const uploadTask = Object.values(jobData.data.tasks).find(task => task.operation === 'import/upload');
-    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-      console.error('[convert-audio] Upload task or form data missing in job response');
-      throw new Error('Upload form data missing in CloudConvert response');
-    }
-    
-    const uploadUrl = uploadTask.result.form.url;
-    const uploadFormData = uploadTask.result.form.parameters;
-    
-    console.log('[convert-audio] Upload URL and parameters extracted from job');
-    
-    // Find the export task to get the task ID for later download URL retrieval
-    const exportTask = Object.values(jobData.data.tasks).find(task => task.operation === 'export/url');
-    if (!exportTask) {
-      console.error('[convert-audio] Export task missing in job response');
-      throw new Error('Export task missing in CloudConvert response');
-    }
-    
-    // Return the job data, upload URL, and form data
+    // Return the signed URL and file data
     return new Response(
       JSON.stringify({
         success: true,
-        message: "CloudConvert job created",
-        jobId: jobData.data.id,
-        uploadUrl: uploadUrl,
-        uploadFormData: uploadFormData,
+        message: "CloudConvert signed URL created",
+        signedUrl: signedUrl,
         fileData: base64Data,
-        exportTaskId: exportTask.id
+        uniqueId: uniqueId
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
