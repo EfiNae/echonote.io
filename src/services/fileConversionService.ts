@@ -46,6 +46,7 @@ export const convertAudioFile = async (
     // Use the signed URL directly to convert the file
     let conversionResponse;
     try {
+      // Make sure we're doing a POST request with the FormData
       conversionResponse = await fetch(signedUrlData.signedUrl, {
         method: 'POST',
         body: formData
