@@ -41,14 +41,52 @@ export const convertAudioFile = async (
     // to avoid CORS issues
     console.log('Fetching converted file through Supabase Edge Function proxy...');
     
-    const { data: proxyData, error: proxyError } = await supabase.functions.invoke('proxy-cloudconvert', {
-      body: {
-        signedUrl: signedUrl
+    // Add retry logic for proxy requests
+    const maxRetries = 2;
+    let retryCount = 0;
+    let proxyData = null;
+    let proxyError = null;
+    
+    while (retryCount <= maxRetries) {
+      try {
+        console.log(`Proxy request attempt ${retryCount + 1} of ${maxRetries + 1}...`);
+        
+        const response = await supabase.functions.invoke('proxy-cloudconvert', {
+          body: {
+            signedUrl: signedUrl
+          }
+        });
+        
+        proxyData = response.data;
+        proxyError = response.error;
+        
+        if (!proxyError) {
+          break; // Success, exit retry loop
+        }
+        
+        console.error(`Proxy attempt ${retryCount + 1} failed:`, proxyError);
+        retryCount++;
+        
+        if (retryCount <= maxRetries) {
+          // Wait before retry (exponential backoff: 2s, then 4s)
+          const waitTime = Math.pow(2, retryCount) * 1000;
+          console.log(`Waiting ${waitTime}ms before retry...`);
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+        }
+      } catch (err) {
+        console.error(`Unexpected error in proxy attempt ${retryCount + 1}:`, err);
+        proxyError = err;
+        retryCount++;
+        
+        if (retryCount <= maxRetries) {
+          const waitTime = Math.pow(2, retryCount) * 1000;
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+        }
       }
-    });
+    }
     
     if (proxyError) {
-      throw new Error(`Failed to fetch converted file through proxy: ${proxyError.message}`);
+      throw new Error(`Failed to fetch converted file through proxy: ${proxyError.message || 'Unknown error'}`);
     }
     
     if (!proxyData || !proxyData.convertedFile) {
@@ -89,7 +127,7 @@ export const convertAudioFile = async (
     } else if (errorMessage.includes('upload failed')) {
       errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;
     } else if (errorMessage.includes('Failed to fetch')) {
-      errorMessage = `Failed to fetch: ${errorMessage}. This is likely due to CORS restrictions when accessing CloudConvert directly from the browser.`;
+      errorMessage = 'The file conversion service is currently unavailable. This could be due to CORS restrictions or network issues. Please try again later or contact support.';
     } else if (errorMessage.includes('Failed to send a request')) {
       errorMessage = `${errorMessage} Please check your network connection and ensure the Supabase Edge Functions are deployed correctly.`;
     }

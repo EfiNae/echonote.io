@@ -39,22 +39,35 @@ serve(async (req) => {
       signedUrlLength: signedUrl.length
     });
 
-    // Use fetch with appropriate settings for accessing CloudConvert
-    const response = await fetch(signedUrl, {
-      method: 'GET',
-      headers: {
-        'Accept': '*/*',
-        'User-Agent': 'EchoNote-App/1.0'
-      }
-    });
+    // Enhanced logging for debugging
+    console.log('[proxy-cloudconvert] Starting fetch request to CloudConvert...');
+    
+    let response;
+    try {
+      // Use fetch with appropriate settings for accessing CloudConvert
+      response = await fetch(signedUrl, {
+        method: 'GET',
+        headers: {
+          'Accept': '*/*',
+          'User-Agent': 'EchoNote-App/1.0'
+        }
+      });
+    } catch (fetchError) {
+      console.error('[proxy-cloudconvert] Network error during fetch:', fetchError);
+      throw new Error(`Network error while fetching from CloudConvert: ${fetchError.message}`);
+    }
+
+    console.log('[proxy-cloudconvert] CloudConvert response status:', response.status, response.statusText);
 
     if (!response.ok) {
       console.error('[proxy-cloudconvert] Error response from CloudConvert:', response.status, response.statusText);
       let errorText = await response.text();
+      console.error('[proxy-cloudconvert] Error response body:', errorText.substring(0, 500));
       throw new Error(`Failed to fetch from CloudConvert: ${response.status} ${response.statusText}. Response: ${errorText.substring(0, 200)}`);
     }
 
     // Get the data as text (assuming it's a base64 string)
+    console.log('[proxy-cloudconvert] Reading response body...');
     const convertedFile = await response.text();
     
     console.log('[proxy-cloudconvert] Successfully fetched file from CloudConvert:', {
@@ -78,11 +91,35 @@ serve(async (req) => {
     
   } catch (error) {
     console.error('[proxy-cloudconvert] Error:', error);
+    
+    // More detailed error logging
+    let errorMessage = error.message || 'Unknown error';
+    let errorStack = error.stack || 'No stack trace available';
+    
+    console.error('[proxy-cloudconvert] Error details:', {
+      message: errorMessage,
+      stack: errorStack,
+      timestamp: new Date().toISOString()
+    });
+    
+    // Enhanced, more specific error messages for the client
+    let clientErrorMessage = errorMessage;
+    
+    if (errorMessage.includes('Failed to fetch')) {
+      clientErrorMessage = 'The CloudConvert service could not be reached. This might be a temporary issue. Please try again in a few minutes.';
+    } else if (errorMessage.includes('404')) {
+      clientErrorMessage = 'The conversion resource was not found on CloudConvert. The conversion link may have expired.';
+    } else if (errorMessage.includes('401') || errorMessage.includes('403')) {
+      clientErrorMessage = 'Authentication error with CloudConvert. Please contact support with reference code: ' + new Date().toISOString();
+    } else if (errorMessage.includes('timeout') || errorMessage.includes('timed out')) {
+      clientErrorMessage = 'The connection to CloudConvert timed out. This may be due to a large file or temporary network issues.';
+    }
+    
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: `Proxy request failed: ${error.message || 'Unknown error'}`,
-        stack: error.stack,
+        error: `Proxy request failed: ${clientErrorMessage}`,
+        errorCode: new Date().toISOString().replace(/[^0-9]/g, '').substring(0, 12),
         timestamp: new Date().toISOString()
       }),
       { 
