@@ -10,8 +10,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert signing configuration
-const CLOUDCONVERT_SIGNING_SECRET = "j4RVT5iDuOS6r35q2aKhnM7wm9XRVjln";
+// Get CloudConvert signing secret from environment variables
+const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -92,6 +92,10 @@ serve(async (req) => {
     // Create signature with detailed logging
     console.log('[convert-audio] Creating signature with message:', `${jobString}${expiresTimestamp}`);
     
+    if (!CLOUDCONVERT_SIGNING_SECRET) {
+      throw new Error('CLOUDCONVERT_SIGNING_SECRET is not set in environment variables');
+    }
+    
     const encoder = new TextEncoder();
     const message = encoder.encode(`${jobString}${expiresTimestamp}`);
     
@@ -116,7 +120,7 @@ serve(async (req) => {
       
       console.log('[convert-audio] Generated signature (first 10 chars):', signatureHex.substring(0, 10) + '...');
     
-      // Create the signed URL with proper encoding - UPDATED to use the correct endpoint
+      // Create the signed URL with proper encoding
       const encodedJob = encodeURIComponent(jobString);
       const signedUrl = `https://cloudconvert.com/convert?job=${encodedJob}&expires=${expiresTimestamp}&signature=${signatureHex}`;
       
@@ -143,7 +147,7 @@ serve(async (req) => {
       throw new Error(`Failed to create signature: ${signError.message}`);
     }
     
-  } catch (error: any) {
+  } catch (error) {
     console.error('[convert-audio] Error:', error);
     return new Response(
       JSON.stringify({ 

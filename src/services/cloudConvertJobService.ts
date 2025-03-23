@@ -30,6 +30,10 @@ export const setupCloudConvertJob = async (
         fileData: base64File,
         fileName: fileName,
         fileType: fileType
+      },
+      // Increase timeout for large files
+      fetchOptions: {
+        timeout: 60000 // 60 seconds timeout
       }
     });
     const endTime = Date.now();
@@ -94,7 +98,7 @@ export const setupCloudConvertJob = async (
     
     // If the error is from the Edge Function, provide additional context
     if (error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
-      throw new Error('Failed to send a request to the Edge Function. This could be due to network connectivity issues or the Edge Function might be unavailable.');
+      throw new Error('Failed to send a request to the Edge Function. This could be due to network connectivity issues, a timeout, or the Edge Function might be unavailable.');
     }
     throw error;
   }
@@ -102,12 +106,12 @@ export const setupCloudConvertJob = async (
 
 /**
  * Checks if the converted file is ready for download
- * Now uses the uniqueId (tag) to locate the job rather than a direct job ID
+ * Uses the uniqueId (tag) to locate the job rather than a direct job ID
  */
 export const checkCloudConvertJobStatus = async (
   uniqueId: string,
-  maxAttempts: number = 30,
-  pollInterval: number = 2000
+  maxAttempts: number = 45, // Increased from 30 to 45
+  pollInterval: number = 3000 // Increased from 2000 to 3000
 ): Promise<string> => {
   console.log('Checking if converted file is ready:', { 
     uniqueId, 
@@ -129,6 +133,10 @@ export const checkCloudConvertJobStatus = async (
       const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
         body: {
           tag: uniqueId  // Changed from jobId to tag
+        },
+        // Increase timeout for status checks
+        fetchOptions: {
+          timeout: 20000 // 20 seconds timeout for status check
         }
       });
       
@@ -148,7 +156,11 @@ export const checkCloudConvertJobStatus = async (
           message: statusError.message,
           context: statusError.context
         });
-        throw new Error(`Error checking file status: ${statusError.message || 'Unknown error'}`);
+        
+        // Don't throw on error, just retry
+        console.log(`Continuing to next check attempt despite error: ${statusError.message}`);
+        await new Promise(resolve => setTimeout(resolve, pollInterval));
+        continue;
       }
       
       if (statusData?.fileReady && statusData?.downloadUrl) {
@@ -181,5 +193,5 @@ export const checkCloudConvertJobStatus = async (
   }
   
   console.error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s)`);
-  throw new Error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s)`);
+  throw new Error(`File not ready after ${maxAttempts} attempts (${(maxAttempts * pollInterval) / 1000}s). The CloudConvert process might be taking too long or has stalled.`);
 };

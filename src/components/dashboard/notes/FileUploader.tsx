@@ -19,6 +19,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [isUploading, setIsUploading] = useState(false);
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number>(0);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -61,6 +62,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
     setErrorDetails(null);
     setProcessingStage(null);
+    setUploadProgress(0);
     
     console.log('File upload started:', {
       name: file.name,
@@ -86,13 +88,19 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         // Process the file using signed URL approach
         setProcessingStage("Converting file to MP3 using signed URL approach...");
         
-        // Add a timeout to detect when the Edge Function isn't responding
+        // Start progress simulation
+        startProgressSimulation();
+        
+        // Increased timeout to 90 seconds
         const { transcription, summary, language, isRTL } = await Promise.race([
           handleFileTranscription(file, profile),
           new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error("Request to Edge Function timed out after 30 seconds. The service might be unavailable.")), 30000);
+            setTimeout(() => reject(new Error("Request to Edge Function timed out after 90 seconds. The service might be unavailable or the file is too large.")), 90000);
           })
         ]);
+        
+        // Success - set progress to 100%
+        setUploadProgress(100);
         
         setProcessingStage("Creating note...");
         console.log(`Creating note with detected language: ${language || 'unknown'}, isRTL: ${isRTL}`);
@@ -141,6 +149,26 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     }
   };
 
+  // Simulate progress for better user experience
+  const startProgressSimulation = () => {
+    const totalSteps = 20;
+    let currentStep = 0;
+    
+    const interval = setInterval(() => {
+      currentStep++;
+      // Calculate progress with a curve that slows down as it approaches 90%
+      const progress = Math.min(90, Math.floor((currentStep / totalSteps) * 100 * (1 - (currentStep / totalSteps) * 0.3)));
+      setUploadProgress(progress);
+      
+      if (currentStep >= totalSteps) {
+        clearInterval(interval);
+      }
+    }, 2000); // Update every 2 seconds
+    
+    // Store the interval ID so we can clear it if needed
+    return interval;
+  };
+
   return (
     <div className="relative">
       <FileUploaderButton
@@ -154,6 +182,16 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           <p className="text-xs text-gray-500 mt-1 text-center">
             {errorDetails ? 'Processing failed' : processingStage}
           </p>
+          
+          {isUploading && !errorDetails && (
+            <div className="w-full h-2 bg-gray-200 rounded-full mt-2">
+              <div 
+                className="h-full bg-blue-600 rounded-full transition-all duration-300"
+                style={{ width: `${uploadProgress}%` }}
+              ></div>
+              <p className="text-xs text-gray-500 text-center mt-1">{uploadProgress}%</p>
+            </div>
+          )}
         </div>
       )}
       

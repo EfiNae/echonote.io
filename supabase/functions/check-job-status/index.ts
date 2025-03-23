@@ -9,8 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert signing configuration
-const CLOUDCONVERT_SIGNING_SECRET = "j4RVT5iDuOS6r35q2aKhnM7wm9XRVjln";
+// Get CloudConvert signing secret from environment variables
+const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -31,21 +31,21 @@ serve(async (req) => {
       throw new Error(`Invalid request body format: ${err.message}`);
     }
     
-    const { jobId } = body || {};
+    const { tag } = body || {};
     
-    if (!jobId) {
-      console.error('[check-job-status] No job ID provided in request');
-      throw new Error('Job ID is required');
+    if (!tag) {
+      console.error('[check-job-status] No tag provided in request');
+      throw new Error('Tag is required to look up job status');
     }
     
-    console.log('[check-job-status] Checking status of job:', { jobId });
+    console.log('[check-job-status] Checking status of jobs with tag:', tag);
 
     // Create expiration timestamp (1 hour from now)
     const expiresTimestamp = Math.floor(Date.now() / 1000) + 3600;
     console.log('[check-job-status] Expiration timestamp:', expiresTimestamp);
     
-    // Create message to sign
-    const endpoint = `/jobs/${jobId}`;
+    // Create message to sign - we need to query jobs by tag
+    const endpoint = `/jobs?filter[tag]=${tag}`;
     const encoder = new TextEncoder();
     const messageText = `${endpoint}${expiresTimestamp}`;
     console.log('[check-job-status] Message to sign:', messageText);
@@ -53,6 +53,10 @@ serve(async (req) => {
     const message = encoder.encode(messageText);
     
     try {
+      if (!CLOUDCONVERT_SIGNING_SECRET) {
+        throw new Error('CLOUDCONVERT_SIGNING_SECRET is not set in environment variables');
+      }
+      
       // Use Deno's crypto API for HMAC-SHA256
       console.log('[check-job-status] Importing HMAC key with secret length:', CLOUDCONVERT_SIGNING_SECRET.length);
       const key = await crypto.subtle.importKey(
@@ -74,7 +78,7 @@ serve(async (req) => {
       console.log('[check-job-status] Generated signature (first 10 chars):', signatureHex.substring(0, 10) + '...');
     
       // Create the signed URL for checking job status
-      const signedUrl = `https://api.cloudconvert.com/v2${endpoint}?expires=${expiresTimestamp}&signature=${signatureHex}`;
+      const signedUrl = `https://api.cloudconvert.com/v2${endpoint}&expires=${expiresTimestamp}&signature=${signatureHex}`;
       console.log(`[check-job-status] Created signed URL (length): ${signedUrl.length}`);
       // Log URL pattern for debugging without exposing full URL
       console.log('[check-job-status] Signed URL pattern:', 
@@ -107,15 +111,32 @@ serve(async (req) => {
       
       const statusData = await statusResponse.json();
       console.log('[check-job-status] Job status response:', JSON.stringify(statusData).substring(0, 500) + '...');
-      console.log('[check-job-status] Job status checked successfully:', statusData.data.status);
+      
+      // Check if any jobs are found
+      if (!statusData.data || statusData.data.length === 0) {
+        console.log('[check-job-status] No jobs found with tag:', tag);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            fileReady: false,
+            status: "waiting",
+            message: "No jobs found yet with the specified tag"
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // Find the most recent job
+      const job = statusData.data[0]; // Most recent job first in the response
+      console.log('[check-job-status] Found job with ID:', job.id);
       
       // Find export task with download URL
-      const exportTask = Object.values(statusData.data.tasks)
+      const exportTask = Object.values(job.tasks)
         .find(task => task.operation === 'export/url');
       
       if (!exportTask) {
         console.log('[check-job-status] Export task not found in job data, available tasks:', 
-          Object.keys(statusData.data.tasks).join(', '));
+          Object.keys(job.tasks).join(', '));
           
         return new Response(
           JSON.stringify({
