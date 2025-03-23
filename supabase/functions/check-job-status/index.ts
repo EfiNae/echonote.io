@@ -2,7 +2,6 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac/sha256.ts";
 
 // CORS headers
 const corsHeaders = {
@@ -21,43 +20,59 @@ serve(async (req) => {
   }
 
   try {
-    console.log('[check-job-status] Function invoked');
+    console.log('[check-job-status] Function invoked at:', new Date().toISOString());
     
     // Parse request body
     let body;
     try {
       body = await req.json();
-      console.log('[check-job-status] Request body:', JSON.stringify(body));
+      console.log('[check-job-status] Request body successfully parsed');
     } catch (err) {
       console.error('[check-job-status] Error parsing request body:', err);
-      throw new Error('Invalid request body format');
+      throw new Error(`Invalid request body format: ${err.message}`);
     }
     
     const { jobId, exportTaskId } = body || {};
     
-    if (!jobId || !exportTaskId) {
-      console.error('[check-job-status] Missing job ID or export task ID in request');
-      throw new Error('Job ID and export task ID are required');
+    if (!jobId) {
+      console.error('[check-job-status] No job ID provided in request');
+      throw new Error('Job ID is required');
     }
 
-    console.log('[check-job-status] Checking job status:', { jobId, exportTaskId });
+    if (!exportTaskId) {
+      console.error('[check-job-status] No export task ID provided in request');
+      throw new Error('Export task ID is required');
+    }
     
-    // Create a payload to check job status
-    const payload = JSON.stringify({ job_id: jobId });
-    
-    // Sign the payload with HMAC-SHA256
+    console.log('[check-job-status] Checking status of job:', {
+      jobId,
+      exportTaskId
+    });
+
+    // Create signature for job status check
+    const endpoint = `/jobs/${jobId}`;
     const encoder = new TextEncoder();
     const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
-    const message = encoder.encode(payload);
-    const hmac = new HmacSha256(secretKey);
-    hmac.update(message);
-    const signature = hmac.hex();
+    const message = encoder.encode(endpoint);
     
-    // Check the job status
-    const statusResponse = await fetch(`${CLOUDCONVERT_API_URL}/jobs/${jobId}`, {
+    // Use Deno's crypto API for HMAC-SHA256
+    const key = await crypto.subtle.importKey(
+      "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    );
+    
+    const signature = await crypto.subtle.sign("HMAC", key, message);
+    
+    // Convert signature to hex string
+    const signatureHex = Array.from(new Uint8Array(signature))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
+    
+    // Check job status
+    const statusResponse = await fetch(`${CLOUDCONVERT_API_URL}${endpoint}`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${signature}`
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${signatureHex}`
       }
     });
     
@@ -68,43 +83,47 @@ serve(async (req) => {
     }
     
     const statusData = await statusResponse.json();
-    console.log('[check-job-status] Job status response:', {
-      id: statusData.data.id,
-      status: statusData.data.status,
-      tasks: Object.keys(statusData.data.tasks).length
-    });
+    console.log('[check-job-status] Job status checked successfully:', statusData.data.status);
     
-    // Find the export task to check if it's completed
-    const exportTask = statusData.data.tasks[exportTaskId];
+    // Find the export task
+    const exportTask = Object.values(statusData.data.tasks).find(task => task.id === exportTaskId);
     if (!exportTask) {
       console.error('[check-job-status] Export task not found in job data');
-      throw new Error(`Export task ${exportTaskId} not found in job data`);
+      throw new Error('Export task not found in CloudConvert job data');
     }
     
-    const taskStatus = exportTask.status;
-    console.log('[check-job-status] Export task status:', taskStatus);
+    console.log('[check-job-status] Export task status:', exportTask.status);
     
-    let fileReady = false;
-    let downloadUrl = null;
-    
-    if (taskStatus === 'finished') {
-      fileReady = true;
-      downloadUrl = exportTask.result.files[0].url;
+    // Check if the job is finished and has a download URL
+    if (exportTask.status === 'finished' && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
+      const downloadUrl = exportTask.result.files[0].url;
       console.log('[check-job-status] File is ready for download at:', downloadUrl);
+      
+      return new Response(
+        JSON.stringify({
+          success: true,
+          fileReady: true,
+          downloadUrl: downloadUrl
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    } else if (exportTask.status === 'error') {
+      // Handle task error
+      console.error('[check-job-status] Export task failed:', exportTask.message || 'Unknown error');
+      throw new Error(`Export task failed: ${exportTask.message || 'Unknown error'}`);
+    } else {
+      // Still processing
+      console.log('[check-job-status] File not ready yet, current status:', exportTask.status);
+      
+      return new Response(
+        JSON.stringify({
+          success: true,
+          fileReady: false,
+          status: exportTask.status
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
-    
-    return new Response(
-      JSON.stringify({
-        success: true,
-        jobId: jobId,
-        status: statusData.data.status,
-        taskStatus: taskStatus,
-        fileReady: fileReady,
-        downloadUrl: downloadUrl
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-    
   } catch (error) {
     console.error('[check-job-status] Error:', error);
     return new Response(

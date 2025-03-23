@@ -2,8 +2,8 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-// Use the crypto module for signing
-import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac/sha256.ts";
+// Use the correct crypto module for HMAC-SHA256
+import { createHash } from "https://deno.land/std@0.208.0/crypto/mod.ts";
 // Use the native crypto module for encoding
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 
@@ -90,9 +90,18 @@ serve(async (req) => {
     const encoder = new TextEncoder();
     const secretKey = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
     const message = encoder.encode(payload);
-    const hmac = new HmacSha256(secretKey);
-    hmac.update(message);
-    const signature = hmac.hex();
+    
+    // Use Deno's crypto API for HMAC-SHA256
+    const key = await crypto.subtle.importKey(
+      "raw", secretKey, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+    );
+    
+    const signature = await crypto.subtle.sign("HMAC", key, message);
+    
+    // Convert signature to hex string
+    const signatureHex = Array.from(new Uint8Array(signature))
+      .map(b => b.toString(16).padStart(2, '0'))
+      .join('');
     
     console.log('[convert-audio] Generated job payload and signature');
     
@@ -101,7 +110,7 @@ serve(async (req) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${signature}`
+        'Authorization': `Bearer ${signatureHex}`
       },
       body: payload
     });
