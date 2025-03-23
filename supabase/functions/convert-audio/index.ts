@@ -4,6 +4,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module instead of the specific imports
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
+import { createHmac } from "https://deno.land/std@0.208.0/crypto/mod.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,9 +12,9 @@ const corsHeaders = {
 }
 
 // CloudConvert configuration
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
+const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET');
 
-console.log('CloudConvert API Key present:', !!CLOUDCONVERT_API_KEY);
+console.log('CloudConvert Signing Secret present:', !!CLOUDCONVERT_SIGNING_SECRET);
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -34,82 +35,66 @@ serve(async (req) => {
       throw new Error('Invalid request body format');
     }
     
-    const { fileData, fileName, fileType } = body || {};
+    const { fileName, fileType } = body || {};
     
-    if (!fileData) {
-      console.error('No file data provided in request');
-      throw new Error('No file data provided');
+    if (!fileName) {
+      console.error('No file name provided in request');
+      throw new Error('No file name provided');
     }
 
-    console.log('Processing file conversion request:', {
+    if (!CLOUDCONVERT_SIGNING_SECRET) {
+      throw new Error('CloudConvert signing secret not configured');
+    }
+
+    console.log('Creating signed URL for file conversion:', {
       fileName: fileName || 'unnamed',
-      fileType: fileType || 'unknown',
-      fileDataLength: fileData ? fileData.length : 0
+      fileType: fileType || 'unknown'
     });
 
-    // Extract the base64 data if it includes the data URL prefix
-    const base64Data = fileData.includes('base64,') 
-      ? fileData.split('base64,')[1] 
-      : fileData;
+    // Generate a unique ID for this conversion job
+    const jobId = crypto.randomUUID();
+    
+    // Create the CloudConvert job parameters
+    const jobParameters = {
+      input: "upload",
+      file: true,
+      output_format: "mp3",
+      audio_codec: "mp3",
+      audio_bitrate: 64,        // Reduced to 64kbps
+      audio_channels: 1,         // Convert to mono
+      audio_frequency: 22050,    // Lower sample rate
+      normalize: true,           // Normalize audio levels
+      filename: fileName
+    };
 
-    // Create a job using the CloudConvert REST API directly
-    const apiUrl = 'https://api.cloudconvert.com/v2/jobs';
-    console.log('Creating job directly with CloudConvert API');
-
-    // Enhanced audio compression settings for significant file size reduction
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
-      },
-      body: JSON.stringify({
-        tasks: {
-          'upload-my-file': {
-            operation: 'import/upload'
-          },
-          'convert-my-file': {
-            operation: 'convert',
-            input: 'upload-my-file',
-            output_format: 'mp3',
-            audio_codec: 'mp3',
-            audio_bitrate: 64,        // Reduced to 64kbps
-            audio_channels: 1,         // Convert to mono
-            audio_frequency: 22050,    // Lower sample rate
-            normalize: true            // Normalize audio levels
-          },
-          'export-my-file': {
-            operation: 'export/url',
-            input: 'convert-my-file'
-          }
-        }
-      })
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('CloudConvert job creation error:', errorText);
-      throw new Error(`CloudConvert job creation failed: ${errorText}`);
-    }
-
-    const result = await response.json();
-    console.log('CloudConvert job created successfully:', result);
-
-    // Get the upload task details
-    const uploadTask = result.data.tasks.find((task: any) => task.name === 'upload-my-file');
-    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-      throw new Error('No upload form found in CloudConvert response');
-    }
+    // Current timestamp
+    const timestamp = Math.floor(Date.now() / 1000);
+    
+    // Convert job parameters to JSON string
+    const jobParametersStr = JSON.stringify(jobParameters);
+    
+    // Create the message to be signed (job parameters + timestamp)
+    const message = jobParametersStr + timestamp;
+    
+    // Generate the signature using HMAC SHA256
+    const signature = createHmac("sha256", CLOUDCONVERT_SIGNING_SECRET)
+      .update(message)
+      .digest("hex");
+    
+    // Encode job parameters for URL
+    const encodedJobParameters = encodeURIComponent(jobParametersStr);
+    
+    // Generate the signed URL
+    const signedUrl = `https://api.cloudconvert.com/v2/convert?input=upload&job=${encodedJobParameters}&timestamp=${timestamp}&signature=${signature}`;
+    
+    console.log('CloudConvert signed URL generated successfully');
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "CloudConvert job created successfully",
-        jobId: result.data.id,
-        uploadTask: uploadTask,
-        uploadUrl: uploadTask.result.form.url,
-        uploadFormData: uploadTask.result.form.parameters,
-        fileData: base64Data
+        message: "CloudConvert signed URL created successfully",
+        signedUrl: signedUrl,
+        jobId: jobId
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
