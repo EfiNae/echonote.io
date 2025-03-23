@@ -11,7 +11,7 @@ export const uploadToCloudConvert = async (
   fileName: string
 ): Promise<void> => {
   console.log('Uploading to CloudConvert using signed URL...');
-  console.log('Upload URL:', uploadUrl);
+  console.log('Upload URL:', uploadUrl.substring(0, 30) + '...');
   console.log('File details:', {
     fileName: fileName,
     fileSize: `${(fileBlob.size / 1024 / 1024).toFixed(2)}MB`,
@@ -43,7 +43,7 @@ export const uploadToCloudConvert = async (
     console.log('FormData entries:', Object.fromEntries(formDataEntries));
     
     console.log('Sending POST request to CloudConvert:', {
-      url: uploadUrl,
+      url: uploadUrl.substring(0, 30) + '...',
       method: 'POST',
       timestamp: new Date().toISOString()
     });
@@ -61,6 +61,7 @@ export const uploadToCloudConvert = async (
       statusText: uploadResponse.statusText,
       responseTime: `${endTime - startTime}ms`,
       headers: uploadResponse.headers ? Object.fromEntries([...uploadResponse.headers.entries()]) : 'No headers',
+      timestamp: new Date().toISOString()
     });
     
     // Try to get response body for better error logging
@@ -82,6 +83,13 @@ export const uploadToCloudConvert = async (
     console.log('File uploaded to CloudConvert successfully');
   } catch (error) {
     console.error('Error during CloudConvert upload:', error);
+    console.error('Error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      timestamp: new Date().toISOString()
+    });
+    
     // Add more context to the error
     if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
       throw new Error(`Network error when uploading to CloudConvert: ${error.message}. This could be due to CORS, network connectivity, or an invalid URL.`);
@@ -96,10 +104,12 @@ export const uploadToCloudConvert = async (
 export const downloadConvertedFile = async (
   fileUrl: string
 ): Promise<string> => {
-  console.log('Downloading converted file from:', fileUrl);
+  console.log('Downloading converted file from:', fileUrl.substring(0, 30) + '...');
   
   try {
     const startTime = Date.now();
+    console.log('Starting download request at:', new Date().toISOString());
+    
     // Download the converted file
     const downloadResponse = await fetch(fileUrl);
     const endTime = Date.now();
@@ -109,13 +119,16 @@ export const downloadConvertedFile = async (
       statusText: downloadResponse.statusText,
       responseTime: `${endTime - startTime}ms`,
       headers: downloadResponse.headers ? Object.fromEntries([...downloadResponse.headers.entries()]) : 'No headers',
+      timestamp: new Date().toISOString()
     });
     
     if (!downloadResponse.ok) {
       let errorText;
       try {
         errorText = await downloadResponse.text();
+        console.error('Download error response body:', errorText);
       } catch (e) {
+        console.error('Could not read download error response body:', e);
         errorText = 'Unable to extract response text';
       }
       
@@ -128,9 +141,11 @@ export const downloadConvertedFile = async (
     const convertedBlob = await downloadResponse.blob();
     console.log('Downloaded file blob:', {
       size: `${(convertedBlob.size / 1024 / 1024).toFixed(2)}MB`,
-      type: convertedBlob.type
+      type: convertedBlob.type,
+      timestamp: new Date().toISOString()
     });
     
+    console.log('Converting downloaded blob to base64...');
     let base64Data = await blobToBase64(convertedBlob);
     
     // Remove data URL prefix if present
@@ -140,11 +155,20 @@ export const downloadConvertedFile = async (
     
     console.log('File converted successfully:', {
       processedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+      base64Length: base64Data.length,
+      timestamp: new Date().toISOString()
     });
     
     return base64Data;
   } catch (error) {
     console.error('Error downloading converted file:', error);
+    console.error('Error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      timestamp: new Date().toISOString()
+    });
+    
     // Add more context to the error
     if (error instanceof TypeError && error.message.includes('Failed to fetch')) {
       throw new Error(`Network error when downloading converted file: ${error.message}. This could be due to CORS, network connectivity, or an invalid URL.`);
