@@ -16,6 +16,7 @@ export const convertAudioFile = async (
 
   try {
     // Get signed URL from the Edge Function
+    console.log('Requesting signed URL from convert-audio function');
     const { data: signedUrlData, error: signedUrlError } = await supabase.functions.invoke('convert-audio', {
       body: {
         fileName: file.name,
@@ -29,6 +30,7 @@ export const convertAudioFile = async (
     }
     
     if (!signedUrlData || !signedUrlData.signedUrl) {
+      console.error('Invalid response from convert-audio function:', signedUrlData);
       throw new Error('Invalid response from convert-audio function');
     }
     
@@ -40,29 +42,55 @@ export const convertAudioFile = async (
     
     console.log('Posting file to CloudConvert signed URL');
     
-    // Post the file directly to the signed URL
-    const jobResponse = await fetch(signedUrlData.signedUrl, {
-      method: 'POST',
-      body: formData
-    });
-    
-    if (!jobResponse.ok) {
-      const errorText = await jobResponse.text();
-      console.error('CloudConvert job execution error:', errorText);
-      throw new Error(`CloudConvert job execution failed: ${errorText}`);
+    // Make the API request with more detailed error handling
+    let jobResponse;
+    try {
+      jobResponse = await fetch(signedUrlData.signedUrl, {
+        method: 'POST',
+        body: formData
+      });
+      
+      console.log('CloudConvert API response status:', jobResponse.status);
+      
+      if (!jobResponse.ok) {
+        const errorText = await jobResponse.text();
+        console.error('CloudConvert job execution error:', errorText);
+        console.error('Response status:', jobResponse.status);
+        console.error('Response headers:', Object.fromEntries(jobResponse.headers.entries()));
+        throw new Error(`CloudConvert job execution failed: ${errorText} (Status: ${jobResponse.status})`);
+      }
+    } catch (fetchError: any) {
+      console.error('Network error during CloudConvert API call:', fetchError);
+      console.error('Failed URL:', signedUrlData.signedUrl.substring(0, 100) + '...');
+      throw new Error(`Network error during CloudConvert API call: ${fetchError.message}`);
     }
     
-    // Parse the job response - for the /convert endpoint, this gives us the job ID directly
-    const jobData = await jobResponse.json();
+    // Parse the job response
+    let jobData;
+    try {
+      jobData = await jobResponse.json();
+      console.log('CloudConvert job response data:', jobData);
+    } catch (parseError: any) {
+      console.error('Error parsing CloudConvert response:', parseError);
+      const responseText = await jobResponse.text();
+      console.error('Raw response:', responseText);
+      throw new Error(`Error parsing CloudConvert response: ${parseError.message}`);
+    }
     
-    console.log('CloudConvert job created successfully:', jobData);
+    console.log('CloudConvert job created successfully');
     
-    // Poll for job completion
-    const jobId = jobData.id || jobData.data?.id; // Handle both response formats
-    
-    if (!jobId) {
+    // Extract job ID from the response (handle both API formats)
+    let jobId;
+    if (jobData.data && jobData.data.id) {
+      jobId = jobData.data.id;
+    } else if (jobData.id) {
+      jobId = jobData.id;
+    } else {
+      console.error('No job ID found in response:', jobData);
       throw new Error('No job ID found in the CloudConvert response');
     }
+    
+    console.log('Extracted job ID:', jobId);
     
     let conversionComplete = false;
     let maxAttempts = 30; // Maximum number of polling attempts
@@ -71,6 +99,8 @@ export const convertAudioFile = async (
     while (!conversionComplete && maxAttempts > 0) {
       // Wait for 2 seconds between polling attempts
       await new Promise(resolve => setTimeout(resolve, 2000));
+      
+      console.log(`Checking job status (attempts remaining: ${maxAttempts})...`);
       
       // Check job status using our check-job-status edge function
       const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
@@ -82,7 +112,7 @@ export const convertAudioFile = async (
         throw new Error(`Failed to check conversion status: ${statusError.message}`);
       }
       
-      console.log('Job status:', statusData.status);
+      console.log('Job status response:', statusData);
       
       if (statusData.status === 'finished') {
         conversionComplete = true;
@@ -105,10 +135,16 @@ export const convertAudioFile = async (
     
     // Download the converted file
     console.log('Downloading converted file');
-    const downloadResponse = await fetch(exportUrl);
-    
-    if (!downloadResponse.ok) {
-      throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
+    let downloadResponse;
+    try {
+      downloadResponse = await fetch(exportUrl);
+      
+      if (!downloadResponse.ok) {
+        throw new Error(`Failed to download converted file: ${downloadResponse.statusText}`);
+      }
+    } catch (downloadError: any) {
+      console.error('Error downloading converted file:', downloadError);
+      throw new Error(`Failed to download converted file: ${downloadError.message}`);
     }
     
     // Get the file as blob and convert to base64

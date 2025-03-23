@@ -20,6 +20,12 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [isUploading, setIsUploading] = useState(false);
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [detailedLogs, setDetailedLogs] = useState<string[]>([]);
+
+  const addLog = (message: string) => {
+    console.log(message);
+    setDetailedLogs(prev => [...prev, `${new Date().toISOString().split('T')[1].split('.')[0]}: ${message}`]);
+  };
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -62,12 +68,9 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
 
     setErrorDetails(null);
     setProcessingStage(null);
+    setDetailedLogs([]);
     
-    console.log('File upload started:', {
-      name: file.name,
-      type: file.type,
-      size: `${(file.size / 1024 / 1024).toFixed(2)}MB`
-    });
+    addLog(`File upload started: ${file.name} (${file.type}, ${(file.size / 1024 / 1024).toFixed(2)}MB)`);
 
     if (!validateFile(file)) return;
 
@@ -85,14 +88,22 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
       try {
         // Convert and transcribe the file
         setProcessingStage("Converting file to MP3...");
+        addLog("Starting file conversion with CloudConvert");
+        
         const { processedBase64, processMimeType } = await convertAudioFile(file);
+        addLog("File successfully converted to MP3");
         
         setProcessingStage("Transcribing audio...");
+        addLog("Starting audio transcription with Whisper");
+        
         const { transcription, summary } = await transcribeAudio(processedBase64, profile, processMimeType, file.type);
+        addLog("Audio successfully transcribed and summarized");
         
         setProcessingStage("Creating note...");
+        addLog("Saving note to database");
         
         await createNote(profile, transcription, summary, "audio/mpeg"); // Always MP3 after conversion
+        addLog("Note successfully created");
         
         setProcessingStage("Complete!");
 
@@ -107,6 +118,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         }, 1000);
       } catch (error: any) {
         console.error('Error processing file:', error);
+        addLog(`ERROR: ${error.message}`);
         
         // Extract the detailed error message
         let errorMessage = error.message || "An unexpected error occurred";
@@ -156,6 +168,15 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
           <p className="font-semibold">Error details:</p>
           <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
+        </div>
+      )}
+      
+      {detailedLogs.length > 0 && (
+        <div className="mt-2 p-2 bg-gray-50 border border-gray-100 rounded text-xs text-gray-700 max-h-32 overflow-y-auto">
+          <p className="font-semibold">Processing logs:</p>
+          {detailedLogs.map((log, index) => (
+            <p key={index} className="break-words whitespace-pre-wrap">{log}</p>
+          ))}
         </div>
       )}
       
