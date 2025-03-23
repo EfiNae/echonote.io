@@ -20,7 +20,6 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
   const [processingStage, setProcessingStage] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
-  const [retryCount, setRetryCount] = useState<number>(0);
 
   const validateFile = (file: File): boolean => {
     if (file.size > MAX_FILE_SIZE) {
@@ -57,29 +56,8 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     return true;
   };
 
-  const retryUpload = async (file: File) => {
-    if (!profile) return;
-    
-    setRetryCount(prev => prev + 1);
-    setErrorDetails(null);
-    setProcessingStage("Retrying conversion...");
-    setUploadProgress(0);
-    
-    toast({
-      title: "Retrying conversion",
-      description: "Attempting to process your file again...",
-    });
-    
-    await handleFileUpload(file);
-  };
-
-  const handleFileUpload = async (file: File | null = null) => {
-    // If no file provided, try to get it from the input
-    if (!file) {
-      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
-      file = fileInput?.files?.[0];
-    }
-    
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
     if (!file || !profile) return;
 
     setErrorDetails(null);
@@ -110,7 +88,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         // Start progress simulation
         startProgressSimulation();
         
-        // Process the file using proxy approach to avoid CORS issues
+        // Process the file using direct signed URL approach 
         const { transcription, summary, language, isRTL } = await Promise.race([
           handleFileTranscription(file, profile),
           new Promise<never>((_, reject) => {
@@ -132,9 +110,6 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           title: "Note created!",
           description: `Your file has been converted, transcribed and summarized in ${language || 'the detected language'}.`,
         });
-
-        // Reset retry count on success
-        setRetryCount(0);
 
         // Wait a moment to show the completion state before closing
         setTimeout(() => {
@@ -225,25 +200,6 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
               {errorDetails}
             </AlertDescription>
           </Alert>
-          
-          {retryCount < 2 && (
-            <button 
-              onClick={() => {
-                const fileInput = document.getElementById('file-upload') as HTMLInputElement;
-                if (fileInput?.files?.[0]) {
-                  retryUpload(fileInput.files[0]);
-                }
-              }}
-              className="w-full mt-2 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors text-sm"
-              disabled={isUploading}
-            >
-              Retry Conversion
-            </button>
-          )}
-          
-          <p className="text-xs text-gray-500 mt-2 text-center">
-            If the issue persists, please try a different file or contact support.
-          </p>
         </div>
       )}
       
@@ -251,7 +207,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         type="file"
         id="file-upload"
         accept="audio/*,video/*"
-        onChange={(e) => handleFileUpload(e.target.files?.[0] || null)}
+        onChange={handleFileUpload}
         className="hidden"
         disabled={isProcessing || isRecording || isUploading}
       />

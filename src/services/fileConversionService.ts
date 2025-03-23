@@ -1,11 +1,10 @@
 
 import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
 import { setupCloudConvertJob } from './cloudConvertJobService';
-import { supabase } from '@/integrations/supabase/client';
+import { downloadConvertedFile } from './cloudConvertFileService';
 
 /**
  * Converts an audio or video file to MP3 format using CloudConvert signed URL approach
- * with proxy handling to avoid CORS issues
  */
 export const convertAudioFile = async (
   file: File
@@ -27,7 +26,6 @@ export const convertAudioFile = async (
   
   try {
     console.log('Setting up CloudConvert job using signed URL approach...');
-    
     // Setup CloudConvert job using signed URL approach
     const { signedUrl, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
@@ -37,63 +35,17 @@ export const convertAudioFile = async (
       timestamp: new Date().toISOString()
     });
     
-    // Instead of fetching directly, use the Supabase function as a proxy
-    // to avoid CORS issues
-    console.log('Fetching converted file through Supabase Edge Function proxy...');
+    // In the direct signed URL approach, we need to fetch the resource directly
+    // instead of polling for job status
+    console.log('Fetching converted file directly from CloudConvert...');
     
-    // Add retry logic for proxy requests
-    const maxRetries = 2;
-    let retryCount = 0;
-    let proxyData = null;
-    let proxyError = null;
-    
-    while (retryCount <= maxRetries) {
-      try {
-        console.log(`Proxy request attempt ${retryCount + 1} of ${maxRetries + 1}...`);
-        
-        const response = await supabase.functions.invoke('proxy-cloudconvert', {
-          body: {
-            signedUrl: signedUrl
-          }
-        });
-        
-        proxyData = response.data;
-        proxyError = response.error;
-        
-        if (!proxyError) {
-          break; // Success, exit retry loop
-        }
-        
-        console.error(`Proxy attempt ${retryCount + 1} failed:`, proxyError);
-        retryCount++;
-        
-        if (retryCount <= maxRetries) {
-          // Wait before retry (exponential backoff: 2s, then 4s)
-          const waitTime = Math.pow(2, retryCount) * 1000;
-          console.log(`Waiting ${waitTime}ms before retry...`);
-          await new Promise(resolve => setTimeout(resolve, waitTime));
-        }
-      } catch (err) {
-        console.error(`Unexpected error in proxy attempt ${retryCount + 1}:`, err);
-        proxyError = err;
-        retryCount++;
-        
-        if (retryCount <= maxRetries) {
-          const waitTime = Math.pow(2, retryCount) * 1000;
-          await new Promise(resolve => setTimeout(resolve, waitTime));
-        }
-      }
+    const response = await fetch(signedUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch converted file: ${response.status} ${response.statusText}`);
     }
     
-    if (proxyError) {
-      throw new Error(`Failed to fetch converted file through proxy: ${proxyError.message || 'Unknown error'}`);
-    }
-    
-    if (!proxyData || !proxyData.convertedFile) {
-      throw new Error('Received empty response from proxy function');
-    }
-    
-    const processedBase64 = proxyData.convertedFile;
+    // The response should be the converted file
+    const processedBase64 = await response.text();
     
     console.log('File conversion completed successfully:', {
       processedBase64Length: processedBase64.length,
@@ -126,8 +78,6 @@ export const convertAudioFile = async (
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {
       errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;
-    } else if (errorMessage.includes('Failed to fetch')) {
-      errorMessage = 'The file conversion service is currently unavailable. This could be due to CORS restrictions or network issues. Please try again later or contact support.';
     } else if (errorMessage.includes('Failed to send a request')) {
       errorMessage = `${errorMessage} Please check your network connection and ensure the Supabase Edge Functions are deployed correctly.`;
     }
