@@ -7,7 +7,7 @@ export const transcribeAudio = async (
   profile: UserProfile,
   processMimeType: string = 'audio/mpeg',
   originalMimeType: string = 'audio/mpeg'
-): Promise<{ transcription: string; summary: string; language?: string; isRTL: boolean }> => {
+): Promise<{ transcription: string; summary: string }> => {
   console.log('Sending to transcription service', {
     base64Length: processedBase64.length,
     estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
@@ -16,7 +16,7 @@ export const transcribeAudio = async (
   });
 
   try {
-    // Call the edge function with just the audio data
+    // We no longer need to send user context as it's not used
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: processedBase64,
@@ -39,16 +39,12 @@ export const transcribeAudio = async (
     console.log('Transcription complete', {
       transcriptionLength: data.transcription.length,
       summaryLength: data.summary.length,
-      language: data.language || 'unknown',
-      isRTL: !!data.isRTL,
       timestamp: new Date().toISOString()
     });
 
     return {
       transcription: data.transcription,
-      summary: data.summary,
-      language: data.language,
-      isRTL: !!data.isRTL
+      summary: data.summary
     };
   } catch (error: any) {
     console.error('Error in transcription step:', error);
