@@ -2,7 +2,7 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
- * Sets up a new conversion job with CloudConvert using direct URL
+ * Sets up a new conversion job with CloudConvert using signed API requests
  */
 export const setupCloudConvertJob = async (
   base64File: string,
@@ -13,8 +13,9 @@ export const setupCloudConvertJob = async (
   uploadUrl: string;
   uploadFormData: Record<string, string>;
   fileData: string;
+  jobInfo?: any;
 }> => {
-  console.log('Setting up CloudConvert job via direct signed URL...');
+  console.log('Setting up CloudConvert job via proper signed API request...');
   console.log('File details:', {
     fileName: fileName,
     fileType: fileType,
@@ -36,11 +37,7 @@ export const setupCloudConvertJob = async (
     responseTime: `${endTime - startTime}ms`,
     success: !setupError,
     error: setupError ? setupError.message : null,
-    data: jobData ? {
-      jobId: jobData.jobId,
-      hasUploadUrl: !!jobData.uploadUrl,
-      hasFormData: !!jobData.uploadFormData
-    } : null
+    dataReceived: !!jobData
   });
 
   if (setupError) {
@@ -53,89 +50,56 @@ export const setupCloudConvertJob = async (
     throw new Error('Invalid CloudConvert job setup received');
   }
 
-  console.log('CloudConvert direct URL setup created:', {
+  console.log('CloudConvert job setup created successfully:', {
     jobId: jobData.jobId,
     uploadUrl: jobData.uploadUrl,
     hasFormData: !!jobData.uploadFormData,
     formDataKeys: Object.keys(jobData.uploadFormData || {}),
     hasFileData: !!jobData.fileData,
+    hasJobInfo: !!jobData.jobInfo
   });
 
   return {
     jobId: jobData.jobId,
     uploadUrl: jobData.uploadUrl,
     uploadFormData: jobData.uploadFormData,
-    fileData: jobData.fileData
+    fileData: jobData.fileData,
+    jobInfo: jobData.jobInfo
   };
 };
 
 /**
  * Checks the status of a conversion job
- * For direct URL approach, we poll a known download pattern
  */
 export const checkCloudConvertJobStatus = async (
   jobId: string,
-  pollTimeout: number = 120000 // Increased timeout to 2 minutes
+  pollTimeout: number = 120000 // 2 minutes timeout
 ): Promise<string> => {
   console.log('Checking CloudConvert job status:', { jobId, pollTimeout });
   const startTime = Date.now();
   let convertedFileUrl: string | null = null;
   let attemptCount = 0;
   
-  // Direct download URL
-  const directDownloadUrl = `https://s.cloudconvert.com/download/${jobId}`;
-  console.log('Using direct download URL:', directDownloadUrl);
-  
-  while (!convertedFileUrl && Date.now() - startTime < pollTimeout) {
-    attemptCount++;
-    try {
-      console.log(`Checking download availability (attempt ${attemptCount})...`);
-      // Check if the download URL is available with more detailed logging
-      const headStartTime = Date.now();
-      const response = await fetch(directDownloadUrl, { 
-        method: 'HEAD',
-        headers: {
-          'Cache-Control': 'no-cache'
-        }
-      });
-      const headEndTime = Date.now();
-      
-      console.log('Status check response:', {
-        status: response.status,
-        statusText: response.statusText,
-        responseTime: `${headEndTime - headStartTime}ms`,
-        headers: Object.fromEntries([...response.headers.entries()]),
-      });
-      
-      if (response.ok) {
-        console.log('Converted file is ready for download');
-        convertedFileUrl = directDownloadUrl;
-        break;
-      } else if (response.status !== 404) {
-        // If we get something other than a 404, there might be an error
-        console.error('Unexpected status when checking file availability:', response.status);
-        console.error('Status text:', response.statusText);
-      }
-    } catch (error) {
-      console.warn(`Error checking download URL (attempt ${attemptCount}, will retry):`, error);
+  // Call CloudConvert API directly to check the job status
+  const { data: jobStatusData, error: jobStatusError } = await supabase.functions.invoke('check-job-status', {
+    body: {
+      jobId: jobId
     }
-    
-    // Wait before polling again with increased delay for later attempts
-    const delayMs = Math.min(2000 + (attemptCount * 500), 10000); // Gradually increase delay, max 10s
-    console.log(`Waiting ${delayMs}ms before next attempt...`);
-    await new Promise(resolve => setTimeout(resolve, delayMs));
-  }
-  
-  const elapsedTime = Date.now() - startTime;
-  console.log('Job status check completed:', {
-    success: !!convertedFileUrl,
-    attempts: attemptCount,
-    elapsedTime: `${elapsedTime}ms`,
   });
   
-  if (!convertedFileUrl) {
-    throw new Error(`Conversion timed out after ${pollTimeout/1000} seconds and ${attemptCount} attempts. The file might be too large or CloudConvert might be experiencing issues.`);
+  if (jobStatusError) {
+    console.error('Error checking job status:', jobStatusError);
+    throw new Error(`Error checking job status: ${jobStatusError.message || 'Unknown error'}`);
   }
   
-  return convertedFileUrl;
+  if (!jobStatusData || !jobStatusData.downloadUrl) {
+    throw new Error('No download URL received from job status check');
+  }
+  
+  console.log('Job status check successful:', {
+    downloadUrl: jobStatusData.downloadUrl,
+    elapsedTime: `${Date.now() - startTime}ms`,
+  });
+  
+  return jobStatusData.downloadUrl;
 };

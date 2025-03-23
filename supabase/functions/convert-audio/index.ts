@@ -2,16 +2,37 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-// Use the native crypto module instead of the specific imports
-import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
+// Use the native crypto module for encoding
+import { encode as base64Encode } from "https://deno.land/std@0.encoding/base64.ts"
+import { HmacSha256 } from "https://deno.land/std@0.208.0/hash/hmac.ts"
+import { toHashString } from "https://deno.land/std@0.208.0/crypto/to_hash_string.ts"
 
+// CORS headers
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert URL configuration - direct signed URL from the service
-const CLOUDCONVERT_SIGNED_URL = 'https://s.cloudconvert.com/7e150783-1732-4747-823a-5a94d075a44a';
+// CloudConvert API configuration
+const CLOUDCONVERT_BASE_URL = 'https://sync.api.cloudconvert.com';
+const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY') || '';
+const CLOUDCONVERT_SIGNING_SECRET = Deno.env.get('CLOUDCONVERT_SIGNING_SECRET') || '';
+
+// Function to sign the payload for CloudConvert
+async function signPayload(payload: any): Promise<string> {
+  // Create a JSON string from the payload
+  const jsonPayload = JSON.stringify(payload);
+  
+  // Create an HMAC-SHA256 signature using the signing secret
+  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
+  const message = new TextEncoder().encode(jsonPayload);
+  const hmac = new HmacSha256(key);
+  hmac.update(message);
+  const signature = toHashString(hmac.digest());
+  
+  console.log('Generated signature for payload:', signature);
+  return signature;
+}
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -50,39 +71,86 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    console.log('Using CloudConvert signed URL:', CLOUDCONVERT_SIGNED_URL);
-    
-    // Configure form parameters for CloudConvert
-    const uploadFormData = {
-      input: "upload",
-      outputformat: "mp3",
-      converteroptions: JSON.stringify({
-        audio_codec: "mp3",
-        audio_bitrate: 64,
-        audio_channels: 1,
-        audio_frequency: 22050,
-        normalize: true
-      })
-    };
-    
-    console.log('Configured conversion parameters:', {
-      inputMethod: uploadFormData.input,
-      outputFormat: uploadFormData.outputformat,
-      converterOptions: uploadFormData.converteroptions
-    });
-
-    // Generate a unique job ID for tracking
+    // Generate a unique job ID
     const jobId = crypto.randomUUID();
     console.log('Generated job ID:', jobId);
+    
+    // Create payload for the CloudConvert API
+    const payload = {
+      tasks: {
+        upload_task: {
+          operation: "import/upload"
+        },
+        convert_task: {
+          operation: "convert",
+          input: "upload_task",
+          output_format: "mp3",
+          engine: "ffmpeg",
+          options: {
+            audio_codec: "mp3",
+            audio_bitrate: "64k",
+            audio_channels: 1,
+            audio_frequency: 22050,
+            normalize: true
+          }
+        },
+        export_task: {
+          operation: "export/url",
+          input: "convert_task"
+        }
+      },
+      tag: jobId
+    };
+    
+    // Sign the payload
+    const signature = await signPayload(payload);
+    
+    console.log('Creating CloudConvert job with signed payload...');
+    
+    // Call the CloudConvert API to create the job
+    const jobResponse = await fetch(`${CLOUDCONVERT_BASE_URL}/v2/jobs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`,
+        'Webhook-Signature': signature
+      },
+      body: JSON.stringify(payload)
+    });
+    
+    if (!jobResponse.ok) {
+      const errorText = await jobResponse.text();
+      console.error('CloudConvert job creation failed:', errorText);
+      throw new Error(`Failed to create CloudConvert job: ${jobResponse.status} ${jobResponse.statusText} - ${errorText}`);
+    }
+    
+    const jobData = await jobResponse.json();
+    console.log('CloudConvert job created:', JSON.stringify(jobData));
+    
+    // Get the upload task details
+    const uploadTask = jobData.data.tasks.find((task: any) => task.name === 'upload_task');
+    if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+      throw new Error('No upload form received from CloudConvert');
+    }
+    
+    const uploadUrl = uploadTask.result.form.url;
+    const uploadFormData = uploadTask.result.form.parameters;
+    
+    console.log('Returning CloudConvert upload details:', {
+      uploadUrl: uploadUrl,
+      hasFormParams: Object.keys(uploadFormData).length > 0,
+      jobId: jobId
+    });
 
     return new Response(
       JSON.stringify({
         success: true,
-        message: "CloudConvert URL created successfully",
-        uploadUrl: CLOUDCONVERT_SIGNED_URL,
+        message: "CloudConvert job created successfully",
+        uploadUrl: uploadUrl,
         uploadFormData: uploadFormData,
         fileData: base64Data,
-        jobId: jobId
+        jobId: jobId,
+        jobInfo: jobData.data
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
@@ -92,7 +160,7 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: `CloudConvert URL creation failed: ${error.message || 'Unknown error'}`,
+        error: `CloudConvert process failed: ${error.message || 'Unknown error'}`,
         timestamp: new Date().toISOString()
       }),
       { 

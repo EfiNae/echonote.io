@@ -4,12 +4,12 @@ import { setupCloudConvertJob, checkCloudConvertJobStatus } from './cloudConvert
 import { uploadToCloudConvert, downloadConvertedFile } from './cloudConvertFileService';
 
 /**
- * Converts an audio or video file to MP3 format using CloudConvert with direct URL
+ * Converts an audio or video file to MP3 format using CloudConvert with proper API authentication
  */
 export const convertAudioFile = async (
   file: File
 ): Promise<{ processedBase64: string; processMimeType: string }> => {
-  console.log('Processing audio file through CloudConvert direct signed URL:', {
+  console.log('Processing audio file through CloudConvert properly authenticated API:', {
     fileName: file.name,
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
@@ -22,15 +22,15 @@ export const convertAudioFile = async (
   
   try {
     console.log('Setting up CloudConvert job...');
-    // Setup CloudConvert job using direct URL approach
+    // Setup CloudConvert job using properly signed API request
     const { jobId, uploadUrl, uploadFormData, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
     console.log('Creating file blob from base64...');
     // Create file blob from base64
     const fileBlob = base64ToBlob(fileData, file.type);
     
-    console.log('Uploading to CloudConvert signed URL...');
-    // Upload to CloudConvert direct URL
+    console.log('Uploading to CloudConvert...');
+    // Upload to CloudConvert
     await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
     console.log('Checking job status and waiting for download URL...');
@@ -53,7 +53,9 @@ export const convertAudioFile = async (
     
     // Check for common error scenarios and provide better error messages
     if (errorMessage.includes('404')) {
-      errorMessage = 'CloudConvert endpoint not found (404). Please verify the CloudConvert signed URL is correct and still active.';
+      errorMessage = 'CloudConvert endpoint not found (404). Please verify the CloudConvert API configuration.';
+    } else if (errorMessage.includes('401') || errorMessage.includes('403')) {
+      errorMessage = 'Authentication error with CloudConvert. Please verify your API key and signing secret.';
     } else if (errorMessage.includes('timed out')) {
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {
