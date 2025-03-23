@@ -40,6 +40,10 @@ serve(async (req) => {
       throw new Error('No file name provided');
     }
 
+    if (!CLOUDCONVERT_API_KEY) {
+      throw new Error('CloudConvert API key not configured');
+    }
+
     if (!CLOUDCONVERT_SIGNING_SECRET) {
       throw new Error('CloudConvert signing secret not configured');
     }
@@ -59,7 +63,8 @@ serve(async (req) => {
     const jobParameters = {
       tasks: {
         "import-1": {
-          operation: "import/upload"
+          operation: "import/upload",
+          api_key: CLOUDCONVERT_API_KEY
         },
         "task-1": {
           operation: "convert",
