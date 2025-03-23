@@ -25,17 +25,28 @@ export const setupCloudConvertJob = async (
     const startTime = Date.now();
     console.log('Invoking convert-audio Edge Function with request timestamp:', new Date().toISOString());
     
-    const { data: conversionData, error: setupError } = await supabase.functions.invoke('convert-audio', {
+    // Add timeout using Promise.race
+    const functionPromise = supabase.functions.invoke('convert-audio', {
       body: {
         fileData: base64File,
         fileName: fileName,
         fileType: fileType
-      },
-      // Increase timeout for large files
-      fetchOptions: {
-        timeout: 60000 // 60 seconds timeout
       }
     });
+    
+    // Create a timeout promise for 60 seconds
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Request timed out after 60 seconds')), 60000);
+    });
+    
+    // Race between the function call and the timeout
+    const { data: conversionData, error: setupError } = await Promise.race([
+      functionPromise,
+      timeoutPromise.then(() => { 
+        throw new Error('Timeout reached while setting up CloudConvert job'); 
+      })
+    ]) as any;
+    
     const endTime = Date.now();
     
     console.log('Supabase convert-audio function response received:', {
@@ -129,16 +140,25 @@ export const checkCloudConvertJobStatus = async (
     try {
       console.log(`Invoking check-job-status Edge Function for tag ${uniqueId}, attempt ${attemptCount}`);
       
-      // Check if the file is ready for download
-      const { data: statusData, error: statusError } = await supabase.functions.invoke('check-job-status', {
+      // Check if the file is ready for download with timeout
+      const checkPromise = supabase.functions.invoke('check-job-status', {
         body: {
           tag: uniqueId  // Changed from jobId to tag
-        },
-        // Increase timeout for status checks
-        fetchOptions: {
-          timeout: 20000 // 20 seconds timeout for status check
         }
       });
+      
+      // Create timeout promise for 20 seconds
+      const timeoutPromise = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('Request timed out after 20 seconds')), 20000);
+      });
+      
+      // Race between the function call and the timeout
+      const { data: statusData, error: statusError } = await Promise.race([
+        checkPromise,
+        timeoutPromise.then(() => { 
+          throw new Error('Timeout reached while checking job status'); 
+        })
+      ]) as any;
       
       console.log(`Status check response (attempt ${attemptCount}):`, {
         success: !!statusData?.success,
