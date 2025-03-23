@@ -22,7 +22,7 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Convert the file to compressed MP3 using direct CloudConvert URL
+      // Convert the file to compressed MP3 using CloudConvert
       const { processedBase64, processMimeType } = await convertAudioFile(file);
       
       // Transcribe the compressed audio using OpenAI Whisper API
