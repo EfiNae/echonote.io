@@ -106,12 +106,12 @@ serve(async (req) => {
     // Encode job parameters for URL
     const encodedJobParameters = encodeURIComponent(jobParametersStr);
     
-    // Create the CloudConvert signed URL using the format provided by user
+    // Create the CloudConvert signed URL - USING THE CORRECT FORMAT WITHOUT API ENDPOINT
     const signedUrl = `https://cloudconvert.com/convert?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
     
     console.log('CloudConvert signed URL generated successfully');
     console.log('Generated URL:', signedUrl.substring(0, 100) + '...');
-    console.log('Generated unique ID:', jobId);
+    console.log('Generated unique job ID:', jobId);
 
     return new Response(
       JSON.stringify({
