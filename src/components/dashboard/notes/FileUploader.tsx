@@ -5,6 +5,8 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import { convertAudioFile } from '@/services/fileConversionService';
+import { transcribeAudio } from '@/services/transcriptionService';
 
 interface FileUploaderProps {
   profile: UserProfile | null;

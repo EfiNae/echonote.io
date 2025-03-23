@@ -37,3 +37,5 @@ export const handleFileTranscription = async (
 };
 
 export { createNote } from './noteService';
+export { convertAudioFile } from './fileConversionService';
+export { transcribeAudio } from './transcriptionService';
