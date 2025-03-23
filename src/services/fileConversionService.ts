@@ -16,31 +16,51 @@ export const convertAudioFile = async (
   });
 
   // Convert file to base64
+  console.log('Converting file to base64...');
   const base64File = await fileToBase64(file);
+  console.log('File converted to base64 successfully');
   
   try {
+    console.log('Setting up CloudConvert job...');
     // Setup CloudConvert job using direct URL approach
     const { jobId, uploadUrl, uploadFormData, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
+    console.log('Creating file blob from base64...');
     // Create file blob from base64
     const fileBlob = base64ToBlob(fileData, file.type);
     
+    console.log('Uploading to CloudConvert...');
     // Upload to CloudConvert direct URL
     await uploadToCloudConvert(uploadUrl, uploadFormData, fileBlob, file.name);
     
+    console.log('Checking job status and waiting for download URL...');
     // Check job status and get download URL (direct approach)
     const convertedFileUrl = await checkCloudConvertJobStatus(jobId);
     
+    console.log('Downloading and processing the converted file...');
     // Download and process the converted file
     const processedBase64 = await downloadConvertedFile(convertedFileUrl);
     
+    console.log('File conversion completed successfully');
     return {
       processedBase64,
       processMimeType: 'audio/mpeg'  // Default to MP3 output format
     };
   } catch (error: any) {
     console.error('Error in file conversion:', error);
-    throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
+    // Enhance error message with more context
+    let errorMessage = error.message || 'Unknown error';
+    
+    // Check for common error scenarios and provide better error messages
+    if (errorMessage.includes('404')) {
+      errorMessage = 'CloudConvert endpoint not found (404). Please check the CloudConvert URL configuration.';
+    } else if (errorMessage.includes('timed out')) {
+      errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
+    } else if (errorMessage.includes('upload failed')) {
+      errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;
+    }
+    
+    throw new Error(`File conversion failed: ${errorMessage}`);
   }
 };
 

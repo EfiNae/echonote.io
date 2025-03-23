@@ -10,8 +10,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Direct CloudConvert URL - no parameter appending
-const CLOUDCONVERT_URL_BASE = 'https://s.cloudconvert.com/7e150783-1732-4747-823a-5a94d075a44a';
+// CloudConvert URL configuration
+const CLOUDCONVERT_API_URL = 'https://s.cloudconvert.com/7e150783-1732-4747-823a-5a94d075a44a';
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -50,29 +50,39 @@ serve(async (req) => {
       ? fileData.split('base64,')[1] 
       : fileData;
 
-    // Simply use the base URL directly without additional parameters
-    const directUrl = CLOUDCONVERT_URL_BASE;
+    console.log('Using CloudConvert API URL:', CLOUDCONVERT_API_URL);
     
-    console.log('Using direct CloudConvert URL:', directUrl);
+    // Configure form parameters for CloudConvert
+    const uploadFormData = {
+      input: "upload",
+      outputformat: "mp3",
+      converteroptions: JSON.stringify({
+        audio_codec: "mp3",
+        audio_bitrate: 64,
+        audio_channels: 1,
+        audio_frequency: 22050,
+        normalize: true
+      })
+    };
+    
+    console.log('Configured conversion parameters:', {
+      inputMethod: uploadFormData.input,
+      outputFormat: uploadFormData.outputformat,
+      hasConverterOptions: !!uploadFormData.converteroptions
+    });
+
+    // Generate a unique job ID for tracking
+    const jobId = crypto.randomUUID();
+    console.log('Generated job ID:', jobId);
 
     return new Response(
       JSON.stringify({
         success: true,
         message: "CloudConvert URL created successfully",
-        uploadUrl: directUrl,
-        uploadFormData: {
-          input: "upload",
-          outputformat: "mp3",
-          converteroptions: JSON.stringify({
-            audio_codec: "mp3",
-            audio_bitrate: 64,
-            audio_channels: 1,
-            audio_frequency: 22050,
-            normalize: true
-          })
-        },
+        uploadUrl: CLOUDCONVERT_API_URL,
+        uploadFormData: uploadFormData,
         fileData: base64Data,
-        jobId: crypto.randomUUID() // Still generate a unique ID for tracking
+        jobId: jobId
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
