@@ -88,7 +88,7 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
         // Start progress simulation
         startProgressSimulation();
         
-        // Process the file using direct signed URL approach 
+        // Process the file using proxy approach to avoid CORS issues
         const { transcription, summary, language, isRTL } = await Promise.race([
           handleFileTranscription(file, profile),
           new Promise<never>((_, reject) => {
@@ -126,6 +126,11 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
           errorMessage = error.error.message;
         } else if (typeof error.error === 'string') {
           errorMessage = error.error;
+        }
+        
+        // Special handling for CORS-related errors
+        if (errorMessage.includes('Failed to fetch')) {
+          errorMessage = "The file conversion service is currently unavailable. This could be due to CORS restrictions or network issues. Please try again later or contact support.";
         }
         
         setErrorDetails(errorMessage);

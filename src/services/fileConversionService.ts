@@ -1,10 +1,11 @@
 
 import { fileToBase64, base64ToBlob } from '@/utils/base64Utils';
 import { setupCloudConvertJob } from './cloudConvertJobService';
-import { downloadConvertedFile } from './cloudConvertFileService';
+import { supabase } from '@/integrations/supabase/client';
 
 /**
  * Converts an audio or video file to MP3 format using CloudConvert signed URL approach
+ * with proxy handling to avoid CORS issues
  */
 export const convertAudioFile = async (
   file: File
@@ -26,6 +27,7 @@ export const convertAudioFile = async (
   
   try {
     console.log('Setting up CloudConvert job using signed URL approach...');
+    
     // Setup CloudConvert job using signed URL approach
     const { signedUrl, fileData } = await setupCloudConvertJob(base64File, file.name, file.type);
     
@@ -35,17 +37,25 @@ export const convertAudioFile = async (
       timestamp: new Date().toISOString()
     });
     
-    // In the direct signed URL approach, we need to fetch the resource directly
-    // instead of polling for job status
-    console.log('Fetching converted file directly from CloudConvert...');
+    // Instead of fetching directly, use the Supabase function as a proxy
+    // to avoid CORS issues
+    console.log('Fetching converted file through Supabase Edge Function proxy...');
     
-    const response = await fetch(signedUrl);
-    if (!response.ok) {
-      throw new Error(`Failed to fetch converted file: ${response.status} ${response.statusText}`);
+    const { data: proxyData, error: proxyError } = await supabase.functions.invoke('proxy-cloudconvert', {
+      body: {
+        signedUrl: signedUrl
+      }
+    });
+    
+    if (proxyError) {
+      throw new Error(`Failed to fetch converted file through proxy: ${proxyError.message}`);
     }
     
-    // The response should be the converted file
-    const processedBase64 = await response.text();
+    if (!proxyData || !proxyData.convertedFile) {
+      throw new Error('Received empty response from proxy function');
+    }
+    
+    const processedBase64 = proxyData.convertedFile;
     
     console.log('File conversion completed successfully:', {
       processedBase64Length: processedBase64.length,
@@ -78,6 +88,8 @@ export const convertAudioFile = async (
       errorMessage = 'Conversion process timed out. The file may be too large or CloudConvert may be experiencing issues.';
     } else if (errorMessage.includes('upload failed')) {
       errorMessage = `File upload to CloudConvert failed: ${errorMessage}. Please check your network connection and try again.`;
+    } else if (errorMessage.includes('Failed to fetch')) {
+      errorMessage = `Failed to fetch: ${errorMessage}. This is likely due to CORS restrictions when accessing CloudConvert directly from the browser.`;
     } else if (errorMessage.includes('Failed to send a request')) {
       errorMessage = `${errorMessage} Please check your network connection and ensure the Supabase Edge Functions are deployed correctly.`;
     }
