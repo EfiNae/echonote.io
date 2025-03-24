@@ -22,7 +22,8 @@ export const transcribeAudio = async (
         audioData: audioData,
         fileType: mimeType,
         originalMimeType: originalMimeType,
-        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+        userContext: profile.user_context || '' // Pass user context for more personalized summaries
       }
     });
 
@@ -31,9 +32,15 @@ export const transcribeAudio = async (
       throw error;
     }
 
-    if (!data?.transcription || !data?.summary) {
+    if (!data?.transcription) {
       console.error('Invalid response from transcription service:', data);
-      throw new Error('No transcription or summary received from service');
+      throw new Error('No transcription received from service');
+    }
+
+    // Allow for missing summary in case of errors, but provide a fallback message
+    if (!data?.summary) {
+      console.warn('No summary received from service, creating a fallback message');
+      data.summary = 'Summary generation failed. Please try again or manually review the transcription.';
     }
 
     console.log('Transcription complete', {

@@ -18,7 +18,7 @@ serve(async (req) => {
     console.log("Transcribe audio function called");
     const requestBody = await req.json();
     
-    const { audioData, fileType, originalMimeType } = requestBody;
+    const { audioData, fileType, originalMimeType, userContext } = requestBody;
     
     if (!audioData) {
       throw new Error('Missing audio data');
@@ -29,7 +29,8 @@ serve(async (req) => {
       fileType: fileType,
       originalType: originalMimeType,
       dataLength: audioData.length,
-      estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2)
+      estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
+      hasUserContext: !!userContext
     });
 
     // Step 1: Transcribe audio using Whisper API
@@ -48,13 +49,29 @@ serve(async (req) => {
     // Check if the text is RTL language (Hebrew, Arabic, etc.)
     const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
     const isRTL = rtlLanguages.includes(language);
+    
+    // Check if the response appears to be truncated
+    const potentiallyTruncated = 
+      !summary.endsWith('.') && 
+      !summary.endsWith('!') && 
+      !summary.endsWith('?') &&
+      !summary.includes("This summary may be incomplete");
+    
+    if (potentiallyTruncated) {
+      console.warn("Warning: Response appears to be truncated");
+    }
 
     return new Response(
       JSON.stringify({
         transcription,
         summary,
         language,
-        isRTL
+        isRTL,
+        processingDetails: {
+          transcriptionLength: transcription.length,
+          summaryLength: summary.length,
+          potentiallyTruncated: potentiallyTruncated
+        }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
@@ -62,7 +79,13 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error in transcribe-audio function:", error.message);
     return new Response(
-      JSON.stringify({ error: error.message || "An unknown error occurred" }),
+      JSON.stringify({ 
+        error: error.message || "An unknown error occurred",
+        errorDetails: {
+          stack: error.stack,
+          name: error.name
+        }
+      }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
