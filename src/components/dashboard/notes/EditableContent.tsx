@@ -57,14 +57,14 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
         contentEditable={true}
         suppressContentEditableWarning={true}
         className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
-          isRTL ? 'rtl-content' : ''
+          isRTL ? 'editable-rtl' : ''
         }`}
-        dir="auto" /* Use auto detection instead of forcing RTL/LTR */
+        // Critical fix: Always use dir="auto" for natural text direction
+        dir="auto"
         lang={langAttribute}
-        style={{
-          /* Set only the text alignment, but let the browser handle bidirectional text */
-          textAlign: isRTL ? 'right' : 'left',
-        }}
+        // Remove any direction or text-align styles that might interfere with browser's
+        // native bidirectional text handling
+        style={{}}
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}

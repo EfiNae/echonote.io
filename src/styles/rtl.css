@@ -1,3 +1,5 @@
+/* Import base styles with Tailwind and theme variables */
+@import "./styles/base.css";
 
 /* RTL Support Styles - SUPER STRONG MODE */
 .rtl-summary {
@@ -6,6 +8,13 @@
   unicode-bidi: plaintext !important;
 }
 
+/* Add minimal style for editable RTL content that won't interfere with cursor positioning */
+.editable-rtl {
+  /* Use plaintext for better cursor positioning in RTL text */
+  unicode-bidi: plaintext;
+}
+
+/* Keep existing RTL styling */
 .rtl-summary * {
   direction: rtl !important;
   text-align: right !important;
