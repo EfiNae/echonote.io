@@ -5,10 +5,14 @@ import { isRTL } from '@/utils/textFormatting';
 import { useAudioPlayer } from '@/hooks/audio/useAudioPlayer';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { updateNote } from '@/services/noteService';
 
 export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolean) => void, onDelete: (noteId: string) => void) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [noteIsRTL, setNoteIsRTL] = useState(false);
+  const [updatedTitle, setUpdatedTitle] = useState(note.title);
+  const [updatedContent, setUpdatedContent] = useState(note.summary || '');
+  const [hasChanges, setHasChanges] = useState(false);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
   
@@ -49,7 +53,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
   };
 
   const handleCopyContent = () => {
-    const content = note.summary || '';
+    const content = updatedContent || note.summary || '';
     navigator.clipboard.writeText(content).then(() => {
       toast({
         title: "Content copied",
@@ -119,6 +123,37 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
     }
   };
 
+  const handleTitleChange = (title: string) => {
+    setUpdatedTitle(title);
+    setHasChanges(true);
+  };
+
+  const handleContentChange = (content: string) => {
+    setUpdatedContent(content);
+    setHasChanges(true);
+  };
+  
+  const saveChanges = async () => {
+    if (!hasChanges) return;
+    
+    try {
+      await updateNote(note.id, {
+        title: updatedTitle,
+        summary: updatedContent
+      });
+      setHasChanges(false);
+      
+      console.log('Note changes saved successfully');
+    } catch (error) {
+      console.error('Error saving note changes:', error);
+      toast({
+        variant: "destructive",
+        title: "Save failed",
+        description: "Could not save your changes",
+      });
+    }
+  };
+
   const handleToggleExpand = () => setIsExpanded(!isExpanded);
 
   return {
@@ -128,6 +163,9 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
     handleCopyContent,
     handleShareNote,
     handleToggleExpand,
+    handleTitleChange,
+    handleContentChange,
+    saveChanges,
     langAttribute: noteIsRTL ? 'he' : (note.language || 'en')
   };
 }

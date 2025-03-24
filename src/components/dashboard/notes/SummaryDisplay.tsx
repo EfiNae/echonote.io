@@ -11,9 +11,10 @@ import EditableContent from './EditableContent';
 interface SummaryDisplayProps {
   summary: string;
   isRTL: boolean;
+  onChange?: (content: string) => void;
 }
 
-const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) => {
+const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDisplayProps) => {
   const { toast } = useToast();
   const [showDebugInfo, setShowDebugInfo] = useState(false);
   // ALWAYS check content directly for RTL, don't just rely on props
@@ -73,6 +74,9 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
   // Handle updates to editable content
   const handleContentChange = (newContent: string) => {
     console.log("Content updated:", newContent.substring(0, 30) + "...");
+    if (onChange) {
+      onChange(newContent);
+    }
   };
 
   return (

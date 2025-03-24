@@ -8,9 +8,16 @@ interface NoteDialogContentProps {
   isRTL: boolean;
   langAttribute: string;
   onPlayAudio: () => void;
+  onContentChange: (content: string) => void;
 }
 
-const NoteDialogContent = ({ note, isRTL, langAttribute, onPlayAudio }: NoteDialogContentProps) => {
+const NoteDialogContent = ({ 
+  note, 
+  isRTL, 
+  langAttribute, 
+  onPlayAudio,
+  onContentChange
+}: NoteDialogContentProps) => {
   return (
     <div 
       className="flex-1 overflow-auto p-6"
@@ -26,7 +33,8 @@ const NoteDialogContent = ({ note, isRTL, langAttribute, onPlayAudio }: NoteDial
       
       <SummaryDisplay 
         summary={note.summary} 
-        isRTL={isRTL} 
+        isRTL={isRTL}
+        onChange={onContentChange}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import { Note } from '@/types/notes';
 import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
 import { useNoteDialog } from './notes/dialog/useNoteDialog';
+import { useEffect } from 'react';
 
 interface NoteDialogProps {
   note: Note;
@@ -19,8 +20,25 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     handleCopyContent,
     handleShareNote,
     handleToggleExpand,
+    handleTitleChange,
+    handleContentChange,
+    saveChanges,
     langAttribute
   } = useNoteDialog(note, onPin, onDelete);
+
+  // Save changes when the dialog is closed
+  const handleClose = () => {
+    saveChanges().then(() => {
+      onClose();
+    });
+  };
+
+  // Save changes on unmount
+  useEffect(() => {
+    return () => {
+      saveChanges();
+    };
+  }, []);
 
   return (
     <div 
@@ -47,9 +65,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           onPin={() => onPin(note.id, !note.pinned)}
           onDelete={() => onDelete(note.id)}
           onToggleExpand={handleToggleExpand}
-          onClose={onClose}
+          onClose={handleClose}
           onCopy={handleCopyContent}
           onShare={handleShareNote}
+          onTitleChange={handleTitleChange}
         />
         
         <NoteDialogContent
@@ -57,6 +76,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           isRTL={noteIsRTL}
           langAttribute={langAttribute}
           onPlayAudio={handlePlayAudio}
+          onContentChange={handleContentChange}
         />
       </div>
     </div>

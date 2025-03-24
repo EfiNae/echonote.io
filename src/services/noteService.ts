@@ -44,3 +44,32 @@ export const createNote = async (
     throw error;
   }
 };
+
+export const updateNote = async (
+  noteId: string,
+  updates: {
+    title?: string;
+    summary?: string;
+    content?: string;
+    pinned?: boolean;
+  }
+): Promise<void> => {
+  console.log('Updating note', { noteId, updates });
+
+  try {
+    const { error } = await supabase
+      .from('notes')
+      .update(updates)
+      .eq('id', noteId);
+
+    if (error) {
+      console.error('Error updating note:', error);
+      throw error;
+    }
+
+    console.log('Note updated successfully');
+  } catch (error) {
+    console.error('Error in updateNote:', error);
+    throw error;
+  }
+};

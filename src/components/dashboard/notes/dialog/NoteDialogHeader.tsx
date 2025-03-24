@@ -1,5 +1,6 @@
 
 import { Trash2, Maximize2, Minimize2, X, Copy, Share2 } from 'lucide-react';
+import EditableTitle from '../EditableTitle';
 
 interface NoteDialogHeaderProps {
   title: string;
@@ -11,6 +12,7 @@ interface NoteDialogHeaderProps {
   onClose: () => void;
   onCopy: () => void;
   onShare: () => void;
+  onTitleChange: (title: string) => void;
 }
 
 const NoteDialogHeader = ({ 
@@ -22,18 +24,19 @@ const NoteDialogHeader = ({
   onToggleExpand, 
   onClose,
   onCopy,
-  onShare
+  onShare,
+  onTitleChange
 }: NoteDialogHeaderProps) => {
   return (
     <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
       isRTL ? 'flex-row-reverse' : 'flex-row'
     }`}>
       <div className="flex items-center">
-        <h3 className={`font-semibold text-xl text-gray-800 ${
-          isRTL ? 'text-right' : 'text-left'
-        }`} dir={isRTL ? 'rtl' : 'ltr'}>
-          {title}
-        </h3>
+        <EditableTitle 
+          initialTitle={title}
+          isRTL={isRTL}
+          onChange={onTitleChange}
+        />
       </div>
       <div className={`flex items-center space-x-2 ${
         isRTL ? 'flex-row-reverse space-x-reverse' : ''
