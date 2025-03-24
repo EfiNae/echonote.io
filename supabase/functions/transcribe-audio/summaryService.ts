@@ -95,7 +95,8 @@ Follow these formatting rules strictly:
 6. Bold important terms or phrases using ** or __ markdown.
 7. Use a hierarchical structure with main points and sub-points where appropriate.
 8. Format is CRITICAL - maintain consistent spacing and indentation.
-9. MAKE SURE your summary is COMPLETE and doesn't cut off in the middle of a section or sentence.
+9. Create a COMPREHENSIVE summary that captures ALL key points from the transcription.
+10. DO NOT add any notices about truncation or incomplete content.
 `;
     
     console.log(`Language instructions: ${languageInstruction} ${directionInstruction}`);
@@ -130,11 +131,11 @@ Follow these formatting rules strictly:
               },
               {
                 role: "user",
-                content: `Please provide a concise summary of the following transcription (part ${i+1} of ${transcriptionChunks.length}), highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription Part ${i+1}:\n${chunk}`
+                content: `Please provide a comprehensive summary of the following transcription (part ${i+1} of ${transcriptionChunks.length}), highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription Part ${i+1}:\n${chunk}`
               }
             ],
             temperature: 0.5,
-            max_tokens: 2000  // Increased token limit
+            max_tokens: 3000  // Increased token limit for longer summaries
           })
         });
         
@@ -163,15 +164,15 @@ Follow these formatting rules strictly:
             messages: [
               {
                 role: "system",
-                content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nYou are consolidating multiple summaries into one cohesive summary.`
+                content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nYou are consolidating multiple summaries into one comprehensive summary.`
               },
               {
                 role: "user",
-                content: `Please integrate these separate summaries into one cohesive, well-structured summary. Eliminate redundancies, organize related information together, and ensure the final summary is comprehensive and well-formatted. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nHere are the summaries to integrate:\n\n${chunkSummaries.join('\n\n==========\n\n')}`
+                content: `Please integrate these separate summaries into one cohesive, well-structured comprehensive summary. Eliminate redundancies, organize related information together, and ensure the final summary covers all important points from the original transcription. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nHere are the summaries to integrate:\n\n${chunkSummaries.join('\n\n==========\n\n')}`
               }
             ],
             temperature: 0.3,
-            max_tokens: 2000
+            max_tokens: 3000  // Increased for longer combined summaries
           })
         });
         
@@ -203,11 +204,11 @@ Follow these formatting rules strictly:
             },
             {
               role: "user",
-              content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
+              content: `Please provide a comprehensive summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
             }
           ],
           temperature: 0.5,
-          max_tokens: 2000  // Increased from 1000 to 2000
+          max_tokens: 3000  // Increased from 2000 to 3000
         })
       });
       
@@ -221,18 +222,7 @@ Follow these formatting rules strictly:
       fullSummary = data.choices[0].message.content;
     }
     
-    // Verify the summary doesn't appear to be truncated
-    const potentiallyTruncated = 
-      fullSummary.endsWith('...') || 
-      fullSummary.match(/\w+$/) || // Ends with a word character without punctuation
-      !fullSummary.match(/[.!?]$/) || // Doesn't end with sentence-ending punctuation
-      /^\s*•/.test(fullSummary.split('\n').pop() || ''); // Last line is a bullet point
-    
-    if (potentiallyTruncated) {
-      console.warn("Warning: Summary appears to be truncated. Adding truncation notice.");
-      fullSummary += '\n\n**Note: This summary may be incomplete due to the length of the original content.**';
-    }
-    
+    // We remove the truncation detection and notice logic
     console.log("Summary generated successfully");
     console.log(`Summary language should be: ${language}`);
     console.log(`Summary length: ${fullSummary.length} characters`);

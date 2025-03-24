@@ -50,17 +50,6 @@ serve(async (req) => {
     const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
     const isRTL = rtlLanguages.includes(language);
     
-    // Check if the response appears to be truncated
-    const potentiallyTruncated = 
-      !summary.endsWith('.') && 
-      !summary.endsWith('!') && 
-      !summary.endsWith('?') &&
-      !summary.includes("This summary may be incomplete");
-    
-    if (potentiallyTruncated) {
-      console.warn("Warning: Response appears to be truncated");
-    }
-
     return new Response(
       JSON.stringify({
         transcription,
@@ -69,8 +58,7 @@ serve(async (req) => {
         isRTL,
         processingDetails: {
           transcriptionLength: transcription.length,
-          summaryLength: summary.length,
-          potentiallyTruncated: potentiallyTruncated
+          summaryLength: summary.length
         }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
