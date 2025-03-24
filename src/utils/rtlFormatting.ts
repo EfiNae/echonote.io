@@ -30,7 +30,7 @@ export const formatRTLSectionTitle = (title: string): string => {
   if (title.startsWith('<h')) {
     return title;
   } else {
-    return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100" dir="rtl">${title}</h3>`;
+    return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 text-right" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${title}</h3>`;
   }
 };
 
@@ -40,9 +40,8 @@ export const formatRTLSectionTitle = (title: string): string => {
  * @returns HTML string with RTL container
  */
 export const wrapWithRTLContainer = (content: string): string => {
-  // Create the main container with proper RTL direction attributes
-  // Using native browser RTL handling with minimal forced styling
-  let html = `<div dir="rtl" class="space-y-4 rtl-summary">`;
+  // Create the main container with proper RTL direction attributes and stronger RTL enforcement
+  let html = `<div dir="rtl" class="space-y-4 rtl-summary" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">`;
   
   html += content;
   html += `</div>`;
@@ -66,7 +65,7 @@ export const generateRTLSectionHtml = (section: Section): string => {
   // Add bullet points with RTL alignment
   if (section.items.length > 0) {
     // Enhanced RTL-specific styles for list containers - ChatGPT Canvas style
-    html += `<ul class="space-y-3 mb-6" dir="rtl">`;
+    html += `<ul class="space-y-3 mb-6 rtl-list">`;
     
     section.items.forEach(item => {
       html += formatRTLBulletPoint(item);
