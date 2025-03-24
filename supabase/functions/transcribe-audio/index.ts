@@ -43,8 +43,19 @@ serve(async (req) => {
     
     // Step 2: Generate a summary using OpenAI with the system prompt from database
     console.log("Starting summary generation with GPT-4o-mini model");
-    const summary = await createSummary(transcription, language);
-    console.log("Summary completed", { summaryLength: summary.length });
+    let summary;
+    try {
+      summary = await createSummary(transcription, language);
+      console.log("Summary completed successfully", { summaryLength: summary.length });
+    } catch (summaryError) {
+      console.error("Error in summary generation:", summaryError);
+      // Provide a basic fallback summary in case of error
+      summary = `[תקציר לא הושלם בהצלחה. הסיבה: ${summaryError.message}]
+
+**תמלול מלא:**
+${transcription.substring(0, 500)}...`;
+      console.log("Using fallback summary");
+    }
 
     // Check if the text is RTL language (Hebrew, Arabic, etc.)
     const rtlLanguages = ['he', 'ar', 'fa', 'ur'];

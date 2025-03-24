@@ -8,7 +8,7 @@ const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Function to split long transcriptions into manageable chunks
-function chunkTranscription(transcription: string, maxChunkSize: number = 12000): string[] {
+function chunkTranscription(transcription: string, maxChunkSize: number = 8000): string[] {
   if (transcription.length <= maxChunkSize) {
     return [transcription];
   }
@@ -34,7 +34,20 @@ function chunkTranscription(transcription: string, maxChunkSize: number = 12000)
     startIndex = endIndex;
   }
 
+  console.log(`Split transcription into ${chunks.length} chunks (max size: ${maxChunkSize} chars)`);
   return chunks;
+}
+
+// Function to verify the summary is complete and not truncated
+function isCompleteSummary(summary: string): boolean {
+  // Check if the summary has at least 2 bullet points and ends properly
+  const bulletPointCount = (summary.match(/•/g) || []).length;
+  const hasProperEnding = !summary.endsWith('...') && 
+                          !summary.match(/\*\*[^*]*$/) && // Doesn't end with unclosed bold marker
+                          !summary.match(/^.*•[^•]*$/); // Doesn't end with just one bullet point
+  
+  console.log(`Summary verification: ${bulletPointCount} bullet points, proper ending: ${hasProperEnding}`);
+  return bulletPointCount >= 2 && hasProperEnding;
 }
 
 export async function createSummary(
@@ -96,16 +109,20 @@ Follow these formatting rules strictly:
 7. Use a hierarchical structure with main points and sub-points where appropriate.
 8. Format is CRITICAL - maintain consistent spacing and indentation.
 9. Create a COMPREHENSIVE summary that captures ALL key points from the transcription.
-10. DO NOT add any notices about truncation or incomplete content.
+10. DO NOT truncate your response - ensure all relevant information is captured and formatted properly.
+11. NEVER EVER end a section abruptly - always complete your thoughts and sections.
+12. CRITICALLY IMPORTANT: if you don't have enough tokens to complete the summary properly, shorten it but make sure it remains complete and well-structured.
 `;
     
     console.log(`Language instructions: ${languageInstruction} ${directionInstruction}`);
     
-    // Check if transcription is too long and should be processed in chunks
-    const transcriptionChunks = chunkTranscription(transcription);
+    // Always use chunking for more reliable processing
+    const transcriptionChunks = chunkTranscription(transcription, 8000);
     console.log(`Split transcription into ${transcriptionChunks.length} chunks for processing`);
     
     let fullSummary = '';
+    let retryCount = 0;
+    const MAX_RETRIES = 2;
     
     // Process each chunk or the full transcription
     if (transcriptionChunks.length > 1) {
@@ -113,7 +130,7 @@ Follow these formatting rules strictly:
       const chunkSummaries = [];
       
       for (let i = 0; i < transcriptionChunks.length; i++) {
-        console.log(`Processing chunk ${i+1}/${transcriptionChunks.length}`);
+        console.log(`Processing chunk ${i+1}/${transcriptionChunks.length} (${transcriptionChunks[i].length} chars)`);
         const chunk = transcriptionChunks[i];
         
         try {
@@ -135,8 +152,8 @@ Follow these formatting rules strictly:
                   content: `Please provide a comprehensive summary of the following transcription (part ${i+1} of ${transcriptionChunks.length}), highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription Part ${i+1}:\n${chunk}`
                 }
               ],
-              temperature: 0.5,
-              max_tokens: 8000  // Increased token limit for longer summaries
+              temperature: 0.3, // Lower temperature for more consistent output
+              max_tokens: 4000  // Reduced token limit to prevent timeout issues
             })
           });
           
@@ -147,7 +164,9 @@ Follow these formatting rules strictly:
           }
           
           const data = await response.json();
-          chunkSummaries.push(data.choices[0].message.content);
+          const chunkSummary = data.choices[0].message.content;
+          console.log(`Chunk ${i+1} summary length: ${chunkSummary.length} chars`);
+          chunkSummaries.push(chunkSummary);
         } catch (error) {
           console.error(`Error processing chunk ${i+1}:`, error);
           // Continue with other chunks even if one fails
@@ -179,7 +198,7 @@ Follow these formatting rules strictly:
                 }
               ],
               temperature: 0.3,
-              max_tokens: 8000  // Increased for longer combined summaries
+              max_tokens: 4000
             })
           });
           
@@ -191,6 +210,42 @@ Follow these formatting rules strictly:
           
           const data = await response.json();
           fullSummary = data.choices[0].message.content;
+          
+          // Check if summary appears complete
+          if (!isCompleteSummary(fullSummary) && retryCount < MAX_RETRIES) {
+            console.log("Summary appears incomplete, retrying with more focused prompt...");
+            retryCount++;
+            
+            // Retry with a more focused prompt
+            const retryResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${OPENAI_API_KEY}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                model: "gpt-4o-mini",
+                messages: [
+                  {
+                    role: "system",
+                    content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nYou are creating a COMPLETE summary with CLEAR SECTIONS and BULLET POINTS. Ensure your summary is COMPLETE and NOT TRUNCATED.`
+                  },
+                  {
+                    role: "user",
+                    content: `The previous summary attempt was incomplete. Create a more concise but COMPLETE summary of the following content. Focus on the key points only, but make sure to cover ALL main topics and end each section properly. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nContent to summarize:\n${transcription.substring(0, 8000)}`
+                  }
+                ],
+                temperature: 0.2,
+                max_tokens: 3000
+              })
+            });
+            
+            if (retryResponse.ok) {
+              const retryData = await retryResponse.json();
+              fullSummary = retryData.choices[0].message.content;
+              console.log("Retry generated a new summary with length:", fullSummary.length);
+            }
+          }
         } catch (error) {
           console.error("Error combining summaries:", error);
           // If combination fails, just concatenate the chunk summaries
@@ -220,8 +275,8 @@ Follow these formatting rules strictly:
                 content: `Please provide a comprehensive summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
               }
             ],
-            temperature: 0.5,
-            max_tokens: 8000  // Increased from 3000 to 8000
+            temperature: 0.3,
+            max_tokens: 4000  // Reduced from 8000 to 4000 for more reliable completion
           })
         });
         
@@ -233,6 +288,42 @@ Follow these formatting rules strictly:
         
         const data = await response.json();
         fullSummary = data.choices[0].message.content;
+        
+        // Check if summary appears complete
+        if (!isCompleteSummary(fullSummary) && retryCount < MAX_RETRIES) {
+          console.log("Summary appears incomplete, retrying with more focused prompt...");
+          retryCount++;
+          
+          // Retry with a more focused prompt
+          const retryResponse = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${OPENAI_API_KEY}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: "gpt-4o-mini",
+              messages: [
+                {
+                  role: "system",
+                  content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}`
+                },
+                {
+                  role: "user",
+                  content: `Create a more concise but COMPLETE summary of the following content. Focus on the key points only, but make sure to cover ALL main topics. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nContent to summarize:\n${transcription}`
+                }
+              ],
+              temperature: 0.2,
+              max_tokens: 3000
+            })
+          });
+          
+          if (retryResponse.ok) {
+            const retryData = await retryResponse.json();
+            fullSummary = retryData.choices[0].message.content;
+            console.log("Retry generated a new summary with length:", fullSummary.length);
+          }
+        }
       } catch (error) {
         console.error("Error generating single summary:", error);
         throw error; // Rethrow to be handled by the caller
@@ -240,8 +331,9 @@ Follow these formatting rules strictly:
     }
     
     console.log("Summary generated successfully");
-    console.log(`Summary language should be: ${language}`);
+    console.log(`Summary language: ${language}`);
     console.log(`Summary length: ${fullSummary.length} characters`);
+    console.log(`Is summary complete: ${isCompleteSummary(fullSummary)}`);
     
     return fullSummary;
   } catch (error) {
