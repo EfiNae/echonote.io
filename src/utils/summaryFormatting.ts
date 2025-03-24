@@ -4,6 +4,12 @@
  */
 
 import { isRTL } from './rtlDetection';
+import { 
+  formatRTLBulletPoint, 
+  formatRTLSectionTitle, 
+  wrapWithRTLContainer, 
+  generateRTLSectionHtml 
+} from './rtlFormatting';
 
 /**
  * Processes markdown headers (# Heading1, ## Heading2, etc.) in summary text
@@ -108,70 +114,56 @@ const extractSections = (processedSummary: string) => {
 };
 
 /**
- * Formats an individual item (bullet point) with proper styling and RTL support
+ * Formats an individual item (bullet point) with proper styling for LTR
  * @param item The text content of the item
- * @param forcedRTL Whether to force RTL styling
- * @returns Formatted HTML for the item
+ * @returns Formatted HTML for the LTR item
  */
-const formatBulletPoint = (item: string, forcedRTL: boolean): string => {
+const formatLTRBulletPoint = (item: string): string => {
   // Process bold text within items (using markdown ** or __)
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
-  if (forcedRTL) {
-    // ChatGPT Canvas-style RTL bullet points with clean spacing
-    return `<li class="rtl-bullet-point">
-      <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
-    </li>`;
-  } else {
-    // LTR bullet points (standard left alignment)
-    return `<li class="flex text-left items-baseline">
-      <div class="flex-shrink-0 mr-2">
-        <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-      </div>
-      <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
-    </li>`;
-  }
+  // LTR bullet points (standard left alignment)
+  return `<li class="flex text-left items-baseline">
+    <div class="flex-shrink-0 mr-2">
+      <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+    </div>
+    <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
+  </li>`;
 };
 
 /**
- * Formats a section title with proper styling
+ * Formats a section title with LTR styling
  * @param title The section title
- * @param forcedRTL Whether to force RTL styling
- * @returns Formatted HTML for the section title
+ * @returns Formatted HTML for the LTR section title
  */
-const formatSectionTitle = (title: string, forcedRTL: boolean): string => {
+const formatLTRSectionTitle = (title: string): string => {
   // If title is already an HTML heading, return as is
   if (title.startsWith('<h')) {
     return title;
   } else {
-    const titleAlignment = forcedRTL ? 'text-right' : 'text-left';
-    const rtlStyle = forcedRTL ? 'style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;"' : '';
-    return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}" ${rtlStyle}>${title}</h3>`;
+    return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 text-left">${title}</h3>`;
   }
 };
 
 /**
- * Generates HTML for a section, handling RTL styling if needed
+ * Generates HTML for an LTR section
  * @param section The section object with title and items
- * @param forcedRTL Whether to force RTL styling
- * @returns HTML string for the section
+ * @returns HTML string for the LTR section
  */
-const generateSectionHtml = (section: { title: string; items: string[] }, forcedRTL: boolean): string => {
+const generateLTRSectionHtml = (section: { title: string; items: string[] }): string => {
   let html = '';
   
-  // Add section title with proper styling and text direction
+  // Add section title with proper styling
   if (section.title) {
-    html += formatSectionTitle(section.title, forcedRTL);
+    html += formatLTRSectionTitle(section.title);
   }
   
-  // Add bullet points with proper RTL/LTR alignment
+  // Add bullet points
   if (section.items.length > 0) {
-    // Enhanced RTL-specific styles for list containers - ChatGPT Canvas style
-    const rtlListClass = forcedRTL ? 'rtl-list' : '';
-    html += `<ul class="space-y-3 mb-6 ${rtlListClass}">`;
+    html += `<ul class="space-y-3 mb-6">`;
     
     section.items.forEach(item => {
-      html += formatBulletPoint(item, forcedRTL);
+      html += formatLTRBulletPoint(item);
     });
     
     html += `</ul>`;
@@ -181,17 +173,13 @@ const generateSectionHtml = (section: { title: string; items: string[] }, forced
 };
 
 /**
- * Generates the container element with proper RTL/LTR attributes
+ * Generates the container element with LTR attributes
  * @param content The HTML content to wrap
- * @param forcedRTL Whether to force RTL styling
- * @returns HTML string with proper container
+ * @returns HTML string with LTR container
  */
-const wrapContentWithContainer = (content: string, forcedRTL: boolean): string => {
-  // Force RTL for Hebrew content - IMPORTANT: always set this class for RTL content
-  const rtlClass = forcedRTL ? 'rtl-summary' : '';
-  
-  // Create the main container with proper direction attributes and stronger RTL enforcement
-  let html = `<div dir="${forcedRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${forcedRTL ? 'direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;' : ''}">`;
+const wrapWithLTRContainer = (content: string): string => {
+  // Create the main container with proper LTR direction attributes
+  let html = `<div dir="ltr" class="space-y-4">`;
   
   html += content;
   html += `</div>`;
@@ -242,12 +230,26 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   
   // Generate HTML with proper RTL/LTR formatting
   let sectionsHtml = '';
-  sections.forEach(section => {
-    sectionsHtml += generateSectionHtml(section, forcedRTL);
-  });
   
-  // Wrap the content with the proper container
-  const htmlContent = wrapContentWithContainer(sectionsHtml, forcedRTL);
-  
-  return { __html: htmlContent };
+  if (forcedRTL) {
+    // Use RTL-specific functions for RTL content
+    sections.forEach(section => {
+      sectionsHtml += generateRTLSectionHtml(section);
+    });
+    
+    // Wrap the content with the proper RTL container
+    const htmlContent = wrapWithRTLContainer(sectionsHtml);
+    
+    return { __html: htmlContent };
+  } else {
+    // Use LTR functions for LTR content
+    sections.forEach(section => {
+      sectionsHtml += generateLTRSectionHtml(section);
+    });
+    
+    // Wrap the content with the proper LTR container
+    const htmlContent = wrapWithLTRContainer(sectionsHtml);
+    
+    return { __html: htmlContent };
+  }
 };
