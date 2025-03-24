@@ -157,7 +157,8 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
       await updateNote(note.id, {
         title: updatedTitle,
         summary: updatedContent,
-        is_rtl: shouldBeRTL
+        is_rtl: shouldBeRTL,
+        language: shouldBeRTL ? 'he' : (note.language || 'en')
       });
       
       setHasChanges(false);

@@ -52,6 +52,8 @@ export const updateNote = async (
     summary?: string;
     content?: string;
     pinned?: boolean;
+    is_rtl?: boolean; // Add the is_rtl property to the updates type
+    language?: string; // Also add language property for consistency
   }
 ): Promise<void> => {
   console.log('Updating note', { noteId, updates });

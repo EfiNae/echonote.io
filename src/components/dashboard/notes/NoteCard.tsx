@@ -19,7 +19,8 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
   
   // Determine the correct language to display
   const detectedRTL = isRTL(cleanSummary || note.title || "");
-  const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language || "EN");
+  // If we detect RTL or the note is marked as RTL, display Hebrew, otherwise use the stored language
+  const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language?.toUpperCase() || "EN");
   
   return (
     <div 
