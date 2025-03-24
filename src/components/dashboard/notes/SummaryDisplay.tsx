@@ -29,21 +29,10 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     // CRITICAL: Content-based detection always takes priority
     const summaryHasRTL = detectRTL(summary);
     
-    console.log('Summary RTL detection in SummaryDisplay:', { 
-      providedIsRTL: initialIsRTL, 
-      detectedFromContent: summaryHasRTL, 
-      summaryStart: summary.substring(0, 30)
-    });
-    
     // Content-based detection ALWAYS overrides props for maximum reliability
     const shouldBeRTL = summaryHasRTL || initialIsRTL;
     
-    if (shouldBeRTL) {
-      console.log('Setting RTL mode to TRUE based on content or props');
-      setIsRTL(true);
-    } else {
-      setIsRTL(initialIsRTL);
-    }
+    setIsRTL(shouldBeRTL);
     
     // Update formatted summary when RTL status changes
     setFormattedSummary(formatSummary(summary, shouldBeRTL));
@@ -52,15 +41,6 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     if (!summaryWasEdited) {
       // Use the utility function to check if summary appears truncated
       const seemsTruncated = isSummaryTruncated(summary);
-      
-      // Logging for debugging
-      console.log("Summary completeness check:", {
-        summaryLength: summary.length,
-        lastFewChars: summary.slice(-20),
-        hasHtmlFormatting: /<\/?[^>]+(>|$)/g.test(summary),
-        seemsTruncated,
-        summaryWasEdited
-      });
       
       // Set the state for UI only, don't modify content
       setSummaryMayBeIncomplete(seemsTruncated);
@@ -83,8 +63,6 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
 
   // Handle updates to editable content
   const handleContentChange = (newContent: string) => {
-    console.log("Content updated:", newContent.substring(0, 30) + "...");
-    
     // Mark as edited to bypass truncation checks
     setSummaryWasEdited(true);
     
@@ -143,7 +121,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         <ScrollArea className="h-full w-full" type="auto">
           <div 
             className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
-            dir="auto"
+            dir={isRTL ? "rtl" : "ltr"}
             lang={langAttribute}
           >
             <EditableContent 

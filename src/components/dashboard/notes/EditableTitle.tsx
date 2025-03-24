@@ -25,10 +25,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <div
-      className={`font-semibold text-xl text-gray-800 outline-none ${className}`}
-      dir="auto"
-    >
+    <div className={`font-semibold text-xl text-gray-800 outline-none ${className}`}>
       <h3
         ref={titleRef}
         contentEditable={true}
