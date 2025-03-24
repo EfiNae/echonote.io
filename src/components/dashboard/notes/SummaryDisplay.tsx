@@ -6,6 +6,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
+import EditableContent from './EditableContent';
 
 interface SummaryDisplayProps {
   summary: string;
@@ -17,6 +18,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
   const [showDebugInfo, setShowDebugInfo] = useState(false);
   // ALWAYS check content directly for RTL, don't just rely on props
   const [isRTL, setIsRTL] = useState(initialIsRTL);
+  const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary, initialIsRTL));
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
@@ -37,6 +39,9 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
     } else {
       setIsRTL(initialIsRTL);
     }
+    
+    // Update formatted summary when RTL status changes
+    setFormattedSummary(formatSummary(summary, shouldBeRTL));
     
     // Enhanced detection for incomplete summaries
     const seemsTruncated = 
@@ -64,6 +69,11 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
 
   // Generate language attribute for proper rendering
   const langAttribute = isRTL ? 'he' : 'en';
+
+  // Handle updates to editable content
+  const handleContentChange = (newContent: string) => {
+    console.log("Content updated:", newContent.substring(0, 30) + "...");
+  };
 
   return (
     <div className="h-full flex flex-col">
@@ -117,9 +127,10 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
               unicodeBidi: isRTL ? 'plaintext' : 'normal'
             }}
           >
-            <div 
-              className={`prose prose-indigo max-w-none ${isRTL ? 'rtl-content' : ''}`}
-              dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
+            <EditableContent 
+              initialContent={formattedSummary.__html}
+              isRTL={isRTL}
+              onChange={handleContentChange}
             />
           </div>
         </ScrollArea>

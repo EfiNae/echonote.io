@@ -75,25 +75,30 @@
   margin-left: 0 !important;
 }
 
-/* New bullet point positioning for RTL text */
+/* Improved bullet point positioning for RTL text */
 .rtl-bullet-point {
   display: flex !important;
   flex-direction: row !important;
   justify-content: flex-start !important;
   text-align: right !important;
   direction: rtl !important;
+  align-items: flex-start !important; /* Ensure vertical alignment */
+  width: 100% !important; /* Full width */
 }
 
 .bullet-point-rtl {
   order: 2 !important; 
   flex: 1 !important;
+  text-align: right !important;
 }
 
 .bullet-dot-rtl {
   order: 1 !important;
   margin-left: 8px !important;
   margin-right: 0 !important;
-  margin-top: 0.375rem !important; /* mt-1.5 equivalent */
+  margin-top: 0.5rem !important; /* Adjusted for better vertical alignment */
+  flex-shrink: 0 !important;
+  line-height: 1 !important; /* Better vertical alignment */
 }
 
 .rtl-summary li {
@@ -102,6 +107,7 @@
   display: flex !important;
   justify-content: flex-start !important;
   align-items: flex-start !important;
+  margin-bottom: 0.75rem !important; /* Add spacing between list items */
 }
 
 .rtl-summary li > *:first-child {
@@ -159,6 +165,7 @@
   flex-direction: row !important;
   text-align: right !important;
   justify-content: flex-start !important;
+  align-items: flex-start !important; /* Ensure vertical alignment */
 }
 
 [dir="rtl"] li > div:first-child {
@@ -169,6 +176,7 @@
   order: 1 !important;
   margin-left: 8px !important;
   margin-right: 0 !important;
+  margin-top: 0.5rem !important; /* Adjusted for better vertical alignment */
 }
 
 [dir="rtl"] .flex-row {
@@ -198,4 +206,49 @@
 *:has(> [lang="he"]) {
   direction: rtl !important;
   text-align: right !important;
+}
+
+/* Text selection formatting toolbar styles */
+.text-selection-toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background-color: #2d2d2d;
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  padding: 6px;
+  gap: 4px;
+  z-index: 1000;
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+}
+
+.text-selection-toolbar.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.format-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: white;
+  background: transparent;
+  border: none;
+  transition: background-color 0.2s;
+}
+
+.format-button:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.format-button.active {
+  background-color: rgba(255, 255, 255, 0.2);
 }
