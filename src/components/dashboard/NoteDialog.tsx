@@ -48,7 +48,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="note-dialog-title"
-      dir={noteIsRTL ? 'rtl' : 'ltr'}
+      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
       lang={langAttribute}
     >
       <div 

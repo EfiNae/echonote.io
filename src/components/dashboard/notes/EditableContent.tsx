@@ -1,3 +1,4 @@
+
 import { useState, useRef, useEffect } from "react";
 import { TextSelectionToolbar } from "@/components/ui/text-selection-toolbar";
 
@@ -58,12 +59,11 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
         className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
           isRTL ? 'rtl-content' : ''
         }`}
-        dir={isRTL ? 'rtl' : 'ltr'}
+        dir="auto" /* Use auto detection instead of forcing RTL/LTR */
         lang={langAttribute}
         style={{
-          direction: isRTL ? 'rtl' : 'ltr',
+          /* Set only the text alignment, but let the browser handle bidirectional text */
           textAlign: isRTL ? 'right' : 'left',
-          unicodeBidi: isRTL ? 'plaintext' : 'normal'
         }}
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}

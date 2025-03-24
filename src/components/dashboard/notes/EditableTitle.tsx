@@ -32,8 +32,11 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
       className={`font-semibold text-xl text-gray-800 outline-none focus:ring-1 focus:ring-primary/20 rounded-md ${
         isRTL ? 'text-right' : 'text-left'
       } ${className}`}
-      dir={isRTL ? 'rtl' : 'ltr'}
-      style={isRTL ? { direction: 'rtl', textAlign: 'right', unicodeBidi: 'plaintext' } : {}}
+      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
+      style={{
+        /* Keep styling minimal and let browser handle bidirectional text */
+        textAlign: isRTL ? 'right' : 'left'
+      }}
       lang={isRTL ? 'he' : 'en'}
       onInput={handleInput}
       onBlur={handleInput}

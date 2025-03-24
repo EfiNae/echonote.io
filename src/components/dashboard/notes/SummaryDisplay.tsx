@@ -143,13 +143,9 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         <ScrollArea className="h-full w-full" type="auto">
           <div 
             className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
-            dir={isRTL ? 'rtl' : 'ltr'}
+            dir="auto" /* Use auto detection instead of forcing RTL/LTR */
             lang={langAttribute}
-            style={{
-              direction: isRTL ? 'rtl' : 'ltr',
-              textAlign: isRTL ? 'right' : 'left',
-              unicodeBidi: isRTL ? 'plaintext' : 'normal'
-            }}
+            style={{ textAlign: isRTL ? 'right' : 'left' }}
           >
             <EditableContent 
               initialContent={formattedSummary.__html}

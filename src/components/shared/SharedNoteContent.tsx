@@ -23,7 +23,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
   return (
     <div 
       className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8"
-      dir={isRTL ? 'rtl' : 'ltr'}
+      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
       lang={langAttribute}
     >
       <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
@@ -45,7 +45,8 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           
           <h1 
             className={`text-2xl font-bold text-gray-800 mb-6 ${isRTL ? 'text-right' : 'text-left'}`}
-            style={isRTL ? { direction: 'rtl', textAlign: 'right' } : {}}
+            dir="auto" /* Use auto detection for title as well */
+            style={{ textAlign: isRTL ? 'right' : 'left' }}
           >
             {note.title}
           </h1>

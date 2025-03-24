@@ -21,9 +21,9 @@ const NoteDialogContent = ({
   return (
     <div 
       className="flex-1 overflow-auto p-6"
-      dir={isRTL ? 'rtl' : 'ltr'}
+      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
       lang={langAttribute}
-      style={isRTL ? { direction: 'rtl', textAlign: 'right', unicodeBidi: 'plaintext' } : {}}
+      style={{ textAlign: isRTL ? 'right' : 'left' }}
     >
       <NoteDialogFooter 
         note={note} 
