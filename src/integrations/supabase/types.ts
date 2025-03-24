@@ -143,6 +143,7 @@ export type Database = {
           onboarding_completed: boolean | null
           topics: string | null
           updated_at: string | null
+          user_context: string | null
           user_type: string | null
         }
         Insert: {
@@ -154,6 +155,7 @@ export type Database = {
           onboarding_completed?: boolean | null
           topics?: string | null
           updated_at?: string | null
+          user_context?: string | null
           user_type?: string | null
         }
         Update: {
@@ -165,6 +167,7 @@ export type Database = {
           onboarding_completed?: boolean | null
           topics?: string | null
           updated_at?: string | null
+          user_context?: string | null
           user_type?: string | null
         }
         Relationships: []
