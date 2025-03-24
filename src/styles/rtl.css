@@ -65,18 +65,24 @@
   font-style: italic;
 }
 
-/* Fix for contenteditable elements to ensure proper directional behavior */
-[contenteditable="true"] {
-  unicode-bidi: isolate;
+/* Title editing specific styles */
+.title-editable {
+  /* Let browser handle direction automatically */
+  unicode-bidi: plaintext;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
 }
 
-/* Ensure bidi isolation for any element with dir attribute */
-[dir] {
-  unicode-bidi: isolate;
+/* Ensure elements with dir="auto" use native browser direction logic */
+[dir="auto"] {
+  unicode-bidi: plaintext;
 }
 
-/* Explicitly override forced text direction */
+/* Prevent any layout tricks that might be causing text reversal */
 [contenteditable="true"][dir="auto"] {
-  unicode-bidi: isolate;
-  direction: unset !important;
+  /* Reset any potential transform or direction overrides */
+  transform: none !important;
+  display: block;
 }

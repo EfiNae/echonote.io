@@ -19,7 +19,15 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     const handleSelectionChange = () => {
       const selection = window.getSelection();
       
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0 || selection.toString().trim() === '') {
+      // Only show toolbar if there's text selected
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+        setVisible(false);
+        return;
+      }
+
+      // Make sure the selection has actual content
+      const selectedText = selection.toString().trim();
+      if (selectedText === '') {
         setVisible(false);
         return;
       }
@@ -50,8 +58,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         return;
       }
       
-      // Calculate viewport-relative position (for fixed positioning)
-      // Position the toolbar just below the text with a small offset
+      // Position the toolbar below the selection
       setPosition({
         top: rect.bottom + 8, // Position directly below selection with 8px offset
         left: rect.left + (rect.width / 2) // Center horizontally
