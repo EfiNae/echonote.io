@@ -48,7 +48,7 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
       )}
       
       <Card className="overflow-hidden">
-        <ScrollArea className="max-h-[500px]" type="always">
+        <ScrollArea className="h-auto max-h-[500px]" type="auto">
           <div 
             className={`bg-white p-6 ${
               isRTL ? 'text-right' : 'text-left'

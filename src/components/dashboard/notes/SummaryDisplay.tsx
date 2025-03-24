@@ -106,7 +106,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
       )}
       
       <Card className="overflow-hidden bg-white">
-        <ScrollArea className="max-h-[600px]" type="always">
+        <ScrollArea className="h-auto" type="auto">
           <div className="p-6">
             <div 
               className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}

@@ -16,15 +16,12 @@ interface NoteDialogProps {
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [contentHeight, setContentHeight] = useState('90vh');
   const noteIsRTL = note.is_rtl || isRTL(note.title);
   
   useEffect(() => {
     if (isExpanded) {
-      setContentHeight('100vh');
       document.body.style.overflow = 'hidden';
     } else {
-      setContentHeight('90vh');
       document.body.style.overflow = 'auto';
     }
 
@@ -52,10 +49,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       }`}
     >
       <div 
-        className={`bg-gray-50 rounded-xl shadow-2xl w-full flex flex-col overflow-hidden transition-all duration-300 ${
+        className={`bg-gray-50 rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
           isExpanded 
             ? 'max-w-full h-screen rounded-none' 
-            : 'max-w-4xl max-h-[95vh]'
+            : 'max-w-4xl h-[85vh]'
         }`}
       >
         <NoteDialogHeader 
