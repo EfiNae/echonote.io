@@ -14,9 +14,9 @@ export const formatLTRBulletPoint = (item: string): string => {
   // Process bold text within items (using markdown ** or __)
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
-  // LTR bullet points (standard left alignment)
-  return `<li class="flex text-left items-baseline">
-    <div class="flex-shrink-0 mr-2">
+  // Enhanced bullet point styling with better spacing between bullet and text
+  return `<li class="flex text-left items-baseline mb-3">
+    <div class="flex-shrink-0 mr-3">
       <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
     </div>
     <span class="text-gray-700 leading-relaxed">${formattedItem}</span>

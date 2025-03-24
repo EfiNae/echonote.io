@@ -14,9 +14,9 @@ export const formatRTLBulletPoint = (item: string): string => {
   // Process bold text within items (using markdown ** or __)
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
-  // ChatGPT Canvas-style RTL bullet points with clean spacing
+  // Enhanced bullet point styling with better spacing between bullet and text
   return `<li class="rtl-bullet-point">
-    <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
+    <span class="text-gray-700 leading-relaxed bullet-point-rtl">${formattedItem}</span>
   </li>`;
 };
 

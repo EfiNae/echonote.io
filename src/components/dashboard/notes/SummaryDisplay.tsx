@@ -1,5 +1,6 @@
 
-import { formatSummary, isRTL as detectRTL } from '@/utils/textFormatting';
+import { formatSummary } from '@/utils/summaryFormatting';
+import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -118,7 +119,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
       <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden">
         <ScrollArea className="h-full w-full" type="auto">
           <div 
-            className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
+            className={`p-6 ${isRTL ? 'rtl-summary' : ''} note-content`}
             dir={isRTL ? 'rtl' : 'ltr'}
             lang={langAttribute}
             style={{
