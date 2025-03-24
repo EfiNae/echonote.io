@@ -42,7 +42,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
   }, [summary, toast]);
 
   return (
-    <div className="h-full">
+    <div className="h-full flex flex-col">
       <div className="flex justify-between items-center mb-4">
         <h4 className={`text-sm font-medium text-gray-700 ${
           isRTL ? 'text-right' : 'text-left'
@@ -78,8 +78,8 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         </Alert>
       )}
       
-      <Card className="w-full h-full overflow-hidden bg-white rounded-lg border border-gray-100 shadow-sm">
-        <ScrollArea className="h-full" type="auto">
+      <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden">
+        <ScrollArea className="h-full w-full" type="auto">
           <div 
             className="p-6"
             dir={isRTL ? 'rtl' : 'ltr'}

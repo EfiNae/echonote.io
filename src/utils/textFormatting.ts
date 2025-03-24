@@ -1,7 +1,7 @@
 
 // Function to detect if text is Hebrew (or RTL)
 export const isRTL = (text: string) => {
-  // Fixed regex with proper character ranges
+  // Improved regex with proper character ranges for RTL languages (Hebrew, Arabic, etc)
   const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   return rtlRegex.test(text);
 };
