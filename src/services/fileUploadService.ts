@@ -8,7 +8,7 @@ export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file 
 export const handleFileTranscription = async (
   file: File,
   profile: UserProfile,
-): Promise<{ transcription: string; summary: string }> => {
+): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
   console.log('Starting file transcription process:', {
     fileName: file.name,
     fileType: file.type,

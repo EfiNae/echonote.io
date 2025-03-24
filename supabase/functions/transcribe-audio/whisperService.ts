@@ -12,7 +12,7 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
-export async function transcribeWithWhisper(audioBase64: string, mimeType: string = "audio/webm"): Promise<string> {
+export async function transcribeWithWhisper(audioBase64: string, mimeType: string = "audio/webm"): Promise<{ text: string; language: string }> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
   }
@@ -28,7 +28,7 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     const formData = new FormData();
     formData.append("file", blob, "audio.webm");
     formData.append("model", "whisper-1");
-    formData.append("language", "en");
+    // Remove language constraint to allow auto-detection
     
     console.log("Sending request to OpenAI Whisper API");
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -47,8 +47,12 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     
     const data = await response.json();
     console.log("Whisper API response received successfully");
+    console.log("Detected language:", data.language);
     
-    return data.text;
+    return {
+      text: data.text,
+      language: data.language || "en"
+    };
   } catch (error) {
     console.error("Error in whisperService:", error);
     throw new Error(`Error transcribing audio: ${error.message}`);

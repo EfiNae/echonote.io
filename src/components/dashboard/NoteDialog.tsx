@@ -1,6 +1,6 @@
 
 import { Note } from '@/types/notes';
-import { X, Edit, Trash2, Maximize2, Minimize2 } from 'lucide-react';
+import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
 interface NoteDialogProps {
@@ -16,9 +16,49 @@ const isRTL = (text: string) => {
   return rtlRegex.test(text);
 };
 
+// Function to format transcript into paragraphs
+const formatTranscript = (text: string) => {
+  // Split by sentences, add periods if missing
+  const sentences = text.split(/(?<=[.!?])\s+/);
+  
+  // Group sentences into paragraphs (roughly 3-5 sentences per paragraph)
+  const paragraphs = [];
+  let currentParagraph = '';
+  
+  sentences.forEach((sentence, index) => {
+    // Add period if sentence doesn't end with punctuation
+    const cleanedSentence = sentence.trim();
+    const formattedSentence = /[.!?]$/.test(cleanedSentence) ? cleanedSentence : `${cleanedSentence}.`;
+    
+    currentParagraph += formattedSentence + ' ';
+    
+    // Start a new paragraph after every ~3-5 sentences or on speaker change
+    if ((index + 1) % 4 === 0 || /^[A-Z][A-Z\s]+:/.test(sentences[index + 1] || '')) {
+      paragraphs.push(currentParagraph.trim());
+      currentParagraph = '';
+    }
+  });
+  
+  // Add the last paragraph if not empty
+  if (currentParagraph.trim()) {
+    paragraphs.push(currentParagraph.trim());
+  }
+  
+  return paragraphs;
+};
+
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState('90vh');
+  const [showFullTranscript, setShowFullTranscript] = useState(false);
+  const noteIsRTL = note.is_rtl || isRTL(note.title);
+  
+  // Format the transcript into paragraphs
+  const formattedTranscriptParagraphs = formatTranscript(note.content);
+  
+  // Get preview paragraphs (first 2 paragraphs or ~250 words)
+  const previewParagraphs = formattedTranscriptParagraphs.slice(0, 2);
+  const hasMoreContent = formattedTranscriptParagraphs.length > 2;
 
   useEffect(() => {
     if (isExpanded) {
@@ -89,17 +129,17 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         }`}
       >
         <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-          isRTL(note.title) ? 'flex-row-reverse' : 'flex-row'
+          noteIsRTL ? 'flex-row-reverse' : 'flex-row'
         }`}>
           <div className="flex items-center">
             <h3 className={`font-semibold text-xl text-gray-800 ${
-              isRTL(note.title) ? 'text-right' : 'text-left'
-            }`} dir={isRTL(note.title) ? 'rtl' : 'ltr'}>
+              noteIsRTL ? 'text-right' : 'text-left'
+            }`} dir={noteIsRTL ? 'rtl' : 'ltr'}>
               {note.title}
             </h3>
           </div>
           <div className={`flex items-center space-x-2 ${
-            isRTL(note.title) ? 'flex-row-reverse space-x-reverse' : ''
+            noteIsRTL ? 'flex-row-reverse space-x-reverse' : ''
           }`}>
             <button className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100">
               <Edit size={18} />
@@ -134,14 +174,15 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         </div>
         
         <div className="flex-1 overflow-y-auto p-6">
-          <div className={`flex mb-4 ${isRTL(note.title) ? 'justify-end' : 'justify-start'}`}>
+          <div className={`flex mb-4 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
             <div className="text-xs text-gray-500">
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
+              {note.language && ` • ${note.language.toUpperCase()}`}
             </div>
           </div>
           
           <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-            isRTL(note.summary) ? 'text-right' : 'text-left'
+            noteIsRTL ? 'text-right' : 'text-left'
           }`}>
             <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
             <div 
@@ -150,13 +191,43 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             />
           </div>
           
-          <div className={`prose max-w-none mt-6 ${
-            isRTL(note.content) ? 'text-right' : 'text-left'
+          <div className={`mt-6 ${
+            noteIsRTL ? 'text-right' : 'text-left'
           }`}>
             <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
-            <p className="text-gray-700 whitespace-pre-wrap" dir={isRTL(note.content) ? 'rtl' : 'ltr'}>
-              {note.content}
-            </p>
+            
+            {/* Transcript preview */}
+            <div 
+              className={`bg-white border border-gray-100 rounded-lg p-4 ${
+                noteIsRTL ? 'text-right' : 'text-left'
+              }`}
+              dir={noteIsRTL ? 'rtl' : 'ltr'}
+            >
+              {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
+                <p key={index} className="mb-4 text-gray-700 leading-relaxed last:mb-1">
+                  {paragraph}
+                </p>
+              ))}
+              
+              {hasMoreContent && (
+                <button
+                  onClick={() => setShowFullTranscript(!showFullTranscript)}
+                  className="flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
+                >
+                  {showFullTranscript ? (
+                    <>
+                      <span>Show less</span>
+                      <ChevronUp size={16} className="ml-1" />
+                    </>
+                  ) : (
+                    <>
+                      <span>Show more</span>
+                      <ChevronDown size={16} className="ml-1" />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

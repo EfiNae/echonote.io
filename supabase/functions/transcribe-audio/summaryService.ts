@@ -8,7 +8,8 @@ const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function createSummary(
-  transcription: string
+  transcription: string,
+  language: string = "en"
 ): Promise<string> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
@@ -20,6 +21,7 @@ export async function createSummary(
 
   try {
     console.log("Creating summary with OpenAI");
+    console.log("Using language:", language);
     
     // Fetch the system prompt from the database
     console.log("Fetching system prompt from database");
@@ -54,11 +56,11 @@ export async function createSummary(
         messages: [
           {
             role: "system",
-            content: systemPrompt
+            content: `${systemPrompt} Provide your summary in the same language as the input text (${language}).`
           },
           {
             role: "user",
-            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. Organize it in a structured format with bullet points.\n\nTranscription:\n${transcription}`
+            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. Organize it in a structured format with bullet points. Respond in the SAME LANGUAGE as the transcription.\n\nTranscription:\n${transcription}`
           }
         ],
         temperature: 0.5,

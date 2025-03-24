@@ -37,8 +37,13 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           </button>
         </div>
         
-        <p className="text-xs text-gray-500 mb-3">
-          {formatDate(note.created_at)}
+        <p className="text-xs text-gray-500 mb-3 flex items-center">
+          <span>{formatDate(note.created_at)}</span>
+          {note.language && (
+            <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
+              {note.language}
+            </span>
+          )}
         </p>
         
         <p className="text-sm text-gray-700 line-clamp-4 flex-1">{note.summary}</p>

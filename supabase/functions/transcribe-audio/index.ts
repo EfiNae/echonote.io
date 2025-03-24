@@ -34,18 +34,27 @@ serve(async (req) => {
 
     // Step 1: Transcribe audio using Whisper API
     console.log("Starting transcription with Whisper API");
-    const transcription = await transcribeWithWhisper(audioData, fileType);
-    console.log("Transcription completed", { transcriptionLength: transcription.length });
+    const { text: transcription, language } = await transcribeWithWhisper(audioData, fileType);
+    console.log("Transcription completed", { 
+      transcriptionLength: transcription.length,
+      detectedLanguage: language
+    });
     
     // Step 2: Generate a summary using OpenAI with the system prompt from database
     console.log("Starting summary generation");
-    const summary = await createSummary(transcription);
+    const summary = await createSummary(transcription, language);
     console.log("Summary completed", { summaryLength: summary.length });
+
+    // Check if the text is RTL language (Hebrew, Arabic, etc.)
+    const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+    const isRTL = rtlLanguages.includes(language);
 
     return new Response(
       JSON.stringify({
         transcription,
-        summary
+        summary,
+        language,
+        isRTL
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
