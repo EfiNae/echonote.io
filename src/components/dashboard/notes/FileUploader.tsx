@@ -78,17 +78,17 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     try {
       // Provide clear feedback to user on current stage
-      setProcessingStage("Creating CloudConvert job...");
+      setProcessingStage("Uploading file to temporary storage...");
       
       toast({
         title: "Processing file",
-        description: "Your file is being sent to CloudConvert for processing...",
+        description: "Your file is being uploaded and processed. This may take a moment...",
       });
 
       try {
-        // Convert and transcribe the file
+        // Convert and transcribe the file using our server-side approach
         setProcessingStage("Converting file to MP3...");
-        addLog("Starting file conversion with CloudConvert direct signed URL");
+        addLog("Starting file conversion with server-side processing");
         
         const { processedBase64, processMimeType } = await convertAudioFile(file);
         addLog("File successfully converted to MP3");
