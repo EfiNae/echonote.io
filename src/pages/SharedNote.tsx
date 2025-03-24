@@ -43,12 +43,17 @@ const SharedNote = () => {
 
         if (sharedError) {
           console.error('Error fetching shared note:', sharedError);
+          toast({
+            title: "Error accessing shared note",
+            description: "There was a problem retrieving this shared note.",
+            variant: "destructive"
+          });
           setError('This shared link is invalid or has expired');
           setLoading(false);
           return;
         }
 
-        if (!sharedData) {
+        if (!sharedData || !sharedData.note_id) {
           console.log("No shared note found with this token");
           setError('This shared link is invalid or has expired');
           setLoading(false);
@@ -85,11 +90,12 @@ const SharedNote = () => {
           return;
         }
 
+        console.log("Successfully loaded note:", noteData.title);
         setNote(noteData as Note);
         
         // Check if note has RTL content
-        const summaryHasRTL = isRTL(noteData.summary);
-        const titleHasRTL = isRTL(noteData.title);
+        const summaryHasRTL = isRTL(noteData.summary || '');
+        const titleHasRTL = isRTL(noteData.title || '');
         const shouldBeRTL = summaryHasRTL || titleHasRTL || noteData.is_rtl;
         setNoteIsRTL(shouldBeRTL);
         
@@ -165,7 +171,7 @@ const SharedNote = () => {
         <div className="p-6 sm:p-8">
           <div className="mb-6">
             <Link to="/" className={`inline-flex items-center text-indigo-600 hover:text-indigo-800 transition-colors ${noteIsRTL ? 'flex-row-reverse' : ''}`}>
-              <ArrowLeft size={16} className={noteIsRTL ? 'mr-2' : 'mr-2'} />
+              <ArrowLeft size={16} className={noteIsRTL ? 'ml-2' : 'mr-2'} />
               <span>Return to Dashboard</span>
             </Link>
           </div>
@@ -196,7 +202,7 @@ const SharedNote = () => {
           </div>
           
           <SummaryDisplay 
-            summary={note.summary} 
+            summary={note.summary || ''} 
             isRTL={noteIsRTL} 
           />
         </div>
