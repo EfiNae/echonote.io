@@ -10,19 +10,11 @@
   padding: 4px;
   gap: 4px;
   z-index: 1000;
-  opacity: 0;
-  transform: translateY(8px); /* Simple transform for animation */
   transition: opacity 0.2s, transform 0.2s;
-  pointer-events: none;
   font-size: 12px;
   height: 28px;
   max-width: 200px; /* Ensure it doesn't get too wide */
   margin-top: 8px; /* Ensure some space below selection */
-}
-
-.text-selection-toolbar.visible {
-  opacity: 1;
-  transform: translateY(0);
   pointer-events: auto;
 }
 

@@ -19,7 +19,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     const handleSelectionChange = () => {
       const selection = window.getSelection();
       
-      // Only show toolbar if there's text selected
+      // Only show toolbar if there's text selected within our container
       if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
         setVisible(false);
         return;
@@ -60,8 +60,8 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       
       // Position the toolbar below the selection
       setPosition({
-        top: rect.bottom + 8, // Position directly below selection with 8px offset
-        left: rect.left + (rect.width / 2) // Center horizontally
+        top: rect.bottom + window.scrollY + 8, // Add scrollY to account for page scroll
+        left: rect.left + (rect.width / 2) + window.scrollX // Center horizontally, account for scroll
       });
       
       setVisible(true);
@@ -77,21 +77,32 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     // Handle window scroll to reposition toolbar
     const handleScroll = () => {
       if (visible) {
-        handleSelectionChange();
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
+          const range = selection.getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          
+          setPosition({
+            top: rect.bottom + window.scrollY + 8,
+            left: rect.left + (rect.width / 2) + window.scrollX
+          });
+        }
       }
     };
 
-    // Run on mount to clear any lingering toolbar
-    setVisible(false);
-
+    // Listen for both mouseup and selectionchange, as they happen in different scenarios
     document.addEventListener("selectionchange", handleSelectionChange);
+    document.addEventListener("mouseup", handleSelectionChange);
     document.addEventListener("mousedown", handleClickOutside);
     window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("resize", handleSelectionChange);
     
     return () => {
       document.removeEventListener("selectionchange", handleSelectionChange);
+      document.removeEventListener("mouseup", handleSelectionChange);
       document.removeEventListener("mousedown", handleClickOutside);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", handleSelectionChange);
     };
   }, [containerRef, visible]);
 
@@ -103,14 +114,18 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     document.execCommand("italic", false);
   };
 
+  if (!visible) {
+    return null; // Don't render anything if not visible
+  }
+
   return (
     <div 
       ref={toolbarRef}
-      className={`text-selection-toolbar ${visible ? 'visible' : ''}`}
+      className="text-selection-toolbar visible"
       style={{
         top: `${position.top}px`,
         left: `${position.left}px`,
-        transform: `translateX(-50%) ${visible ? 'translateY(0)' : 'translateY(8px)'}` // Center horizontally
+        transform: `translateX(-50%)`, // Center horizontally
       }}
     >
       <button 
