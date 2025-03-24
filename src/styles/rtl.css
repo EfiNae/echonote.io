@@ -53,7 +53,7 @@
   margin-left: 0.5rem;
 }
 
-/* Fix for editing at the end of RTL text - keep this working behavior */
+/* Fix for editing at the end of RTL text */
 .editable-rtl {
   unicode-bidi: plaintext;
 }
@@ -63,4 +63,20 @@
   content: attr(data-placeholder);
   color: #9ca3af;
   font-style: italic;
+}
+
+/* Fix for contenteditable elements to ensure proper directional behavior */
+[contenteditable="true"] {
+  unicode-bidi: isolate;
+}
+
+/* Ensure bidi isolation for any element with dir attribute */
+[dir] {
+  unicode-bidi: isolate;
+}
+
+/* Explicitly override forced text direction */
+[contenteditable="true"][dir="auto"] {
+  unicode-bidi: isolate;
+  direction: unset !important;
 }

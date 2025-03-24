@@ -1,5 +1,6 @@
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
+import { useTextDirection } from "@/hooks/useTextDirection";
 
 interface EditableTitleProps {
   initialTitle: string;
@@ -10,7 +11,7 @@ interface EditableTitleProps {
 
 const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: EditableTitleProps) => {
   const [title, setTitle] = useState(initialTitle);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleRef = useTextDirection<HTMLHeadingElement>(initialTitle, isRTL);
   
   useEffect(() => {
     setTitle(initialTitle);
@@ -24,8 +25,6 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
     }
   };
 
-  // Ensure we always have at least a minimum height for the editable area
-  // to allow clicking even when the title is empty
   return (
     <div className={`font-semibold text-xl text-gray-800 ${className}`}>
       <h3
