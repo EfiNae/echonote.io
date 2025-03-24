@@ -45,6 +45,16 @@ export async function createSummary(
       promptFirstFewWords: systemPrompt.substring(0, 50) + "..."
     });
     
+    // Create language-specific instruction
+    const languageInstruction = `You MUST provide your summary in ${language} language ONLY. DO NOT translate to English.`;
+    
+    // Determine if it's RTL language
+    const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+    const isRTL = rtlLanguages.includes(language);
+    const directionInstruction = isRTL ? "Format the text for right-to-left reading." : "";
+    
+    console.log(`Language instructions: ${languageInstruction} ${directionInstruction}`);
+    
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -56,11 +66,11 @@ export async function createSummary(
         messages: [
           {
             role: "system",
-            content: `${systemPrompt} Provide your summary in the same language as the input text (${language}).`
+            content: `${systemPrompt}\n\n${languageInstruction} ${directionInstruction}`
           },
           {
             role: "user",
-            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. Organize it in a structured format with bullet points. Respond in the SAME LANGUAGE as the transcription.\n\nTranscription:\n${transcription}`
+            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. Organize it in a structured format with bullet points. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nTranscription:\n${transcription}`
           }
         ],
         temperature: 0.5,
@@ -76,6 +86,7 @@ export async function createSummary(
     
     const data = await response.json();
     console.log("Summary generated successfully");
+    console.log(`Summary language should be: ${language}`);
     
     return data.choices[0].message.content;
   } catch (error) {

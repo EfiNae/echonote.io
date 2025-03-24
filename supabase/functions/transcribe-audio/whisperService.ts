@@ -28,7 +28,7 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     const formData = new FormData();
     formData.append("file", blob, "audio.webm");
     formData.append("model", "whisper-1");
-    // Remove language constraint to allow auto-detection
+    formData.append("response_format", "verbose_json");
     
     console.log("Sending request to OpenAI Whisper API");
     const response = await fetch("https://api.openai.com/v1/audio/transcriptions", {
@@ -47,11 +47,32 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     
     const data = await response.json();
     console.log("Whisper API response received successfully");
-    console.log("Detected language:", data.language);
+    
+    // Enhanced language detection logging
+    const detectedLanguage = data.language || "en";
+    console.log(`Detected language code: ${detectedLanguage}`);
+    
+    // Check if text looks like it's in a different language than detected
+    const firstFewChars = data.text.substring(0, 50);
+    console.log(`Text sample: ${firstFewChars}`);
+    
+    // Detect Hebrew or Arabic characters
+    const hebrewArabicRegex = /[\u0590-\u05FF\u0600-\u06FF]/;
+    if (hebrewArabicRegex.test(firstFewChars) && detectedLanguage === "en") {
+      console.warn("WARNING: Text contains Hebrew/Arabic characters but language was detected as English");
+      // Try to determine if it's Hebrew (more likely with our use case)
+      if (/[\u0590-\u05FF]/.test(firstFewChars)) {
+        console.log("Overriding detected language to Hebrew (he)");
+        return {
+          text: data.text,
+          language: "he"
+        };
+      }
+    }
     
     return {
       text: data.text,
-      language: data.language || "en"
+      language: detectedLanguage
     };
   } catch (error) {
     console.error("Error in whisperService:", error);
