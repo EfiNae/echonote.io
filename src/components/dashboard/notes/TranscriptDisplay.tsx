@@ -35,7 +35,7 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
       </div>
       
       {showDebugInfo && (
-        <Alert variant="outline" className="mb-4 text-xs">
+        <Alert variant="default" className="mb-4 text-xs">
           <div className="space-y-1">
             <p>Transcript length: {content.length} characters</p>
             <p>Paragraphs: {formattedTranscriptParagraphs.length}</p>

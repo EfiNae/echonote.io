@@ -74,7 +74,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
       ) : null}
       
       {showDebugInfo && (
-        <Alert variant="outline" className="mb-4 text-xs">
+        <Alert variant="default" className="mb-4 text-xs">
           <div className="space-y-1">
             <p>Summary length: {summary.length} characters</p>
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
