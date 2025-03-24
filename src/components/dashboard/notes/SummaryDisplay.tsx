@@ -22,6 +22,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   const [isRTL, setIsRTL] = useState(initialIsRTL);
   const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary, initialIsRTL));
   const [summaryMayBeIncomplete, setSummaryMayBeIncomplete] = useState(false);
+  const [summaryWasEdited, setSummaryWasEdited] = useState(false);
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
@@ -46,34 +47,59 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     // Update formatted summary when RTL status changes
     setFormattedSummary(formatSummary(summary, shouldBeRTL));
     
-    // Enhanced detection for incomplete summaries
-    const seemsTruncated = 
-      summary.endsWith('...') || 
-      summary.includes('[תקציר לא הושלם בהצלחה') ||
-      // Check if summary ends with a section header without content
-      /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
-      // Check for abrupt ending without proper closure
-      (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100);
-    
-    if (seemsTruncated) {
-      console.log("Summary appears to be truncated:", {
+    // Enhanced detection for incomplete summaries with improved logic
+    if (!summaryWasEdited) {
+      // More precise checks for incomplete summary detection
+      const hebrewPunctuation = ['׃', '־', '׀', '.', '!', '?', ':', ';']; // Common Hebrew punctuation
+      const endsWithProperPunctuation = hebrewPunctuation.some(punct => summary.endsWith(punct));
+      
+      // Check for HTML formatting (likely an edited summary)
+      const hasHtmlFormatting = /<\/?[^>]+(>|$)/g.test(summary);
+      
+      // Detect if the summary ends with a Markdown header
+      const endsWithHeader = /\*\*[\w\s\u0590-\u05FF]+\*\*\s*$/.test(summary);
+      
+      // Check for other indicators of incompleteness
+      const explicitly_marked_incomplete = summary.includes('[תקציר לא הושלם בהצלחה') || 
+                                          summary.includes('incomplete summary') ||
+                                          summary.endsWith('...');
+      
+      // Check for abrupt ending without any punctuation (for longer summaries only)
+      const abrupt_ending = !endsWithProperPunctuation && 
+                           !endsWithHeader && 
+                           !hasHtmlFormatting && 
+                           summary.length > 100;
+      
+      const seemsTruncated = explicitly_marked_incomplete || abrupt_ending;
+      
+      // Logging for debugging
+      console.log("Summary completeness check:", {
         summaryLength: summary.length,
         lastFewChars: summary.slice(-20),
-        endsWithPunctuation: summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')
+        endsWithProperPunctuation,
+        hasHtmlFormatting,
+        endsWithHeader,
+        explicitly_marked_incomplete,
+        abrupt_ending,
+        seemsTruncated,
+        summaryWasEdited
       });
       
       // Set the state for UI only, don't modify content
-      setSummaryMayBeIncomplete(true);
+      setSummaryMayBeIncomplete(seemsTruncated);
       
-      toast({
-        title: "Summary may be incomplete",
-        description: "The AI summary may be incomplete. Please check for any missing content.",
-        variant: "destructive"
-      });
+      if (seemsTruncated) {
+        toast({
+          title: "Summary may be incomplete",
+          description: "The AI summary may be incomplete. Please check for any missing content.",
+          variant: "destructive"
+        });
+      }
     } else {
+      // If the summary was manually edited, we assume it's complete
       setSummaryMayBeIncomplete(false);
     }
-  }, [summary, initialIsRTL, toast]);
+  }, [summary, initialIsRTL, toast, summaryWasEdited]);
 
   // Generate language attribute for proper rendering
   const langAttribute = isRTL ? 'he' : 'en';
@@ -81,8 +107,15 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   // Handle updates to editable content
   const handleContentChange = (newContent: string) => {
     console.log("Content updated:", newContent.substring(0, 30) + "...");
+    
+    // Mark as edited to bypass truncation checks
+    setSummaryWasEdited(true);
+    
+    // Since content was edited, consider it complete
+    setSummaryMayBeIncomplete(false);
+    
     if (onChange) {
-      // Pass the formatted content to the parent component
+      // Pass the content to the parent component
       onChange(newContent);
     }
   };
@@ -104,8 +137,8 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         </button>
       </div>
       
-      {/* Show UI warning only, don't inject into content */}
-      {(summary.includes('[תקציר לא הושלם בהצלחה') || summaryMayBeIncomplete) && (
+      {/* Show UI warning only when needed, don't inject into content */}
+      {summaryMayBeIncomplete && (
         <Alert variant="destructive" className="mb-4">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
@@ -121,7 +154,8 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
             <p>Hebrew chars: {(summary.match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
-            <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
+            <p>Edited: {summaryWasEdited.toString()}</p>
+            <p>Incomplete: {summaryMayBeIncomplete.toString()}</p>
             <p>RTL mode: {isRTL.toString()}</p>
             <p>RTL detected from content: {detectRTL(summary).toString()}</p>
           </div>

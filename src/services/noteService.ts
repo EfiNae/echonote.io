@@ -54,6 +54,7 @@ export const updateNote = async (
     pinned?: boolean;
     is_rtl?: boolean; // Add the is_rtl property to the updates type
     language?: string; // Also add language property for consistency
+    edited?: boolean; // Add an edited flag to track whether the note was manually edited
   }
 ): Promise<void> => {
   console.log('Updating note', { noteId, updates });

@@ -13,6 +13,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
   const [updatedTitle, setUpdatedTitle] = useState(note.title);
   const [updatedContent, setUpdatedContent] = useState(note.summary || '');
   const [hasChanges, setHasChanges] = useState(false);
+  const [wasManuallyEdited, setWasManuallyEdited] = useState(false);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
   
@@ -129,12 +130,14 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
   const handleTitleChange = (title: string) => {
     setUpdatedTitle(title);
     setHasChanges(true);
+    setWasManuallyEdited(true);
   };
 
   const handleContentChange = (content: string) => {
     console.log("Saving content in dialog:", content.substring(0, 30));
     setUpdatedContent(content);
     setHasChanges(true);
+    setWasManuallyEdited(true);
   };
   
   const saveChanges = async () => {
@@ -151,6 +154,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
         summary: updatedContent.substring(0, 30) + "...",
         hasHTML: updatedContent.includes("<div") || updatedContent.includes("<p"),
         isRTL: shouldBeRTL,
+        wasManuallyEdited: wasManuallyEdited,
         length: updatedContent.length
       });
       
@@ -158,7 +162,9 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
         title: updatedTitle,
         summary: updatedContent,
         is_rtl: shouldBeRTL,
-        language: shouldBeRTL ? 'he' : (note.language || 'en')
+        language: shouldBeRTL ? 'he' : (note.language || 'en'),
+        // Add a flag indicating the note was manually edited
+        edited: wasManuallyEdited
       });
       
       setHasChanges(false);

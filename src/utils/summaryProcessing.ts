@@ -25,12 +25,31 @@ export const processMarkdownHeaders = (summary: string): string => {
  * @returns Boolean indicating if summary appears truncated
  */
 export const isSummaryTruncated = (summary: string): boolean => {
-  return (
-    summary.endsWith('...') || 
-    summary.includes('[תקציר לא הושלם בהצלחה') ||
-    /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
-    (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
-  );
+  // Check for HTML formatting (likely an edited summary)
+  const hasHtmlFormatting = /<\/?[^>]+(>|$)/g.test(summary);
+  if (hasHtmlFormatting) {
+    // If there's HTML formatting, the summary was likely edited and should be considered complete
+    return false;
+  }
+  
+  // Common punctuation marks in both English and Hebrew
+  const hebrewPunctuation = ['׃', '־', '׀', '.', '!', '?', ':', ';'];
+  const endsWithProperPunctuation = hebrewPunctuation.some(punct => summary.endsWith(punct));
+  
+  // Detect if the summary ends with a Markdown header (which is common and valid)
+  const endsWithHeader = /\*\*[\w\s\u0590-\u05FF]+\*\*\s*$/.test(summary);
+  
+  // Check for explicit indicators of incompleteness
+  const explicitly_marked_incomplete = summary.endsWith('...') || 
+                                      summary.includes('[תקציר לא הושלם בהצלחה') ||
+                                      summary.includes('incomplete summary');
+  
+  // For longer summaries, check if they end abruptly without punctuation or headers
+  const abrupt_ending = !endsWithProperPunctuation && 
+                       !endsWithHeader && 
+                       summary.length > 100;
+  
+  return explicitly_marked_incomplete || abrupt_ending;
 };
 
 /**
