@@ -43,7 +43,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex justify-between items-center mb-4">
+      <div className={`flex justify-between items-center mb-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
         <h4 className={`text-sm font-medium text-gray-700 ${
           isRTL ? 'text-right' : 'text-left'
         }`}>AI Summary</h4>
@@ -74,6 +74,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
             <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
+            <p>RTL mode: {isRTL.toString()}</p>
           </div>
         </Alert>
       )}
@@ -81,12 +82,17 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
       <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden">
         <ScrollArea className="h-full w-full" type="auto">
           <div 
-            className="p-6"
+            className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
             dir={isRTL ? 'rtl' : 'ltr'}
             lang={isRTL ? 'he' : 'en'}
+            style={{
+              direction: isRTL ? 'rtl' : 'ltr',
+              textAlign: isRTL ? 'right' : 'left',
+              unicodeBidi: isRTL ? 'plaintext' : 'normal'
+            }}
           >
             <div 
-              className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}
+              className={`prose prose-indigo max-w-none ${isRTL ? 'rtl-content' : ''}`}
               dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
             />
           </div>

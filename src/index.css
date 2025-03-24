@@ -54,3 +54,36 @@
     text-wrap: balance;
   }
 }
+
+/* RTL Support Styles */
+.rtl-summary {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: plaintext !important;
+}
+
+.rtl-summary ul {
+  padding-right: 1.5rem !important;
+  padding-left: 0 !important;
+}
+
+.rtl-summary li {
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+.rtl-summary h1,
+.rtl-summary h2,
+.rtl-summary h3,
+.rtl-summary h4,
+.rtl-summary h5,
+.rtl-summary h6,
+.rtl-summary p {
+  direction: rtl !important;
+  text-align: right !important;
+}
+
+.rtl-content {
+  direction: rtl !important;
+  text-align: right !important;
+}

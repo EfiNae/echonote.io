@@ -123,14 +123,35 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     sections.push(currentSection);
   }
   
-  // Generate HTML with ChatGPT-like formatting
+  // Generate HTML with proper RTL/LTR formatting
   let htmlContent = '';
   
-  // If RTL, set the direction for the entire content
-  const mainDir = noteIsRTL ? 'rtl' : 'ltr';
-  const mainAlign = noteIsRTL ? 'text-right' : 'text-left';
+  // Add global RTL styles for the entire content container
+  // Define RTL-specific CSS for bullet points and content
+  const rtlStyles = noteIsRTL ? `
+    <style>
+      .rtl-content ul {
+        padding-right: 1.5rem !important;
+        padding-left: 0 !important;
+      }
+      .rtl-content li {
+        text-align: right;
+        direction: rtl;
+      }
+      .rtl-content h1, .rtl-content h2, .rtl-content h3,
+      .rtl-content h4, .rtl-content h5, .rtl-content h6,
+      .rtl-content p {
+        text-align: right;
+        direction: rtl;
+      }
+    </style>
+  ` : '';
   
-  htmlContent += `<div dir="${mainDir}" class="${mainAlign} space-y-4">`;
+  // Apply the RTL styles if needed
+  htmlContent += rtlStyles;
+  
+  // Create the main container with proper direction attributes
+  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4">`;
   
   sections.forEach(section => {
     // Add section title with proper styling and text direction
@@ -139,25 +160,37 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
       if (section.title.startsWith('<h')) {
         htmlContent += section.title;
       } else {
-        htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100">${section.title}</h3>`;
+        const titleAlignment = noteIsRTL ? 'text-right' : 'text-left';
+        htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}">${section.title}</h3>`;
       }
     }
     
-    // Add bullet points
+    // Add bullet points with proper RTL/LTR alignment
     if (section.items.length > 0) {
-      htmlContent += `<ul class="space-y-3 mb-6">`;
+      htmlContent += `<ul class="space-y-3 mb-6 ${noteIsRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}">`;
       
       section.items.forEach(item => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
-        // Create ChatGPT-style bullet points with proper alignment and spacing
-        htmlContent += `<li class="flex ${noteIsRTL ? 'flex-row-reverse text-right' : 'text-left'} items-start">
-          <div class="flex-shrink-0 ${noteIsRTL ? 'ml-2' : 'mr-2'} mt-1">
-            <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-          </div>
-          <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
-        </li>`;
+        // Create bullet points with proper alignment for RTL/LTR
+        if (noteIsRTL) {
+          // RTL bullet points (align from right side)
+          htmlContent += `<li class="flex flex-row-reverse text-right items-start">
+            <div class="flex-shrink-0 ml-2 mt-1">
+              <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+            </div>
+            <span class="text-gray-700 leading-relaxed" style="direction: rtl; text-align: right;">${formattedItem}</span>
+          </li>`;
+        } else {
+          // LTR bullet points (standard left alignment)
+          htmlContent += `<li class="flex text-left items-start">
+            <div class="flex-shrink-0 mr-2 mt-1">
+              <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+            </div>
+            <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
+          </li>`;
+        }
       });
       
       htmlContent += `</ul>`;

@@ -64,15 +64,18 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           onClose={onClose}
         />
         
-        <div className="flex-1 overflow-auto p-6">
-          <div className={`flex mb-6 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
-            <div className="flex items-center space-x-3">
+        <div 
+          className="flex-1 overflow-auto p-6"
+          dir={noteIsRTL ? 'rtl' : 'ltr'}
+        >
+          <div className={`flex mb-6 ${noteIsRTL ? 'justify-end flex-row-reverse' : 'justify-start'}`}>
+            <div className={`flex items-center ${noteIsRTL ? 'space-x-reverse space-x-3' : 'space-x-3'}`}>
               {note.audio_url && (
                 <button 
                   onClick={handlePlayAudio}
                   className="flex items-center text-xs text-gray-700 bg-gray-100 rounded-full px-3 py-1 hover:bg-gray-200 transition-colors"
                 >
-                  <PlayCircle size={14} className="mr-1.5" />
+                  <PlayCircle size={14} className={noteIsRTL ? 'ml-1.5' : 'mr-1.5'} />
                   <span>Play Recording</span>
                 </button>
               )}
