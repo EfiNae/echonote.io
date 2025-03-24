@@ -1,3 +1,4 @@
+
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -79,36 +80,33 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     // Extract sections (headers and their content)
     const sections = [];
     let currentSection = { title: '', items: [] };
-    let inList = false;
-
+    
+    // Split by lines and process each line
     summary.split('\n').forEach(line => {
-      // Trim the line to handle spaces
       const trimmedLine = line.trim();
       
       // Skip empty lines
       if (!trimmedLine) return;
       
-      // Detect headers (lines that don't start with bullet points or numbers)
+      // Check if the line is a section header (not a bullet point)
       if (!trimmedLine.match(/^[-•*]\s|^\d+\.\s/) && 
           !trimmedLine.match(/^[#]+\s/) && 
-          trimmedLine.length > 3 && 
-          !inList) {
+          trimmedLine.length > 3) {
         
         // If we already have content in the current section, push it and start a new one
         if (currentSection.items.length > 0 || currentSection.title) {
           sections.push({...currentSection});
         }
         
+        // Set the new section title
         currentSection = {
           title: trimmedLine.replace(/[:：]$/, ''), // Remove trailing colon
           items: []
         };
-        inList = false;
       }
-      // Process bullet points or numbered items
-      else if (trimmedLine.match(/^[-•*]\s|^\d+\.\s/) || inList) {
-        inList = true;
-        // Clean up the bullet point format 
+      // Process bullet points
+      else if (trimmedLine.match(/^[-•*]\s|^\d+\.\s/)) {
+        // Clean up the bullet point format
         const cleanedItem = trimmedLine
           .replace(/^[-•*]\s+/, '') // Remove bullet character and space
           .replace(/^\d+\.\s+/, ''); // Remove number and period and space
@@ -117,7 +115,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           currentSection.items.push(cleanedItem);
         }
       }
-      // If no header yet, we'll use this line as an item without a header
+      // If no header yet, treat as item without a header
       else if (!currentSection.title && trimmedLine) {
         currentSection.items.push(trimmedLine);
       }
@@ -128,31 +126,32 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       sections.push(currentSection);
     }
     
-    // Generate HTML with consistent formatting and RTL support
+    // Generate HTML with professional, consistent formatting
     let htmlContent = '';
     
+    // If RTL, set the direction for the entire content
+    const mainDir = noteIsRTL ? 'rtl' : 'ltr';
+    const mainAlign = noteIsRTL ? 'text-right' : 'text-left';
+    
+    htmlContent += `<div dir="${mainDir}" class="${mainAlign}">`;
+    
     sections.forEach(section => {
-      const sectionDir = isRTL(section.title) ? 'rtl' : 'ltr';
-      const textAlign = isRTL(section.title) ? 'text-right' : 'text-left';
-      
-      // Add section title if it exists
+      // Add section title with proper styling and text direction
       if (section.title) {
-        htmlContent += `<h3 class="text-lg font-semibold mt-6 mb-3 text-gray-900 ${textAlign}" dir="${sectionDir}">${section.title}</h3>`;
+        htmlContent += `<h3 class="text-lg font-semibold mb-4 mt-6 text-gray-900">${section.title}</h3>`;
       }
       
       // Add bullet points
       if (section.items.length > 0) {
-        htmlContent += `<ul class="space-y-2 mb-4">`;
+        htmlContent += `<ul class="space-y-3 mb-6">`;
         
         section.items.forEach(item => {
-          const itemDir = isRTL(item) ? 'rtl' : 'ltr';
-          const itemAlign = isRTL(item) ? 'text-right' : 'text-left';
-          
-          // Process bold text within items
+          // Process bold text within items (using markdown ** or __)
           const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
           
-          htmlContent += `<li class="flex ${itemAlign}" dir="${itemDir}">
-            <span class="text-indigo-600 mt-1 mr-2 rtl:ml-2 rtl:mr-0">•</span>
+          // Create consistent bullet points with proper alignment and spacing
+          htmlContent += `<li class="flex items-start">
+            <span class="text-indigo-600 mr-2">•</span>
             <span class="text-gray-700">${formattedItem}</span>
           </li>`;
         });
@@ -160,6 +159,8 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         htmlContent += `</ul>`;
       }
     });
+    
+    htmlContent += `</div>`;
     
     return { __html: htmlContent };
   };
@@ -230,10 +231,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </div>
           </div>
           
-          <div className={`bg-gray-50 p-6 rounded-lg mb-6 ${
-            noteIsRTL ? 'text-right' : 'text-left'
-          }`}>
-            <h4 className="text-sm font-medium text-gray-700 mb-4">AI Summary</h4>
+          <div className={`bg-gray-50 p-6 rounded-lg mb-6`}>
+            <h4 className={`text-sm font-medium text-gray-700 mb-4 ${
+              noteIsRTL ? 'text-right' : 'text-left'
+            }`}>AI Summary</h4>
             <div 
               className="prose max-w-none text-gray-600"
               dangerouslySetInnerHTML={formatSummary(note.summary)}
