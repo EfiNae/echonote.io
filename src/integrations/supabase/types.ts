@@ -296,6 +296,12 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      is_note_shared: {
+        Args: {
+          note_id: string
+        }
+        Returns: boolean
+      }
     }
     Enums: {
       note_type: "audio" | "pdf" | "doc" | "manual"

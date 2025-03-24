@@ -114,8 +114,7 @@ export function useSharedNote(token: string | undefined) {
 
         console.log("[SHARE DEBUG] Found shared note with note_id:", sharedData.note_id);
 
-        // Then, get the actual note data using a public access pattern
-        // Important: This query should bypass RLS since we're explicitly allowing access via the share token
+        // Then, get the actual note data
         const { data: noteData, error: noteError } = await supabase
           .from('notes')
           .select('*')
