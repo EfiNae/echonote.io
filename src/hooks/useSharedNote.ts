@@ -1,11 +1,9 @@
-
 import { useState, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { SharedNoteState } from '@/types/sharedNote';
+import type { SharedNoteState } from '@/types/sharedNote';
 import { fetchSharedNote } from '@/services/sharedNoteService';
 import { shouldUseRTL } from '@/utils/rtlUtils';
-
-export { SharedNoteState };
+import { Note } from '@/types/notes';
 
 /**
  * Hook for retrieving and displaying a shared note
