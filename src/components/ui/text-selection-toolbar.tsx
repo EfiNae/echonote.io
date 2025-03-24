@@ -43,9 +43,9 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       
-      // Position the toolbar just below the text with a small gap
+      // Position the toolbar below the text, close to it
       setPosition({
-        top: rect.top + rect.height + 5, // Position closer to text with just 5px gap
+        top: rect.bottom + 2, // Position directly below the text
         left: rect.left + rect.width / 2 // Center horizontally
       });
       

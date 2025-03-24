@@ -1,0 +1,47 @@
+
+/* Text selection formatting toolbar styles */
+.text-selection-toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  background-color: #2d2d2d;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  padding: 3px;
+  gap: 2px;
+  z-index: 1000;
+  opacity: 0;
+  transform: translateY(-10px) translateX(-50%);
+  transition: opacity 0.2s, transform 0.2s;
+  pointer-events: none;
+  font-size: 12px;
+  height: 28px;
+}
+
+.text-selection-toolbar.visible {
+  opacity: 1;
+  transform: translateY(0) translateX(-50%);
+  pointer-events: auto;
+}
+
+.format-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  cursor: pointer;
+  color: white;
+  background: transparent;
+  border: none;
+  transition: background-color 0.2s;
+}
+
+.format-button:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.format-button.active {
+  background-color: rgba(255, 255, 255, 0.2);
+}
