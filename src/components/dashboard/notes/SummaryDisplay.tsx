@@ -3,6 +3,7 @@ import { formatSummary } from '@/utils/textFormatting';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, Info } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 
@@ -49,7 +50,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
   }, [summary, toast]);
 
   return (
-    <div className={`bg-gray-50 p-6 rounded-lg mb-6`}>
+    <div className={`mb-6`}>
       <div className="flex justify-between items-center mb-4">
         <h4 className={`text-sm font-medium text-gray-700 ${
           isRTL ? 'text-right' : 'text-left'
@@ -84,12 +85,21 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         </Alert>
       )}
       
-      <ScrollArea className="max-h-[500px]">
-        <div 
-          className="prose max-w-none text-gray-600"
-          dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
-        />
-      </ScrollArea>
+      <Card className="overflow-hidden bg-white">
+        <ScrollArea className="max-h-[600px]">
+          <div className="p-6">
+            <div 
+              className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}
+              style={{
+                lineHeight: '1.6',
+                fontSize: '1rem',
+                color: '#333',
+              }}
+              dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
+            />
+          </div>
+        </ScrollArea>
+      </Card>
     </div>
   );
 };

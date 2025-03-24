@@ -3,6 +3,8 @@ import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { useState } from 'react';
 import { formatTranscript } from '@/utils/textFormatting';
 import { Alert } from '@/components/ui/alert';
+import { Card } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface TranscriptDisplayProps {
   content: string;
@@ -45,37 +47,41 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
         </Alert>
       )}
       
-      <div 
-        className={`bg-white border border-gray-100 rounded-lg p-4 ${
-          isRTL ? 'text-right' : 'text-left'
-        }`}
-        dir={isRTL ? 'rtl' : 'ltr'}
-      >
-        {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
-          <p key={index} className="mb-4 text-gray-700 leading-relaxed last:mb-1">
-            {paragraph}
-          </p>
-        ))}
-        
-        {hasMoreContent && (
-          <button
-            onClick={() => setShowFullTranscript(!showFullTranscript)}
-            className="flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
+      <Card className="overflow-hidden">
+        <ScrollArea className="max-h-[500px]">
+          <div 
+            className={`bg-white p-6 ${
+              isRTL ? 'text-right' : 'text-left'
+            }`}
+            dir={isRTL ? 'rtl' : 'ltr'}
           >
-            {showFullTranscript ? (
-              <>
-                <span>Show less</span>
-                <ChevronUp size={16} className="ml-1" />
-              </>
-            ) : (
-              <>
-                <span>Show more</span>
-                <ChevronDown size={16} className="ml-1" />
-              </>
+            {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
+              <p key={index} className="mb-4 text-gray-700 leading-relaxed last:mb-1">
+                {paragraph}
+              </p>
+            ))}
+            
+            {hasMoreContent && (
+              <button
+                onClick={() => setShowFullTranscript(!showFullTranscript)}
+                className="flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
+              >
+                {showFullTranscript ? (
+                  <>
+                    <span>Show less</span>
+                    <ChevronUp size={16} className="ml-1" />
+                  </>
+                ) : (
+                  <>
+                    <span>Show more</span>
+                    <ChevronDown size={16} className="ml-1" />
+                  </>
+                )}
+              </button>
             )}
-          </button>
-        )}
-      </div>
+          </div>
+        </ScrollArea>
+      </Card>
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { isRTL } from '@/utils/textFormatting';
 import NoteDialogHeader from './notes/NoteDialogHeader';
 import SummaryDisplay from './notes/SummaryDisplay';
 import TranscriptDisplay from './notes/TranscriptDisplay';
+import { Card } from '@/components/ui/card';
 
 interface NoteDialogProps {
   note: Note;
@@ -34,12 +35,12 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
 
   return (
     <div 
-      className={`fixed inset-0 bg-black/40 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
+      className={`fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
         isExpanded ? 'p-0' : 'p-4'
       }`}
     >
       <div 
-        className={`bg-white rounded-xl shadow-2xl w-full flex flex-col overflow-hidden transition-all duration-300 ${
+        className={`bg-gray-50 rounded-xl shadow-2xl w-full flex flex-col overflow-hidden transition-all duration-300 ${
           isExpanded 
             ? 'max-w-full h-screen rounded-none' 
             : 'max-w-4xl max-h-[90vh]'
@@ -57,10 +58,10 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         
         <div className="flex-1 overflow-y-auto p-6">
           <div className={`flex mb-4 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
-            <div className="text-xs text-gray-500">
+            <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
               {note.language && ` • ${note.language.toUpperCase()}`}
-            </div>
+            </Card>
           </div>
           
           <SummaryDisplay 
