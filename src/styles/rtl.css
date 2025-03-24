@@ -14,6 +14,7 @@
   padding-left: 0;
   margin-right: 0;
   list-style-position: inside;
+  list-style-type: disc;
 }
 
 /* Consistent heading alignment for RTL */
@@ -37,20 +38,24 @@
   direction: rtl;
   text-align: right;
   position: relative;
-  list-style-type: none;
+  padding-right: 0.5em;
+  margin-bottom: 0.75rem;
+  display: list-item;
+}
+
+/* Add back the bullet visualization for RTL content */
+.rtl-bullet-point {
+  position: relative;
   padding-right: 1.5em;
+  text-align: right;
   margin-bottom: 0.75rem;
 }
 
-.rtl-summary li::before {
+.rtl-bullet-point::before {
   content: "•";
   position: absolute;
-  right: 0;
-  top: 0;
+  right: 0.5em;
   color: #666;
-  display: inline-block;
-  width: 1em;
-  margin-right: 0.5em;
 }
 
 /* Super specific selectors to override Tailwind defaults */
@@ -71,7 +76,7 @@
   margin-left: 0.5rem;
 }
 
-/* Fix for editing at the end of RTL text */
+/* Fix for editing at the end of RTL text - keep this working behavior */
 .editable-rtl {
   unicode-bidi: plaintext;
 }
@@ -79,4 +84,11 @@
 /* Ensure proper caret behavior in RTL text */
 [contenteditable="true"]:focus {
   unicode-bidi: plaintext;
+}
+
+/* Title placeholder styling */
+[contenteditable="true"][data-placeholder]:empty:before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  font-style: italic;
 }

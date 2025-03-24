@@ -14,8 +14,8 @@ export const formatRTLBulletPoint = (item: string): string => {
   // Process bold text within items (using markdown ** or __)
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
-  // ChatGPT Canvas-style RTL bullet points with clean spacing
-  return `<li class="rtl-bullet-point">
+  // Use proper RTL list item formatting with correct bullet display
+  return `<li class="text-right mr-4 rtl-bullet-point">
     <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
   </li>`;
 };
@@ -65,8 +65,8 @@ export const generateRTLSectionHtml = (section: Section): string => {
   
   // Add bullet points with RTL alignment
   if (section.items.length > 0) {
-    // Enhanced RTL-specific styles for list containers - ChatGPT Canvas style
-    html += `<ul class="space-y-3 mb-6" dir="rtl">`;
+    // Enhanced RTL-specific styles for list containers with proper bullet styling
+    html += `<ul class="space-y-3 mb-6 list-disc pr-4" dir="rtl">`;
     
     section.items.forEach(item => {
       html += formatRTLBulletPoint(item);

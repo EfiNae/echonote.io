@@ -15,7 +15,7 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   // Apply initial content properly once on mount
   useEffect(() => {
     if (contentRef.current) {
-      contentRef.current.innerHTML = initialContent;
+      contentRef.current.innerHTML = initialContent || '<p><br></p>'; // Ensure there's always editable content
     }
   }, [initialContent]);
   

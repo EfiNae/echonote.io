@@ -24,16 +24,21 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
     }
   };
 
+  // Ensure we have a placeholder effect for empty titles
+  const placeholderText = title ? "" : "Enter a title...";
+  const placeholderClass = title ? "" : "text-gray-400";
+
   return (
-    <div className={`font-semibold text-xl text-gray-800 outline-none ${className}`}>
+    <div className={`font-semibold text-xl text-gray-800 ${className}`}>
       <h3
         ref={titleRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className="outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full"
+        className={`outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full min-h-[1.5em] ${placeholderClass}`}
         dir="auto"
         onInput={handleInput}
         onBlur={handleInput}
+        data-placeholder={placeholderText}
       >
         {title}
       </h3>

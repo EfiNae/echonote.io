@@ -1,5 +1,5 @@
 
-import { formatSummary } from '@/utils/textFormatting';
+import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
@@ -21,13 +21,13 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   const [showDebugInfo, setShowDebugInfo] = useState(false);
   // ALWAYS check content directly for RTL, don't just rely on props
   const [isRTL, setIsRTL] = useState(initialIsRTL);
-  const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary, initialIsRTL));
+  const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary || '', initialIsRTL));
   const [summaryMayBeIncomplete, setSummaryMayBeIncomplete] = useState(false);
   const [summaryWasEdited, setSummaryWasEdited] = useState(false);
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
-    const summaryHasRTL = detectRTL(summary);
+    const summaryHasRTL = detectRTL(summary || '');
     
     // Content-based detection ALWAYS overrides props for maximum reliability
     const shouldBeRTL = summaryHasRTL || initialIsRTL;
@@ -35,12 +35,12 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     setIsRTL(shouldBeRTL);
     
     // Update formatted summary when RTL status changes
-    setFormattedSummary(formatSummary(summary, shouldBeRTL));
+    setFormattedSummary(formatSummary(summary || '', shouldBeRTL));
     
     // Enhanced detection for incomplete summaries with improved logic
     if (!summaryWasEdited) {
       // Use the utility function to check if summary appears truncated
-      const seemsTruncated = isSummaryTruncated(summary);
+      const seemsTruncated = isSummaryTruncated(summary || '');
       
       // Set the state for UI only, don't modify content
       setSummaryMayBeIncomplete(seemsTruncated);
@@ -105,14 +105,14 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
       {showDebugInfo && (
         <Alert variant="default" className="mb-4 text-xs">
           <div className="space-y-1">
-            <p>Summary length: {summary.length} characters</p>
-            <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
-            <p>Hebrew chars: {(summary.match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
-            <p>Last 20 chars: "{summary.slice(-20)}"</p>
+            <p>Summary length: {(summary || '').length} characters</p>
+            <p>Sections: {((summary || '').match(/\*\*[^*]+\*\*/g) || []).length}</p>
+            <p>Hebrew chars: {((summary || '').match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
+            <p>Last 20 chars: "{(summary || '').slice(-20)}"</p>
             <p>Edited: {summaryWasEdited.toString()}</p>
             <p>Incomplete: {summaryMayBeIncomplete.toString()}</p>
             <p>RTL mode: {isRTL.toString()}</p>
-            <p>RTL detected from content: {detectRTL(summary).toString()}</p>
+            <p>RTL detected from content: {detectRTL(summary || '').toString()}</p>
           </div>
         </Alert>
       )}
@@ -125,7 +125,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
             lang={langAttribute}
           >
             <EditableContent 
-              initialContent={formattedSummary.__html}
+              initialContent={formattedSummary.__html || '<p><br></p>'}
               isRTL={isRTL}
               onChange={handleContentChange}
             />
