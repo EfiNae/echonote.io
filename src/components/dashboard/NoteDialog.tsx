@@ -1,4 +1,3 @@
-
 import { Note } from '@/types/notes';
 import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
@@ -12,7 +11,8 @@ interface NoteDialogProps {
 
 // Function to detect if text is Hebrew (or RTL)
 const isRTL = (text: string) => {
-  const rtlRegex = /[\u0591-\07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+  // Fixed regex with proper character ranges and no octal escapes
+  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   return rtlRegex.test(text);
 };
 
