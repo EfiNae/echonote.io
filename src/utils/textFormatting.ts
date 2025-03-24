@@ -1,3 +1,4 @@
+
 // Function to detect if text is Hebrew (or RTL)
 export const isRTL = (text: string) => {
   if (!text) return false;
@@ -173,12 +174,14 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         
         // Create bullet points with proper RTL/LTR alignment
         if (forcedRTL) {
-          // RTL bullet points (align from right side) with stronger RTL enforcement
-          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">
-            <div class="flex-shrink-0 ml-2 mt-1">
+          // RTL bullet points - FIXED: Complete restructure to put bullet on the right side
+          htmlContent += `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; justify-content: flex-start !important;">
+            <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 8px !important; order: 2 !important;">
+              <span class="text-gray-700 leading-relaxed flex-1" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
+            </div>
+            <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 8px !important; margin-right: 0 !important;">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>
-            <span class="text-gray-700 leading-relaxed flex-1" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
           </li>`;
         } else {
           // LTR bullet points (standard left alignment)
