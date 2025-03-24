@@ -1,4 +1,3 @@
-
 import { useState, useRef, useEffect } from "react";
 import { TextSelectionToolbar } from "@/components/ui/text-selection-toolbar";
 
@@ -51,20 +50,14 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
       {/* Text selection toolbar */}
       <TextSelectionToolbar containerRef={contentRef} />
       
-      {/* Editable content */}
+      {/* Editable content - minimal styling to avoid RTL conflicts */}
       <div
         ref={contentRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
-          isRTL ? 'editable-rtl' : ''
-        }`}
-        // Critical fix: Always use dir="auto" for natural text direction
+        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1`}
         dir="auto"
         lang={langAttribute}
-        // Remove any direction or text-align styles that might interfere with browser's
-        // native bidirectional text handling
-        style={{}}
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}

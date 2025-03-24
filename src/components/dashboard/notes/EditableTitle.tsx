@@ -1,3 +1,4 @@
+
 import { useState, useRef, useEffect } from "react";
 
 interface EditableTitleProps {
@@ -23,30 +24,23 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
     }
   };
 
-  // The outer wrapper respects the overall layout
   return (
-    <h3
-      ref={titleRef}
-      contentEditable={true}
-      suppressContentEditableWarning={true}
-      className={`font-semibold text-xl text-gray-800 outline-none focus:ring-1 focus:ring-primary/20 rounded-md ${
-        isRTL ? 'text-right' : 'text-left'
-      } ${className}`}
-      // Critical fix: Always use dir="auto" for proper bidirectional text handling
+    <div
+      className={`font-semibold text-xl text-gray-800 outline-none ${className}`}
       dir="auto"
-      /* Use auto detection instead of forcing RTL/LTR */
-      // Remove any inline style that might interfere with auto text direction
-      // Only keep minimal styling that doesn't affect text direction
-      style={{
-        /* Keep styling minimal and let browser handle bidirectional text */
-        textAlign: isRTL ? 'right' : 'left'
-      }}
-      lang={isRTL ? 'he' : 'en'}
-      onInput={handleInput}
-      onBlur={handleInput}
     >
-      {title}
-    </h3>
+      <h3
+        ref={titleRef}
+        contentEditable={true}
+        suppressContentEditableWarning={true}
+        className="outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full"
+        dir="auto"
+        onInput={handleInput}
+        onBlur={handleInput}
+      >
+        {title}
+      </h3>
+    </div>
   );
 };
 
