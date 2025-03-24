@@ -68,16 +68,21 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         .eq('note_id', note.id)
         .maybeSingle();
       
-      if (fetchError) throw fetchError;
+      if (fetchError) {
+        console.error('Error checking for existing shares:', fetchError);
+        throw fetchError;
+      }
       
       let shareToken;
       
       if (existingShares) {
         // Use existing share token
+        console.log('Using existing share token:', existingShares.share_token);
         shareToken = existingShares.share_token;
       } else {
         // Create a new share token
         shareToken = crypto.randomUUID();
+        console.log('Creating new share token:', shareToken);
         
         // Insert new share record
         const { error: insertError } = await supabase
@@ -87,11 +92,16 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             share_token: shareToken
           });
         
-        if (insertError) throw insertError;
+        if (insertError) {
+          console.error('Error creating share token:', insertError);
+          throw insertError;
+        }
       }
       
       // Generate and copy the shareable link
       const shareableLink = `${window.location.origin}/shared/${shareToken}`;
+      console.log('Generated shareable link:', shareableLink);
+      
       await navigator.clipboard.writeText(shareableLink);
       
       toast.success("Shareable link copied to clipboard");

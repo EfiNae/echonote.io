@@ -36,6 +36,8 @@ const SharedNote = () => {
           throw new Error('No share token provided in URL');
         }
 
+        console.log('Fetching shared note with token:', token);
+
         // First, get the note_id from the shared_notes table using the token
         const { data: sharedData, error: sharedError } = await supabase
           .from('shared_notes')
@@ -44,12 +46,16 @@ const SharedNote = () => {
           .maybeSingle();
 
         if (sharedError) {
+          console.error('Error fetching shared note reference:', sharedError);
           throw new Error('This shared note link is invalid or has expired.');
         }
 
         if (!sharedData) {
+          console.error('No shared note found for token:', token);
           throw new Error('Shared note not found.');
         }
+
+        console.log('Found shared note reference:', sharedData);
 
         // Then fetch the actual note data
         const { data: noteData, error: noteError } = await supabase
@@ -59,13 +65,16 @@ const SharedNote = () => {
           .single();
 
         if (noteError) {
+          console.error('Error fetching note data:', noteError);
           throw new Error('Error retrieving the shared note.');
         }
 
         if (!noteData) {
+          console.error('No note found with id:', sharedData.note_id);
           throw new Error('The shared note no longer exists.');
         }
 
+        console.log('Successfully retrieved note data:', noteData);
         setNote(noteData);
 
         // Check for RTL content
