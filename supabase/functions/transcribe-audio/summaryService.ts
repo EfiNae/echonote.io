@@ -1,16 +1,14 @@
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.5.0';
 
-interface UserContext {
-  userType?: string;
-  field?: string;
-  topics?: string;
-  ai_preferences?: Record<string, any>;
-}
+// Initialize Supabase client
+const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
+const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 export async function createSummary(
-  transcription: string,
-  userContext?: UserContext
+  transcription: string
 ): Promise<string> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
@@ -23,22 +21,27 @@ export async function createSummary(
   try {
     console.log("Creating summary with OpenAI");
     
-    // Create a system prompt based on user context
-    let systemPrompt = "You are an AI assistant that summarizes transcribed text into key points.";
+    // Fetch the system prompt from the database
+    console.log("Fetching system prompt from database");
+    const { data: promptData, error: promptError } = await supabase
+      .from('system_prompts')
+      .select('content')
+      .eq('type', 'summarization')
+      .single();
     
-    if (userContext?.userType === "student") {
-      systemPrompt += " Format the summary as study notes with key concepts, definitions, and important points to remember.";
-      
-      if (userContext?.field) {
-        systemPrompt += ` Focus on concepts relevant to ${userContext.field}.`;
-      }
-    } else if (userContext?.userType === "professional") {
-      systemPrompt += " Format the summary as actionable meeting notes with key decisions, action items, and important discussion points.";
-      
-      if (userContext?.field) {
-        systemPrompt += ` Focus on concepts relevant to ${userContext.field}.`;
-      }
+    if (promptError) {
+      console.warn("Error fetching system prompt:", promptError.message);
+      console.log("Using default system prompt");
     }
+    
+    // Use the fetched prompt or a default one if not found
+    const systemPrompt = promptData?.content || 
+      "You are an AI assistant that summarizes transcribed text into key points. Format the summary as structured notes with key concepts, decisions, action items, and important discussion points.";
+    
+    console.log("Using system prompt:", {
+      promptLength: systemPrompt.length,
+      promptFirstFewWords: systemPrompt.substring(0, 50) + "..."
+    });
     
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",

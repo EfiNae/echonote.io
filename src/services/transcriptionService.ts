@@ -16,18 +16,10 @@ export const transcribeAudio = async (
   });
 
   try {
-    const userContext = {
-      userType: profile.user_type,
-      field: profile.field,
-      topics: profile.topics,
-      ai_preferences: profile.ai_preferences || {}
-    };
-
-    // Call the transcription edge function
+    // Call the transcription edge function (removed user context)
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: audioData,
-        userContext,
         fileType: mimeType,
         originalMimeType: originalMimeType,
         estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`

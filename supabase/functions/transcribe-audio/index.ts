@@ -18,7 +18,7 @@ serve(async (req) => {
     console.log("Transcribe audio function called");
     const requestBody = await req.json();
     
-    const { audioData, userContext, fileType, originalMimeType } = requestBody;
+    const { audioData, fileType, originalMimeType } = requestBody;
     
     if (!audioData) {
       throw new Error('Missing audio data');
@@ -37,12 +37,9 @@ serve(async (req) => {
     const transcription = await transcribeWithWhisper(audioData, fileType);
     console.log("Transcription completed", { transcriptionLength: transcription.length });
     
-    // Step 2: Generate a summary using OpenAI
-    console.log("Starting summary generation with user context:", { 
-      userType: userContext?.userType,
-      field: userContext?.field
-    });
-    const summary = await createSummary(transcription, userContext);
+    // Step 2: Generate a summary using OpenAI with the system prompt from database
+    console.log("Starting summary generation");
+    const summary = await createSummary(transcription);
     console.log("Summary completed", { summaryLength: summary.length });
 
     return new Response(
