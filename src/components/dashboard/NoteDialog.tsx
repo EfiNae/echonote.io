@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { isRTL } from '@/utils/textFormatting';
 import NoteDialogHeader from './notes/NoteDialogHeader';
 import SummaryDisplay from './notes/SummaryDisplay';
-import TranscriptDisplay from './notes/TranscriptDisplay';
 import { Card } from '@/components/ui/card';
 
 interface NoteDialogProps {
@@ -49,7 +48,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       }`}
     >
       <div 
-        className={`bg-gray-50 rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
+        className={`bg-white rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
           isExpanded 
             ? 'max-w-full h-screen rounded-none' 
             : 'max-w-4xl h-[85vh]'
@@ -65,7 +64,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           onClose={onClose}
         />
         
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-hidden p-6">
           <div className={`flex mb-4 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
             <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
@@ -75,11 +74,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           
           <SummaryDisplay 
             summary={note.summary} 
-            isRTL={noteIsRTL} 
-          />
-          
-          <TranscriptDisplay 
-            content={note.content} 
             isRTL={noteIsRTL} 
           />
         </div>

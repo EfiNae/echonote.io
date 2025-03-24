@@ -35,7 +35,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
       
       toast({
         title: "Summary may be incomplete",
-        description: "The AI summary may be incomplete. Full transcript is still available below.",
+        description: "The AI summary may be incomplete. Please check for any missing content.",
         variant: "destructive"
       });
     }
@@ -49,28 +49,9 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
     });
   }, [summary, toast]);
 
-  // Extract markdown headers for better formatting
-  const extractHeaders = (text: string) => {
-    const headerRegex = /^#+\s+(.+)$/gm;
-    let matches = [];
-    let match;
-    
-    while ((match = headerRegex.exec(text)) !== null) {
-      matches.push({
-        fullMatch: match[0],
-        headerText: match[1],
-        index: match.index
-      });
-    }
-    
-    return matches;
-  };
-  
-  const headers = extractHeaders(summary);
-  
   return (
-    <div className={`mb-6`}>
-      <div className="flex justify-between items-center mb-4">
+    <div className="h-full">
+      <div className="flex justify-between items-center mb-2">
         <h4 className={`text-sm font-medium text-gray-700 ${
           isRTL ? 'text-right' : 'text-left'
         }`}>AI Summary</h4>
@@ -88,7 +69,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         <Alert variant="destructive" className="mb-4">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            Summary generation encountered an error. Viewing the full transcript below.
+            Summary generation encountered an error. Please try again.
           </AlertDescription>
         </Alert>
       ) : null}
@@ -97,7 +78,6 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         <Alert variant="default" className="mb-4 text-xs">
           <div className="space-y-1">
             <p>Summary length: {summary.length} characters</p>
-            <p>Headers found: {headers.length}</p>
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
             <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
@@ -105,8 +85,8 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         </Alert>
       )}
       
-      <Card className="overflow-hidden bg-white">
-        <ScrollArea className="h-auto" type="auto">
+      <Card className="w-full h-full overflow-hidden bg-white">
+        <ScrollArea className="h-full" type="auto">
           <div className="p-6">
             <div 
               className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}

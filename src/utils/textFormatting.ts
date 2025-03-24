@@ -37,7 +37,7 @@ export const formatTranscript = (text: string) => {
   return paragraphs;
 };
 
-// Function to format the summary with consistent professional styling
+// Function to format the summary with consistent professional styling like ChatGPT
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   // Log the raw summary for debugging purposes
   console.log("Raw summary before formatting:", {
@@ -54,7 +54,7 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
   ) {
     console.log("Summary appears truncated, adding warning...");
-    summary += "\n\n**הערה: ייתכן שהתקציר הזה אינו שלם. אנא עיין בתמלול המלא מטה.**";
+    summary += "\n\n**הערה: ייתכן שהתקציר הזה אינו שלם. אנא צור תקציר חדש.**";
   }
 
   // Process markdown headers (# Heading1, ## Heading2, etc.)
@@ -131,7 +131,7 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     sections.push(currentSection);
   }
   
-  // Generate HTML with professional, consistent formatting
+  // Generate HTML with ChatGPT-like formatting (based on the reference image)
   let htmlContent = '';
   
   // If RTL, set the direction for the entire content
@@ -147,7 +147,7 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
       if (section.title.startsWith('<h')) {
         htmlContent += section.title;
       } else {
-        htmlContent += `<h3 class="text-lg font-semibold mb-3 mt-5 text-gray-900">${section.title}</h3>`;
+        htmlContent += `<h3 class="text-lg font-bold mb-3 mt-5 text-gray-900">${section.title}</h3>`;
       }
     }
     
@@ -159,9 +159,9 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
-        // Create consistent bullet points with proper alignment and spacing
-        htmlContent += `<li class="flex items-start ${noteIsRTL ? 'flex-row-reverse' : ''}">
-          <span class="text-indigo-600 ${noteIsRTL ? 'ml-2' : 'mr-2'}">•</span>
+        // Create consistent bullet points with proper alignment and spacing - ChatGPT style
+        htmlContent += `<li class="flex ${noteIsRTL ? 'flex-row-reverse text-right' : 'text-left'} items-start">
+          <span class="text-gray-800 flex-shrink-0 ${noteIsRTL ? 'ml-2' : 'mr-2'} mt-1.5">•</span>
           <span class="text-gray-700">${formattedItem}</span>
         </li>`;
       });
