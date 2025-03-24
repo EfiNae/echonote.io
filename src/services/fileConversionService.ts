@@ -51,28 +51,21 @@ export const convertAudioFile = async (
       throw new Error(`Failed during server-side conversion: ${conversionError.message}`);
     }
     
-    if (!conversionData || !conversionData.base64Data) {
+    if (!conversionData) {
       console.error('Invalid response from convert-audio function:', conversionData);
+      throw new Error('Empty response from convert-audio function');
+    }
+    
+    if (!conversionData.base64Data) {
+      console.error('No base64Data in response:', conversionData);
       throw new Error('Invalid response from convert-audio function - no base64Data received');
     }
     
     console.log('Conversion completed successfully:', {
       processedSize: `${(conversionData.base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+      success: conversionData.success,
+      jobId: conversionData.jobId
     });
-    
-    // Clean up the temporary file from storage
-    try {
-      const { error: deleteError } = await supabase
-        .storage
-        .from('temp_audio')
-        .remove([filePath]);
-      
-      if (deleteError) {
-        console.warn('Warning: Could not delete temporary file:', deleteError);
-      }
-    } catch (cleanupError) {
-      console.warn('Warning: Error during file cleanup:', cleanupError);
-    }
     
     return {
       processedBase64: conversionData.base64Data,

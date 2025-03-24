@@ -170,7 +170,10 @@ serve(async (req) => {
         }
         
         const jobResponse = await apiResponse.json();
-        logDebug('CloudConvert job created successfully', { jobId: jobResponse.data.id });
+        logDebug('CloudConvert job created successfully', { 
+          jobId: jobResponse.data.id,
+          tasks: jobResponse.data.tasks.map(t => ({ id: t.id, operation: t.operation }))
+        });
         
         // Find the upload task and get the upload URL
         const uploadTask = jobResponse.data.tasks.find(task => task.operation === 'import/upload');
@@ -241,7 +244,8 @@ serve(async (req) => {
           const statusData = await statusResponse.json();
           logDebug('Job status check', { 
             attempt: attempts,
-            status: statusData.data.status
+            status: statusData.data.status,
+            tasks: statusData.data.tasks.map(t => ({ id: t.id, operation: t.operation, status: t.status }))
           });
           
           if (statusData.data.status === 'finished') {
@@ -252,9 +256,15 @@ serve(async (req) => {
             if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
               jobResult = exportTask.result.files[0].url;
               logDebug('Found download URL', { url: jobResult.substring(0, 30) + '...' });
+            } else {
+              logDebug('Export task complete but no files found', { exportTask });
+              throw new Error('No files found in completed export task');
             }
           } else if (statusData.data.status === 'error') {
-            logDebug('Job failed', { status: statusData.data });
+            logDebug('Job failed', { 
+              status: statusData.data.status,
+              errors: statusData.data.errors || []
+            });
             throw new Error('CloudConvert job failed: ' + JSON.stringify(statusData.data.errors || []));
           }
         }
@@ -269,8 +279,11 @@ serve(async (req) => {
         const convertedFileResponse = await fetch(jobResult);
         
         if (!convertedFileResponse.ok) {
-          logDebug('Error downloading converted file', { status: convertedFileResponse.status });
-          throw new Error(`Failed to download converted file: ${convertedFileResponse.status}`);
+          logDebug('Error downloading converted file', { 
+            status: convertedFileResponse.status,
+            statusText: convertedFileResponse.statusText
+          });
+          throw new Error(`Failed to download converted file: ${convertedFileResponse.status} ${convertedFileResponse.statusText}`);
         }
         
         // Get the file as ArrayBuffer and convert to base64
@@ -281,6 +294,20 @@ serve(async (req) => {
           base64Length: base64Data.length,
           estimatedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
         });
+        
+        // Clean up the temporary file from storage
+        try {
+          const { error: deleteError } = await supabaseAdmin
+            .storage
+            .from('temp_audio')
+            .remove([filePath]);
+          
+          if (deleteError) {
+            console.warn('Warning: Could not delete temporary file:', deleteError);
+          }
+        } catch (cleanupError) {
+          console.warn('Warning: Error during file cleanup:', cleanupError);
+        }
         
         // Return the base64 data
         return new Response(
