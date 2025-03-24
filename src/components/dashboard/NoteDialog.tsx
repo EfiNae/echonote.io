@@ -12,7 +12,7 @@ interface NoteDialogProps {
 
 // Function to detect if text is Hebrew (or RTL)
 const isRTL = (text: string) => {
-  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+  const rtlRegex = /[\u0591-\07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   return rtlRegex.test(text);
 };
 
@@ -74,45 +74,94 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
-  // Function to format the summary with markdown-style formatting and RTL support
+  // Function to format the summary with consistent professional styling
   const formatSummary = (summary: string) => {
-    const formattedSummary = summary
-      .split('\n')
-      .map((line) => {
-        // Determine text direction
-        const dir = isRTL(line) ? 'rtl' : 'ltr';
-        
-        // Format headers
-        if (line.match(/^#+\s/)) {
-          const headerContent = line.replace(/^#+\s/, '');
-          return `<h3 class="text-lg font-semibold mt-4 mb-2 text-gray-900 ${isRTL(headerContent) ? 'text-right' : 'text-left'}" dir="${dir}">${headerContent}</h3>`;
-        }
-        
-        // Format bullet points with enhanced styling and RTL support
-        if (line.match(/^[-*]\s/)) {
-          const bulletContent = line.replace(/^[-*]\s/, '');
-          const formattedContent = bulletContent.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<li class="mb-1 text-gray-700 ${isRTL(bulletContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
-        }
-        
-        // Format numbered lists with enhanced styling and RTL support
-        if (line.match(/^\d+\.\s/)) {
-          const listContent = line.replace(/^\d+\.\s/, '');
-          const formattedContent = listContent.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<li class="mb-1 text-gray-700 ${isRTL(listContent) ? 'mr-4 text-right' : 'ml-4 text-left'}" dir="${dir}">${formattedContent}</li>`;
-        }
-        
-        // Regular paragraphs with RTL support and bold formatting
-        if (line) {
-          const formattedContent = line.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          return `<p class="mb-2 text-gray-700 ${isRTL(line) ? 'text-right' : 'text-left'}" dir="${dir}">${formattedContent}</p>`;
-        }
-        
-        return '';
-      })
-      .join('');
+    // Extract sections (headers and their content)
+    const sections = [];
+    let currentSection = { title: '', items: [] };
+    let inList = false;
 
-    return { __html: formattedSummary };
+    summary.split('\n').forEach(line => {
+      // Trim the line to handle spaces
+      const trimmedLine = line.trim();
+      
+      // Skip empty lines
+      if (!trimmedLine) return;
+      
+      // Detect headers (lines that don't start with bullet points or numbers)
+      if (!trimmedLine.match(/^[-•*]\s|^\d+\.\s/) && 
+          !trimmedLine.match(/^[#]+\s/) && 
+          trimmedLine.length > 3 && 
+          !inList) {
+        
+        // If we already have content in the current section, push it and start a new one
+        if (currentSection.items.length > 0 || currentSection.title) {
+          sections.push({...currentSection});
+        }
+        
+        currentSection = {
+          title: trimmedLine.replace(/[:：]$/, ''), // Remove trailing colon
+          items: []
+        };
+        inList = false;
+      }
+      // Process bullet points or numbered items
+      else if (trimmedLine.match(/^[-•*]\s|^\d+\.\s/) || inList) {
+        inList = true;
+        // Clean up the bullet point format 
+        const cleanedItem = trimmedLine
+          .replace(/^[-•*]\s+/, '') // Remove bullet character and space
+          .replace(/^\d+\.\s+/, ''); // Remove number and period and space
+        
+        if (cleanedItem) {
+          currentSection.items.push(cleanedItem);
+        }
+      }
+      // If no header yet, we'll use this line as an item without a header
+      else if (!currentSection.title && trimmedLine) {
+        currentSection.items.push(trimmedLine);
+      }
+    });
+    
+    // Add the last section if it has content
+    if (currentSection.items.length > 0 || currentSection.title) {
+      sections.push(currentSection);
+    }
+    
+    // Generate HTML with consistent formatting and RTL support
+    let htmlContent = '';
+    
+    sections.forEach(section => {
+      const sectionDir = isRTL(section.title) ? 'rtl' : 'ltr';
+      const textAlign = isRTL(section.title) ? 'text-right' : 'text-left';
+      
+      // Add section title if it exists
+      if (section.title) {
+        htmlContent += `<h3 class="text-lg font-semibold mt-6 mb-3 text-gray-900 ${textAlign}" dir="${sectionDir}">${section.title}</h3>`;
+      }
+      
+      // Add bullet points
+      if (section.items.length > 0) {
+        htmlContent += `<ul class="space-y-2 mb-4">`;
+        
+        section.items.forEach(item => {
+          const itemDir = isRTL(item) ? 'rtl' : 'ltr';
+          const itemAlign = isRTL(item) ? 'text-right' : 'text-left';
+          
+          // Process bold text within items
+          const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
+          
+          htmlContent += `<li class="flex ${itemAlign}" dir="${itemDir}">
+            <span class="text-indigo-600 mt-1 mr-2 rtl:ml-2 rtl:mr-0">•</span>
+            <span class="text-gray-700">${formattedItem}</span>
+          </li>`;
+        });
+        
+        htmlContent += `</ul>`;
+      }
+    });
+    
+    return { __html: htmlContent };
   };
 
   return (

@@ -53,6 +53,19 @@ export async function createSummary(
     const isRTL = rtlLanguages.includes(language);
     const directionInstruction = isRTL ? "Format the text for right-to-left reading." : "";
     
+    // Add formatting instructions for consistent professional appearance
+    const formattingInstructions = `
+Follow these formatting rules strictly:
+1. Organize the summary into distinct sections with clear headers.
+2. Each section should have a descriptive title followed by bullet points.
+3. Use bullet points (•) for all list items.
+4. Keep related information grouped under the same section.
+5. Make sections for different topics or aspects discussed.
+6. Bold important terms or phrases using ** or __ markdown.
+7. Use a hierarchical structure with main points and sub-points where appropriate.
+8. Format is CRITICAL - maintain consistent spacing and indentation.
+`;
+    
     console.log(`Language instructions: ${languageInstruction} ${directionInstruction}`);
     
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -66,11 +79,11 @@ export async function createSummary(
         messages: [
           {
             role: "system",
-            content: `${systemPrompt}\n\n${languageInstruction} ${directionInstruction}`
+            content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}`
           },
           {
             role: "user",
-            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. Organize it in a structured format with bullet points. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nTranscription:\n${transcription}`
+            content: `Please provide a concise summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
           }
         ],
         temperature: 0.5,
