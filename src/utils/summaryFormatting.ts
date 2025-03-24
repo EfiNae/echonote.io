@@ -6,6 +6,36 @@
 import { isRTL } from './rtlDetection';
 
 /**
+ * Processes markdown headers (# Heading1, ## Heading2, etc.) in summary text
+ * @param summary The summary text to process
+ * @returns Processed summary with HTML heading tags
+ */
+const processMarkdownHeaders = (summary: string): string => {
+  return summary.replace(/^(#+)\s+(.*?)$/gm, (match, hashes, content) => {
+    const level = hashes.length;
+    const className = level === 1 ? 'text-xl font-bold mb-3 mt-5' : 
+                     level === 2 ? 'text-lg font-semibold mb-2 mt-4' : 
+                     'text-base font-medium mb-2 mt-3';
+    
+    return `<h${level} class="${className}">${content}</h${level}>`;
+  });
+};
+
+/**
+ * Checks if summary appears to be truncated or incomplete
+ * @param summary The summary text to check
+ * @returns Boolean indicating if summary appears truncated
+ */
+const isSummaryTruncated = (summary: string): boolean => {
+  return (
+    summary.endsWith('...') || 
+    summary.includes('[תקציר לא הושלם בהצלחה') ||
+    /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
+    (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
+  );
+};
+
+/**
  * Creates sections from a summary text by parsing headings and content
  * @param processedSummary Summary text with processed markdown headers
  * @returns Array of sections with titles and bullet points
@@ -78,6 +108,54 @@ const extractSections = (processedSummary: string) => {
 };
 
 /**
+ * Formats an individual item (bullet point) with proper styling
+ * @param item The text content of the item
+ * @param forcedRTL Whether to force RTL styling
+ * @returns Formatted HTML for the item
+ */
+const formatBulletPoint = (item: string, forcedRTL: boolean): string => {
+  // Process bold text within items (using markdown ** or __)
+  const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
+  
+  if (forcedRTL) {
+    // Further improved RTL bullet points with better vertical alignment
+    return `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; flex-direction: row-reverse !important; justify-content: flex-start !important; align-items: center !important; margin-bottom: 0.5rem !important;">
+      <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; flex: 1 !important; text-align: right !important;">
+        <span class="text-gray-700 leading-relaxed" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
+      </div>
+      <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 0 !important; margin-right: 8px !important; margin-top: 0 !important; line-height: 1.5 !important;">
+        <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+      </div>
+    </li>`;
+  } else {
+    // LTR bullet points (standard left alignment)
+    return `<li class="flex text-left items-center">
+      <div class="flex-shrink-0 mr-2">
+        <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+      </div>
+      <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
+    </li>`;
+  }
+};
+
+/**
+ * Formats a section title with proper styling
+ * @param title The section title
+ * @param forcedRTL Whether to force RTL styling
+ * @returns Formatted HTML for the section title
+ */
+const formatSectionTitle = (title: string, forcedRTL: boolean): string => {
+  // If title is already an HTML heading, return as is
+  if (title.startsWith('<h')) {
+    return title;
+  } else {
+    const titleAlignment = forcedRTL ? 'text-right' : 'text-left';
+    const rtlStyle = forcedRTL ? 'style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;"' : '';
+    return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}" ${rtlStyle}>${title}</h3>`;
+  }
+};
+
+/**
  * Generates HTML for a section, handling RTL styling if needed
  * @param section The section object with title and items
  * @param forcedRTL Whether to force RTL styling
@@ -88,14 +166,7 @@ const generateSectionHtml = (section: { title: string; items: string[] }, forced
   
   // Add section title with proper styling and text direction
   if (section.title) {
-    // Check if the title is already an HTML heading
-    if (section.title.startsWith('<h')) {
-      html += section.title;
-    } else {
-      const titleAlignment = forcedRTL ? 'text-right' : 'text-left';
-      const rtlStyle = forcedRTL ? 'style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;"' : '';
-      html += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}" ${rtlStyle}>${section.title}</h3>`;
-    }
+    html += formatSectionTitle(section.title, forcedRTL);
   }
   
   // Add bullet points with proper RTL/LTR alignment
@@ -105,35 +176,50 @@ const generateSectionHtml = (section: { title: string; items: string[] }, forced
     html += `<ul class="space-y-3 mb-6 ${forcedRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}" ${rtlListStyle}>`;
     
     section.items.forEach(item => {
-      // Process bold text within items (using markdown ** or __)
-      const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-      
-      // Create bullet points with proper RTL/LTR alignment
-      if (forcedRTL) {
-        // Further improved RTL bullet points with better vertical alignment
-        html += `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; flex-direction: row-reverse !important; justify-content: flex-start !important; align-items: center !important; margin-bottom: 0.5rem !important;">
-          <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; flex: 1 !important; text-align: right !important;">
-            <span class="text-gray-700 leading-relaxed" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
-          </div>
-          <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 0 !important; margin-right: 8px !important; margin-top: 0 !important; line-height: 1.5 !important;">
-            <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-          </div>
-        </li>`;
-      } else {
-        // LTR bullet points (standard left alignment)
-        html += `<li class="flex text-left items-center">
-          <div class="flex-shrink-0 mr-2">
-            <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-          </div>
-          <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
-        </li>`;
-      }
+      html += formatBulletPoint(item, forcedRTL);
     });
     
     html += `</ul>`;
   }
   
   return html;
+};
+
+/**
+ * Generates the container element with proper RTL/LTR attributes
+ * @param content The HTML content to wrap
+ * @param forcedRTL Whether to force RTL styling
+ * @returns HTML string with proper container
+ */
+const wrapContentWithContainer = (content: string, forcedRTL: boolean): string => {
+  // Force RTL for Hebrew content - IMPORTANT: always set this class for RTL content
+  const rtlClass = forcedRTL ? 'rtl-summary' : '';
+  
+  // Create the main container with proper direction attributes and stronger RTL enforcement
+  let html = `<div dir="${forcedRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${forcedRTL ? 'direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;' : ''}">`;
+  
+  html += content;
+  html += `</div>`;
+  
+  return html;
+};
+
+/**
+ * Determines if RTL mode should be enforced based on content and metadata
+ * @param summary The summary text to analyze
+ * @param noteIsRTL Flag indicating if the note is marked as RTL
+ * @returns Boolean indicating if RTL mode should be forced
+ */
+const shouldUseRTLMode = (summary: string, noteIsRTL: boolean): boolean => {
+  // Force RTL mode if we detect Hebrew characters, regardless of the passed parameter
+  const summaryHasRTL = isRTL(summary);
+  const forcedRTL = summaryHasRTL || noteIsRTL;
+  
+  if (summaryHasRTL && !noteIsRTL) {
+    console.log('FORCING RTL MODE based on content detection');
+  }
+  
+  return forcedRTL;
 };
 
 /**
@@ -145,51 +231,28 @@ const generateSectionHtml = (section: { title: string; items: string[] }, forced
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   console.log('Formatting summary with RTL mode:', noteIsRTL, 'for summary starting with:', summary.substring(0, 50));
   
-  // Force RTL mode if we detect Hebrew characters, regardless of the passed parameter
-  const forcedRTL = noteIsRTL || isRTL(summary);
-  if (forcedRTL && !noteIsRTL) {
-    console.log('FORCING RTL MODE based on content detection');
-  }
+  // Determine if RTL mode should be forced
+  const forcedRTL = shouldUseRTLMode(summary, noteIsRTL);
   
-  // Check if summary appears truncated
-  if (
-    summary.endsWith('...') || 
-    summary.includes('[תקציר לא הושלם בהצלחה') ||
-    /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
-    (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
-  ) {
+  // Check if summary appears truncated and append a note if needed
+  if (isSummaryTruncated(summary)) {
     summary += "\n\n**Note: This summary may be incomplete. Please generate a new summary if needed.**";
   }
 
-  // Process markdown headers (# Heading1, ## Heading2, etc.)
-  let processedSummary = summary.replace(/^(#+)\s+(.*?)$/gm, (match, hashes, content) => {
-    const level = hashes.length;
-    const className = level === 1 ? 'text-xl font-bold mb-3 mt-5' : 
-                     level === 2 ? 'text-lg font-semibold mb-2 mt-4' : 
-                     'text-base font-medium mb-2 mt-3';
-    
-    return `<h${level} class="${className}">${content}</h${level}>`;
-  });
+  // Process markdown headers
+  let processedSummary = processMarkdownHeaders(summary);
 
   // Extract sections (headers and their content)
   const sections = extractSections(processedSummary);
   
   // Generate HTML with proper RTL/LTR formatting
-  let htmlContent = '';
-  
-  // Force RTL for Hebrew content - IMPORTANT: always set this class for RTL content
-  // Use the enhanced detection instead of relying on the passed parameter
-  const rtlClass = forcedRTL ? 'rtl-summary' : '';
-  
-  // Create the main container with proper direction attributes and stronger RTL enforcement
-  htmlContent += `<div dir="${forcedRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${forcedRTL ? 'direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;' : ''}">`;
-  
-  // Generate HTML for each section
+  let sectionsHtml = '';
   sections.forEach(section => {
-    htmlContent += generateSectionHtml(section, forcedRTL);
+    sectionsHtml += generateSectionHtml(section, forcedRTL);
   });
   
-  htmlContent += `</div>`;
+  // Wrap the content with the proper container
+  const htmlContent = wrapContentWithContainer(sectionsHtml, forcedRTL);
   
   return { __html: htmlContent };
 };
