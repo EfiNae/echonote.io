@@ -162,9 +162,8 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
         title: updatedTitle,
         summary: updatedContent,
         is_rtl: shouldBeRTL,
-        language: shouldBeRTL ? 'he' : (note.language || 'en'),
-        // Add a flag indicating the note was manually edited
-        edited: wasManuallyEdited
+        language: shouldBeRTL ? 'he' : (note.language || 'en')
+        // Remove the 'edited' property that doesn't exist in the database
       });
       
       setHasChanges(false);

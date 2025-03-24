@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import EditableContent from './EditableContent';
+import { isSummaryTruncated } from '@/utils/summaryProcessing';
 
 interface SummaryDisplayProps {
   summary: string;
@@ -49,38 +50,14 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     
     // Enhanced detection for incomplete summaries with improved logic
     if (!summaryWasEdited) {
-      // More precise checks for incomplete summary detection
-      const hebrewPunctuation = ['׃', '־', '׀', '.', '!', '?', ':', ';']; // Common Hebrew punctuation
-      const endsWithProperPunctuation = hebrewPunctuation.some(punct => summary.endsWith(punct));
-      
-      // Check for HTML formatting (likely an edited summary)
-      const hasHtmlFormatting = /<\/?[^>]+(>|$)/g.test(summary);
-      
-      // Detect if the summary ends with a Markdown header
-      const endsWithHeader = /\*\*[\w\s\u0590-\u05FF]+\*\*\s*$/.test(summary);
-      
-      // Check for other indicators of incompleteness
-      const explicitly_marked_incomplete = summary.includes('[תקציר לא הושלם בהצלחה') || 
-                                          summary.includes('incomplete summary') ||
-                                          summary.endsWith('...');
-      
-      // Check for abrupt ending without any punctuation (for longer summaries only)
-      const abrupt_ending = !endsWithProperPunctuation && 
-                           !endsWithHeader && 
-                           !hasHtmlFormatting && 
-                           summary.length > 100;
-      
-      const seemsTruncated = explicitly_marked_incomplete || abrupt_ending;
+      // Use the utility function to check if summary appears truncated
+      const seemsTruncated = isSummaryTruncated(summary);
       
       // Logging for debugging
       console.log("Summary completeness check:", {
         summaryLength: summary.length,
         lastFewChars: summary.slice(-20),
-        endsWithProperPunctuation,
-        hasHtmlFormatting,
-        endsWithHeader,
-        explicitly_marked_incomplete,
-        abrupt_ending,
+        hasHtmlFormatting: /<\/?[^>]+(>|$)/g.test(summary),
         seemsTruncated,
         summaryWasEdited
       });
