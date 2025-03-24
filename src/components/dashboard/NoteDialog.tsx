@@ -1,7 +1,10 @@
 
 import { Note } from '@/types/notes';
-import { X, Edit, Trash2, Maximize2, Minimize2, ChevronDown, ChevronUp } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { isRTL } from '@/utils/textFormatting';
+import NoteDialogHeader from './notes/NoteDialogHeader';
+import SummaryDisplay from './notes/SummaryDisplay';
+import TranscriptDisplay from './notes/TranscriptDisplay';
 
 interface NoteDialogProps {
   note: Note;
@@ -10,57 +13,11 @@ interface NoteDialogProps {
   onDelete: (noteId: string) => void;
 }
 
-// Function to detect if text is Hebrew (or RTL)
-const isRTL = (text: string) => {
-  // Fixed regex with proper character ranges and no octal escapes
-  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
-  return rtlRegex.test(text);
-};
-
-// Function to format transcript into paragraphs
-const formatTranscript = (text: string) => {
-  // Split by sentences, add periods if missing
-  const sentences = text.split(/(?<=[.!?])\s+/);
-  
-  // Group sentences into paragraphs (roughly 3-5 sentences per paragraph)
-  const paragraphs = [];
-  let currentParagraph = '';
-  
-  sentences.forEach((sentence, index) => {
-    // Add period if sentence doesn't end with punctuation
-    const cleanedSentence = sentence.trim();
-    const formattedSentence = /[.!?]$/.test(cleanedSentence) ? cleanedSentence : `${cleanedSentence}.`;
-    
-    currentParagraph += formattedSentence + ' ';
-    
-    // Start a new paragraph after every ~3-5 sentences or on speaker change
-    if ((index + 1) % 4 === 0 || /^[A-Z][A-Z\s]+:/.test(sentences[index + 1] || '')) {
-      paragraphs.push(currentParagraph.trim());
-      currentParagraph = '';
-    }
-  });
-  
-  // Add the last paragraph if not empty
-  if (currentParagraph.trim()) {
-    paragraphs.push(currentParagraph.trim());
-  }
-  
-  return paragraphs;
-};
-
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [contentHeight, setContentHeight] = useState('90vh');
-  const [showFullTranscript, setShowFullTranscript] = useState(false);
   const noteIsRTL = note.is_rtl || isRTL(note.title);
   
-  // Format the transcript into paragraphs
-  const formattedTranscriptParagraphs = formatTranscript(note.content);
-  
-  // Get preview paragraphs (first 2 paragraphs or ~250 words)
-  const previewParagraphs = formattedTranscriptParagraphs.slice(0, 2);
-  const hasMoreContent = formattedTranscriptParagraphs.length > 2;
-
   useEffect(() => {
     if (isExpanded) {
       setContentHeight('100vh');
@@ -75,96 +32,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
-  // Function to format the summary with consistent professional styling
-  const formatSummary = (summary: string) => {
-    // Extract sections (headers and their content)
-    const sections = [];
-    let currentSection = { title: '', items: [] };
-    
-    // Split by lines and process each line
-    summary.split('\n').forEach(line => {
-      const trimmedLine = line.trim();
-      
-      // Skip empty lines
-      if (!trimmedLine) return;
-      
-      // Check if the line is a section header (not a bullet point)
-      if (!trimmedLine.match(/^[-•*]\s|^\d+\.\s/) && 
-          !trimmedLine.match(/^[#]+\s/) && 
-          trimmedLine.length > 3) {
-        
-        // If we already have content in the current section, push it and start a new one
-        if (currentSection.items.length > 0 || currentSection.title) {
-          sections.push({...currentSection});
-        }
-        
-        // Set the new section title
-        currentSection = {
-          title: trimmedLine.replace(/[:：]$/, ''), // Remove trailing colon
-          items: []
-        };
-      }
-      // Process bullet points
-      else if (trimmedLine.match(/^[-•*]\s|^\d+\.\s/)) {
-        // Clean up the bullet point format
-        const cleanedItem = trimmedLine
-          .replace(/^[-•*]\s+/, '') // Remove bullet character and space
-          .replace(/^\d+\.\s+/, ''); // Remove number and period and space
-        
-        if (cleanedItem) {
-          currentSection.items.push(cleanedItem);
-        }
-      }
-      // If no header yet, treat as item without a header
-      else if (!currentSection.title && trimmedLine) {
-        currentSection.items.push(trimmedLine);
-      }
-    });
-    
-    // Add the last section if it has content
-    if (currentSection.items.length > 0 || currentSection.title) {
-      sections.push(currentSection);
-    }
-    
-    // Generate HTML with professional, consistent formatting
-    let htmlContent = '';
-    
-    // If RTL, set the direction for the entire content
-    const mainDir = noteIsRTL ? 'rtl' : 'ltr';
-    const mainAlign = noteIsRTL ? 'text-right' : 'text-left';
-    
-    htmlContent += `<div dir="${mainDir}" class="${mainAlign}">`;
-    
-    sections.forEach(section => {
-      // Add section title with proper styling and text direction
-      if (section.title) {
-        htmlContent += `<h3 class="text-lg font-semibold mb-4 mt-6 text-gray-900">${section.title}</h3>`;
-      }
-      
-      // Add bullet points
-      if (section.items.length > 0) {
-        htmlContent += `<ul class="space-y-3 mb-6">`;
-        
-        section.items.forEach(item => {
-          // Process bold text within items (using markdown ** or __)
-          const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
-          
-          // Create consistent bullet points with proper alignment and spacing
-          htmlContent += `<li class="flex items-start">
-            <span class="text-indigo-600 mr-2">•</span>
-            <span class="text-gray-700">${formattedItem}</span>
-          </li>`;
-        });
-        
-        htmlContent += `</ul>`;
-      }
-    });
-    
-    htmlContent += `</div>`;
-    
-    return { __html: htmlContent };
-  };
-
   return (
     <div 
       className={`fixed inset-0 bg-black/40 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
@@ -178,50 +45,15 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             : 'max-w-4xl max-h-[90vh]'
         }`}
       >
-        <div className={`flex justify-between items-center p-5 border-b bg-white sticky top-0 z-10 ${
-          noteIsRTL ? 'flex-row-reverse' : 'flex-row'
-        }`}>
-          <div className="flex items-center">
-            <h3 className={`font-semibold text-xl text-gray-800 ${
-              noteIsRTL ? 'text-right' : 'text-left'
-            }`} dir={noteIsRTL ? 'rtl' : 'ltr'}>
-              {note.title}
-            </h3>
-          </div>
-          <div className={`flex items-center space-x-2 ${
-            noteIsRTL ? 'flex-row-reverse space-x-reverse' : ''
-          }`}>
-            <button className="p-2 text-gray-500 hover:text-indigo-600 transition-colors rounded-lg hover:bg-gray-100">
-              <Edit size={18} />
-            </button>
-            <button 
-              className="p-2 text-gray-500 hover:text-amber-500 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onPin(note.id, note.pinned)}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </button>
-            <button 
-              className="p-2 text-gray-500 hover:text-red-600 transition-colors rounded-lg hover:bg-gray-100"
-              onClick={() => onDelete(note.id)}
-            >
-              <Trash2 size={18} />
-            </button>
-            <button
-              onClick={() => setIsExpanded(!isExpanded)}
-              className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100"
-            >
-              {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
-            </button>
-            <button 
-              onClick={onClose}
-              className="p-2 text-gray-500 hover:text-gray-700 transition-colors rounded-lg hover:bg-gray-100 ml-2"
-            >
-              <X size={20} />
-            </button>
-          </div>
-        </div>
+        <NoteDialogHeader 
+          title={note.title}
+          isRTL={noteIsRTL}
+          isExpanded={isExpanded}
+          onPin={() => onPin(note.id, note.pinned)}
+          onDelete={() => onDelete(note.id)}
+          onToggleExpand={() => setIsExpanded(!isExpanded)}
+          onClose={onClose}
+        />
         
         <div className="flex-1 overflow-y-auto p-6">
           <div className={`flex mb-4 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
@@ -231,54 +63,15 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
             </div>
           </div>
           
-          <div className={`bg-gray-50 p-6 rounded-lg mb-6`}>
-            <h4 className={`text-sm font-medium text-gray-700 mb-4 ${
-              noteIsRTL ? 'text-right' : 'text-left'
-            }`}>AI Summary</h4>
-            <div 
-              className="prose max-w-none text-gray-600"
-              dangerouslySetInnerHTML={formatSummary(note.summary)}
-            />
-          </div>
+          <SummaryDisplay 
+            summary={note.summary} 
+            isRTL={noteIsRTL} 
+          />
           
-          <div className={`mt-6 ${
-            noteIsRTL ? 'text-right' : 'text-left'
-          }`}>
-            <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
-            
-            {/* Transcript preview */}
-            <div 
-              className={`bg-white border border-gray-100 rounded-lg p-4 ${
-                noteIsRTL ? 'text-right' : 'text-left'
-              }`}
-              dir={noteIsRTL ? 'rtl' : 'ltr'}
-            >
-              {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
-                <p key={index} className="mb-4 text-gray-700 leading-relaxed last:mb-1">
-                  {paragraph}
-                </p>
-              ))}
-              
-              {hasMoreContent && (
-                <button
-                  onClick={() => setShowFullTranscript(!showFullTranscript)}
-                  className="flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors"
-                >
-                  {showFullTranscript ? (
-                    <>
-                      <span>Show less</span>
-                      <ChevronUp size={16} className="ml-1" />
-                    </>
-                  ) : (
-                    <>
-                      <span>Show more</span>
-                      <ChevronDown size={16} className="ml-1" />
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-          </div>
+          <TranscriptDisplay 
+            content={note.content} 
+            isRTL={noteIsRTL} 
+          />
         </div>
       </div>
     </div>
