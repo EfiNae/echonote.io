@@ -1,7 +1,7 @@
 
 /* Text selection formatting toolbar styles */
 .text-selection-toolbar {
-  position: absolute; /* Changed from fixed to absolute for better positioning */
+  position: absolute; /* Absolute positioning for proper placement */
   display: flex;
   align-items: center;
   background-color: rgba(45, 45, 45, 0.85); /* Semi-transparent background */

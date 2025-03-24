@@ -11,100 +11,86 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const toolbarRef = useRef<HTMLDivElement>(null);
 
+  // Update toolbar position based on current selection
+  const updateToolbarPosition = () => {
+    const selection = window.getSelection();
+    
+    if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      setVisible(false);
+      return;
+    }
+
+    const selectedText = selection.toString().trim();
+    if (selectedText === '') {
+      setVisible(false);
+      return;
+    }
+
+    // Check if selection is within our container
+    let node = selection.anchorNode;
+    let isWithinContainer = false;
+    
+    while (node) {
+      if (node === containerRef.current) {
+        isWithinContainer = true;
+        break;
+      }
+      node = node.parentNode;
+    }
+
+    if (!isWithinContainer) {
+      setVisible(false);
+      return;
+    }
+
+    const range = selection.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    
+    // Only show if we have actual selection with dimensions
+    if (rect.width === 0 && rect.height === 0) {
+      setVisible(false);
+      return;
+    }
+    
+    // Position the toolbar directly below the selection, like ChatGPT Canvas
+    const top = rect.bottom + window.scrollY;
+    const left = rect.left + (rect.width / 2) + window.scrollX;
+    
+    setPosition({ top, left });
+    setVisible(true);
+  };
+
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    // Initial check for any existing selection when component mounts
+    updateToolbarPosition();
 
-    // Handle selection change and position toolbar
+    // Event listeners for selection changes and user interactions
     const handleSelectionChange = () => {
-      const selection = window.getSelection();
-      
-      // Only show toolbar if there's text selected within our container
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
-        setVisible(false);
-        return;
-      }
-
-      // Make sure the selection has actual content
-      const selectedText = selection.toString().trim();
-      if (selectedText === '') {
-        setVisible(false);
-        return;
-      }
-
-      // Check if selection is within our container
-      let node = selection.anchorNode;
-      let isWithinContainer = false;
-      
-      while (node) {
-        if (node === container) {
-          isWithinContainer = true;
-          break;
-        }
-        node = node.parentNode;
-      }
-
-      if (!isWithinContainer) {
-        setVisible(false);
-        return;
-      }
-
-      const range = selection.getRangeAt(0);
-      const rect = range.getBoundingClientRect();
-      
-      // Only show if we have actual selection with dimensions
-      if (rect.width === 0 && rect.height === 0) {
-        setVisible(false);
-        return;
-      }
-      
-      // Position the toolbar directly below the selection, more like the ChatGPT Canvas example
-      setPosition({
-        top: rect.bottom + window.scrollY, // Position directly below selection
-        left: rect.left + window.scrollX + (rect.width / 2) // Center horizontally
-      });
-      
-      setVisible(true);
+      updateToolbarPosition();
     };
 
-    // Hide toolbar when clicking outside or on deselection
+    // Hide toolbar when clicking outside
     const handleClickOutside = (e: MouseEvent) => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
         setVisible(false);
       }
     };
 
-    // Handle window scroll to reposition toolbar
-    const handleScroll = () => {
-      if (visible) {
-        const selection = window.getSelection();
-        if (selection && !selection.isCollapsed && selection.rangeCount > 0) {
-          const range = selection.getRangeAt(0);
-          const rect = range.getBoundingClientRect();
-          
-          setPosition({
-            top: rect.bottom + window.scrollY,
-            left: rect.left + window.scrollX + (rect.width / 2)
-          });
-        }
-      }
-    };
-
-    // Listen for both mouseup and selectionchange, as they happen in different scenarios
+    // Listen for selection changes, mouse actions, scroll and resize
     document.addEventListener("selectionchange", handleSelectionChange);
     document.addEventListener("mouseup", handleSelectionChange);
     document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleSelectionChange);
+    window.addEventListener("scroll", updateToolbarPosition, { passive: true });
+    window.addEventListener("resize", updateToolbarPosition);
     
     return () => {
       document.removeEventListener("selectionchange", handleSelectionChange);
       document.removeEventListener("mouseup", handleSelectionChange);
       document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleSelectionChange);
+      window.removeEventListener("scroll", updateToolbarPosition);
+      window.removeEventListener("resize", updateToolbarPosition);
     };
-  }, [containerRef, visible]);
+  }, [containerRef]);
 
   const applyBold = () => {
     document.execCommand("bold", false);
