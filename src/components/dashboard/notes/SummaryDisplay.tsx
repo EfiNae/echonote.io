@@ -20,6 +20,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   // ALWAYS check content directly for RTL, don't just rely on props
   const [isRTL, setIsRTL] = useState(initialIsRTL);
   const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary, initialIsRTL));
+  const [summaryMayBeIncomplete, setSummaryMayBeIncomplete] = useState(false);
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
@@ -60,11 +61,16 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         endsWithPunctuation: summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')
       });
       
+      // Set the state for UI only, don't modify content
+      setSummaryMayBeIncomplete(true);
+      
       toast({
         title: "Summary may be incomplete",
         description: "The AI summary may be incomplete. Please check for any missing content.",
         variant: "destructive"
       });
+    } else {
+      setSummaryMayBeIncomplete(false);
     }
   }, [summary, initialIsRTL, toast]);
 
@@ -75,6 +81,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   const handleContentChange = (newContent: string) => {
     console.log("Content updated:", newContent.substring(0, 30) + "...");
     if (onChange) {
+      // IMPORTANT: Pass ONLY the text content, not HTML
       onChange(newContent);
     }
   };
@@ -96,11 +103,12 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         </button>
       </div>
       
-      {summary.includes('[תקציר לא הושלם בהצלחה') && (
+      {/* Show UI warning only, don't inject into content */}
+      {(summary.includes('[תקציר לא הושלם בהצלחה') || summaryMayBeIncomplete) && (
         <Alert variant="destructive" className="mb-4">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
-            Summary generation encountered an error. Please try again.
+            Summary may be incomplete. Please check for any missing content.
           </AlertDescription>
         </Alert>
       )}

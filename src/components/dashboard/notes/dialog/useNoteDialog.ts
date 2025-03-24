@@ -30,7 +30,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
       titleHasRTL,
       summaryHasRTL,
       isRtlProp: note.is_rtl,
-      summaryFirstChars: note.summary.substring(0, 30)
+      summaryFirstChars: note.summary?.substring(0, 30)
     });
     
     setNoteIsRTL(shouldBeRTL);
@@ -129,6 +129,8 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
   };
 
   const handleContentChange = (content: string) => {
+    // Save the clean text content, not HTML
+    console.log("Saving content in dialog:", content.substring(0, 30));
     setUpdatedContent(content);
     setHasChanges(true);
   };
@@ -137,11 +139,23 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
     if (!hasChanges) return;
     
     try {
+      console.log("Saving note changes:", {
+        title: updatedTitle,
+        summary: updatedContent.substring(0, 30) + "...",
+        hasHTML: updatedContent.includes("<div") || updatedContent.includes("<p"),
+        length: updatedContent.length
+      });
+      
       await updateNote(note.id, {
         title: updatedTitle,
         summary: updatedContent
       });
       setHasChanges(false);
+      
+      toast({
+        title: "Changes saved",
+        description: "Your note has been updated",
+      });
       
       console.log('Note changes saved successfully');
     } catch (error) {

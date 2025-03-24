@@ -13,6 +13,9 @@ interface NoteCardProps {
 const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCardProps) => {
   const isPinned = variant === 'pinned';
   
+  // Strip HTML tags from summary for display in card
+  const cleanSummary = note.summary?.replace(/<\/?[^>]+(>|$)/g, "") || "";
+  
   return (
     <div 
       className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 ${
@@ -46,7 +49,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           )}
         </p>
         
-        <p className="text-sm text-gray-700 line-clamp-4 flex-1">{note.summary}</p>
+        <p className="text-sm text-gray-700 line-clamp-4 flex-1">{cleanSummary}</p>
         
         {!isPinned && (
           <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100">

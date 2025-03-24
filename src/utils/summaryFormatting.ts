@@ -55,13 +55,12 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   // Determine if RTL mode should be forced
   const forcedRTL = shouldUseRTLMode(summary, noteIsRTL);
   
-  // Check if summary appears truncated and append a note if needed
-  if (isSummaryTruncated(summary)) {
-    summary += "\n\n**Note: This summary may be incomplete. Please generate a new summary if needed.**";
-  }
-
+  // Strip out any embedded HTML tags before processing
+  // This ensures we don't have HTML within HTML when saving/loading
+  const cleanedSummary = summary.replace(/<\/?[^>]+(>|$)/g, "");
+  
   // Process markdown headers
-  let processedSummary = processMarkdownHeaders(summary);
+  let processedSummary = processMarkdownHeaders(cleanedSummary);
 
   // Extract sections (headers and their content)
   const sections = extractSections(processedSummary);

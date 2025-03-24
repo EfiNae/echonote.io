@@ -14,7 +14,9 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   
   const handleContentChange = () => {
     if (contentRef.current && onChange) {
-      onChange(contentRef.current.innerHTML);
+      // Get only the text content, not the HTML
+      const textContent = contentRef.current.innerText;
+      onChange(textContent);
     }
   };
 
