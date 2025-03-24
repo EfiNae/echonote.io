@@ -115,9 +115,6 @@ serve(async (req) => {
           contentType: fileData.type
         });
         
-        // Use the Signed URL approach exclusively - no direct API calls
-        logDebug('Using CloudConvert Signed URL approach only');
-        
         // Convert job parameters to JSON string
         const jobParametersStr = JSON.stringify(jobParameters);
         
@@ -158,28 +155,28 @@ serve(async (req) => {
           url: signedUrl.substring(0, 100) + '...'
         });
         
-        // Now we need to manually upload the file using the signed URL
-        // This simulates what the browser would do
+        // First fetch the signed URL to get the upload form
+        logDebug('Fetching CloudConvert form page from signed URL');
+        const formPageResponse = await fetch(signedUrl);
         
-        // First fetch the URL to get the upload form data
-        logDebug('Fetching upload form from signed URL');
-        const signedUrlResponse = await fetch(signedUrl);
-        
-        if (!signedUrlResponse.ok) {
+        if (!formPageResponse.ok) {
           logDebug('Error fetching from signed URL', { 
-            status: signedUrlResponse.status,
-            statusText: signedUrlResponse.statusText
+            status: formPageResponse.status,
+            statusText: formPageResponse.statusText
           });
-          throw new Error(`Failed to fetch from signed URL: ${signedUrlResponse.status} ${signedUrlResponse.statusText}`);
+          throw new Error(`Failed to fetch from signed URL: ${formPageResponse.status} ${formPageResponse.statusText}`);
         }
         
-        // We need to extract the form data from the HTML response
-        const htmlText = await signedUrlResponse.text();
+        // Extract form data from HTML response
+        const htmlText = await formPageResponse.text();
+        logDebug('Received HTML form page', { length: htmlText.length });
         
         // Extract form action URL using regex
-        const formActionMatch = htmlText.match(/form action="([^"]+)"/);
+        const formActionMatch = htmlText.match(/form[^>]*action="([^"]+)"/);
         if (!formActionMatch || !formActionMatch[1]) {
-          logDebug('Could not find form action URL in HTML response');
+          logDebug('Could not find form action URL in HTML response', { 
+            htmlExcerpt: htmlText.substring(0, 200) + '...'
+          });
           throw new Error('Could not extract upload form URL from CloudConvert response');
         }
         
@@ -188,7 +185,7 @@ serve(async (req) => {
         
         // Extract form fields using regex
         const formDataFields: Record<string, string> = {};
-        const inputRegex = /<input[^>]*name="([^"]+)"[^>]*value="([^"]+)"[^>]*>/g;
+        const inputRegex = /<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"[^>]*>/g;
         let match;
         
         while ((match = inputRegex.exec(htmlText)) !== null) {
@@ -229,11 +226,17 @@ serve(async (req) => {
         });
         
         if (!uploadResponse.ok) {
-          const errorText = await uploadResponse.text();
+          let errorText = '';
+          try {
+            errorText = await uploadResponse.text();
+          } catch (e) {
+            errorText = 'Could not read error response';
+          }
+          
           logDebug('Error uploading file to CloudConvert', { 
             status: uploadResponse.status,
             statusText: uploadResponse.statusText,
-            body: errorText
+            errorText: errorText
           });
           throw new Error(`File upload to CloudConvert failed: ${uploadResponse.status} ${uploadResponse.statusText}`);
         }
@@ -243,7 +246,7 @@ serve(async (req) => {
         logDebug('Upload successful, redirected to result page', { resultPageUrl });
         
         // Wait for the conversion to complete - poll the result page periodically
-        logDebug('Waiting for conversion to complete');
+        logDebug('Waiting for conversion to complete, polling result page');
         let convertedFileUrl = null;
         let attempts = 0;
         const MAX_ATTEMPTS = 30;
@@ -264,6 +267,10 @@ serve(async (req) => {
           }
           
           const resultPageHtml = await resultPageResponse.text();
+          logDebug('Retrieved result page', { 
+            attempt: attempts,
+            htmlLength: resultPageHtml.length
+          });
           
           // Look for download link in the result page
           const downloadLinkMatch = resultPageHtml.match(/href="(https:\/\/storage\.cloudconvert\.com\/[^"]+)"/);
@@ -271,21 +278,35 @@ serve(async (req) => {
           if (downloadLinkMatch && downloadLinkMatch[1]) {
             convertedFileUrl = downloadLinkMatch[1];
             logDebug('Found download URL on result page', { 
-              url: convertedFileUrl.substring(0, 30) + '...',
+              url: convertedFileUrl,
               attempt: attempts
             });
+            break;
           } else {
+            // Check for an alternative download button format
+            const altDownloadMatch = resultPageHtml.match(/data-url="(https:\/\/storage\.cloudconvert\.com\/[^"]+)"/);
+            if (altDownloadMatch && altDownloadMatch[1]) {
+              convertedFileUrl = altDownloadMatch[1];
+              logDebug('Found alternative download URL format', { 
+                url: convertedFileUrl,
+                attempt: attempts
+              });
+              break;
+            }
+            
             logDebug('No download URL found yet, will retry', { attempt: attempts });
           }
         }
         
         if (!convertedFileUrl) {
-          logDebug('Max attempts reached without finding download URL');
+          logDebug('Max attempts reached without finding download URL', {
+            htmlExcerpt: resultPageHtml ? resultPageHtml.substring(0, 500) : 'No result page HTML'
+          });
           throw new Error('Could not find download URL after maximum attempts');
         }
         
         // Download the converted file
-        logDebug('Downloading converted file', { url: convertedFileUrl.substring(0, 30) + '...' });
+        logDebug('Downloading converted file', { url: convertedFileUrl });
         const convertedFileResponse = await fetch(convertedFileUrl);
         
         if (!convertedFileResponse.ok) {

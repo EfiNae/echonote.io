@@ -35,8 +35,8 @@ export const convertAudioFile = async (
     
     console.log('File uploaded successfully to Supabase Storage:', filePath);
     
-    // Step 2: Call the convert-audio function with the storage file path - ONLY using Signed URL approach
-    console.log('Requesting conversion via convert-audio function using Signed URL approach exclusively');
+    // Step 2: Call the convert-audio function with the storage file path
+    console.log('Requesting server-side file conversion via convert-audio function');
     const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
       body: {
         filePath: filePath,
@@ -51,17 +51,27 @@ export const convertAudioFile = async (
       throw new Error(`Failed during server-side conversion: ${conversionError.message}`);
     }
     
+    console.log('Received response from convert-audio function:', {
+      success: conversionData?.success,
+      hasData: Boolean(conversionData?.base64Data),
+      dataLength: conversionData?.base64Data?.length
+    });
+    
     if (!conversionData) {
       console.error('Invalid response from convert-audio function:', conversionData);
       throw new Error('Empty response from convert-audio function');
     }
     
     if (!conversionData.base64Data) {
-      console.error('No base64Data in response:', conversionData);
+      console.error('No base64Data in response:', {
+        keys: Object.keys(conversionData),
+        error: conversionData.error,
+        message: conversionData.message
+      });
       throw new Error('Invalid response from convert-audio function - no base64Data received');
     }
     
-    console.log('Conversion completed successfully using Signed URL approach:', {
+    console.log('Conversion completed successfully:', {
       processedSize: `${(conversionData.base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
       success: conversionData.success,
       jobId: conversionData.jobId
