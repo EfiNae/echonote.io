@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { SharedNoteDebugInfo } from '@/types/sharedNote';
@@ -18,29 +17,31 @@ export async function fetchSharedNote(token: string): Promise<{
   };
 
   try {
-    // First, get the note_id from shared_notes using the token
-    const { data: sharedData, error: sharedError } = await supabase
-      .from('shared_notes')
-      .select('note_id, expires_at')
+    console.log("[SHARE DEBUG] Fetching shared note with token:", token);
+    
+    // Use the public_shared_notes_view to avoid RLS recursion issues
+    const { data, error } = await supabase
+      .from('public_shared_notes_view')
+      .select('*')
       .eq('share_token', token)
       .maybeSingle();
 
-    console.log("[SHARE DEBUG] Shared data response:", sharedData, "Error:", sharedError);
+    console.log("[SHARE DEBUG] View query response:", data, "Error:", error);
 
-    if (sharedError) {
-      console.error('[SHARE DEBUG] Error fetching shared note:', sharedError);
+    if (error) {
+      console.error('[SHARE DEBUG] Error fetching from public view:', error);
       return {
         note: null, 
         error: 'This shared link is invalid or has expired',
         debugInfo: {
           ...debugInfo,
           noteFound: false,
-          supabaseError: sharedError.message
+          supabaseError: error.message
         }
       };
     }
 
-    if (!sharedData || !sharedData.note_id) {
+    if (!data) {
       console.log("[SHARE DEBUG] No shared note found with this token");
       return {
         note: null,
@@ -52,69 +53,32 @@ export async function fetchSharedNote(token: string): Promise<{
       };
     }
 
-    // Check if share link has expired
-    if (sharedData.expires_at && new Date(sharedData.expires_at) < new Date()) {
-      console.log("[SHARE DEBUG] Share link has expired:", sharedData.expires_at);
+    // Check if share link has expired (redundant with view filter but keeping for safety)
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      console.log("[SHARE DEBUG] Share link has expired:", data.expires_at);
       return {
         note: null,
         error: 'This shared link has expired',
         debugInfo: {
           ...debugInfo,
           noteFound: true,
-          expiration: sharedData.expires_at,
-          noteId: sharedData.note_id
+          expiration: data.expires_at,
+          noteId: data.id
         }
       };
     }
 
-    console.log("[SHARE DEBUG] Found shared note with note_id:", sharedData.note_id);
-
-    // Then, get the actual note data
-    const { data: noteData, error: noteError } = await supabase
-      .from('notes')
-      .select('*')
-      .eq('id', sharedData.note_id)
-      .maybeSingle(); 
-
-    console.log("[SHARE DEBUG] Note data response:", noteData, "Error:", noteError);
-
-    if (noteError) {
-      console.error('[SHARE DEBUG] Error fetching note data:', noteError);
-      return {
-        note: null,
-        error: 'Could not load the shared note',
-        debugInfo: {
-          ...debugInfo,
-          noteFound: false,
-          supabaseError: noteError.message,
-          noteId: sharedData.note_id
-        }
-      };
-    }
-
-    if (!noteData) {
-      console.log("[SHARE DEBUG] Note not found with ID:", sharedData.note_id);
-      return {
-        note: null,
-        error: 'The shared note could not be found',
-        debugInfo: {
-          ...debugInfo,
-          noteFound: false,
-          noteId: sharedData.note_id
-        }
-      };
-    }
-
-    console.log("[SHARE DEBUG] Successfully loaded note:", noteData.title);
+    console.log("[SHARE DEBUG] Successfully loaded note:", data.title);
     
+    // The data from the view already contains all note fields
     return {
-      note: noteData as Note,
+      note: data as Note,
       error: null,
       debugInfo: {
         ...debugInfo,
         noteFound: true,
-        expiration: sharedData.expires_at || null,
-        noteId: sharedData.note_id
+        expiration: data.expires_at || null,
+        noteId: data.id
       }
     };
   } catch (err) {

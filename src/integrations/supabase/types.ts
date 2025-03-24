@@ -131,6 +131,13 @@ export type Database = {
             referencedRelation: "notes"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "notes_to_groups_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "public_shared_notes_view"
+            referencedColumns: ["id"]
+          },
         ]
       }
       profiles: {
@@ -200,6 +207,13 @@ export type Database = {
             columns: ["note_id"]
             isOneToOne: false
             referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shared_notes_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "public_shared_notes_view"
             referencedColumns: ["id"]
           },
         ]
@@ -289,7 +303,36 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_shared_notes_view: {
+        Row: {
+          content: string | null
+          created_at: string | null
+          expires_at: string | null
+          file_path: string | null
+          file_type: string | null
+          id: string | null
+          is_rtl: boolean | null
+          language: string | null
+          pinned: boolean | null
+          share_token: string | null
+          summary: string | null
+          summary_length: string | null
+          title: string | null
+          type: Database["public"]["Enums"]["note_type"] | null
+          updated_at: string | null
+          user_id: string | null
+          word_count: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       cleanup_old_recordings: {

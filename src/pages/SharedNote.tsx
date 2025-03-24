@@ -14,7 +14,16 @@ const SharedNote = () => {
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
 
-  // Debug info in console
+  // Enhanced debug logging
+  useEffect(() => {
+    console.log('[SHARE DEBUG] Page mount with token:', token);
+    
+    return () => {
+      console.log('[SHARE DEBUG] Page unmount');
+    };
+  }, [token]);
+  
+  // Detailed state logging
   useEffect(() => {
     console.log('[SHARE DEBUG] Page render state:', { 
       token, 
@@ -28,7 +37,16 @@ const SharedNote = () => {
       console.log('[SHARE DEBUG] Failed to fetch note with token:', token);
       console.log('[SHARE DEBUG] Debug info:', debugInfo);
     }
-  }, [token, note, loading, error, debugInfo]);
+    
+    if (note) {
+      console.log('[SHARE DEBUG] Note loaded successfully:', {
+        id: note.id,
+        title: note.title,
+        isRTL: noteIsRTL,
+        hasAudio: !!note.audio_url
+      });
+    }
+  }, [token, note, loading, error, debugInfo, noteIsRTL]);
 
   // Force lang attribute for proper language rendering
   const langAttribute = noteIsRTL ? 'he' : (note?.language || 'en');
@@ -36,6 +54,7 @@ const SharedNote = () => {
   const handlePlayAudio = async () => {
     if (note?.audio_url) {
       try {
+        console.log('[SHARE DEBUG] Playing audio from URL:', note.audio_url);
         await playAudio(note.audio_url);
       } catch (err) {
         console.error('[SHARE DEBUG] Error playing audio:', err);
