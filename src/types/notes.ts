@@ -9,6 +9,8 @@ export interface Note {
   type: string;
   file_path?: string;
   file_type?: string;
+  language?: string;
+  is_rtl?: boolean;
 }
 
 export interface Group {
