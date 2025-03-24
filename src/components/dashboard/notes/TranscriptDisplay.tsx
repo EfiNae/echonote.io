@@ -1,7 +1,8 @@
 
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { useState } from 'react';
 import { formatTranscript } from '@/utils/textFormatting';
+import { Alert } from '@/components/ui/alert';
 
 interface TranscriptDisplayProps {
   content: string;
@@ -10,6 +11,7 @@ interface TranscriptDisplayProps {
 
 const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
   const [showFullTranscript, setShowFullTranscript] = useState(false);
+  const [showDebugInfo, setShowDebugInfo] = useState(false);
   
   // Format the transcript into paragraphs
   const formattedTranscriptParagraphs = formatTranscript(content);
@@ -20,7 +22,28 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
 
   return (
     <div className={`mt-6 ${isRTL ? 'text-right' : 'text-left'}`}>
-      <h4 className="text-sm font-medium text-gray-700 mb-4">Full Transcript</h4>
+      <div className="flex justify-between items-center mb-4">
+        <h4 className="text-sm font-medium text-gray-700">Full Transcript</h4>
+        
+        <button 
+          onClick={() => setShowDebugInfo(!showDebugInfo)}
+          className="text-xs text-gray-500 flex items-center"
+        >
+          <Info size={14} className="mr-1" />
+          {showDebugInfo ? "Hide Details" : "Show Details"}
+        </button>
+      </div>
+      
+      {showDebugInfo && (
+        <Alert variant="outline" className="mb-4 text-xs">
+          <div className="space-y-1">
+            <p>Transcript length: {content.length} characters</p>
+            <p>Paragraphs: {formattedTranscriptParagraphs.length}</p>
+            <p>First few chars: "{content.substring(0, 20)}..."</p>
+            <p>Last few chars: "...{content.substring(content.length - 20)}"</p>
+          </div>
+        </Alert>
+      )}
       
       <div 
         className={`bg-white border border-gray-100 rounded-lg p-4 ${

@@ -1,10 +1,10 @@
 
 import { formatSummary } from '@/utils/textFormatting';
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 interface SummaryDisplayProps {
   summary: string;
@@ -13,23 +13,56 @@ interface SummaryDisplayProps {
 
 const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
   const { toast } = useToast();
+  const [showDebugInfo, setShowDebugInfo] = useState(false);
   
   useEffect(() => {
-    // Check if summary appears truncated
-    if (summary.endsWith('...') || summary.includes('[תקציר לא הושלם בהצלחה')) {
+    // Enhanced detection for incomplete summaries
+    const seemsTruncated = 
+      summary.endsWith('...') || 
+      summary.includes('[תקציר לא הושלם בהצלחה') ||
+      // Check if summary ends with a section header without content
+      /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
+      // Check for abrupt ending without proper closure
+      (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100);
+    
+    if (seemsTruncated) {
+      console.log("Summary appears to be truncated:", {
+        summaryLength: summary.length,
+        lastFewChars: summary.slice(-20),
+        endsWithPunctuation: summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')
+      });
+      
       toast({
         title: "Summary may be incomplete",
         description: "The AI summary may be incomplete. Full transcript is still available below.",
         variant: "destructive"
       });
     }
+    
+    // Log summary details for debugging
+    console.log("Summary details:", {
+      length: summary.length,
+      firstFewChars: summary.substring(0, 50),
+      lastFewChars: summary.substring(summary.length - 50),
+      sections: (summary.match(/\*\*[^*]+\*\*/g) || []).length
+    });
   }, [summary, toast]);
 
   return (
     <div className={`bg-gray-50 p-6 rounded-lg mb-6`}>
-      <h4 className={`text-sm font-medium text-gray-700 mb-4 ${
-        isRTL ? 'text-right' : 'text-left'
-      }`}>AI Summary</h4>
+      <div className="flex justify-between items-center mb-4">
+        <h4 className={`text-sm font-medium text-gray-700 ${
+          isRTL ? 'text-right' : 'text-left'
+        }`}>AI Summary</h4>
+        
+        <button 
+          onClick={() => setShowDebugInfo(!showDebugInfo)}
+          className="text-xs text-gray-500 flex items-center"
+        >
+          <Info size={14} className="mr-1" />
+          {showDebugInfo ? "Hide Details" : "Show Details"}
+        </button>
+      </div>
       
       {summary.includes('[תקציר לא הושלם בהצלחה') ? (
         <Alert variant="destructive" className="mb-4">
@@ -39,6 +72,17 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
           </AlertDescription>
         </Alert>
       ) : null}
+      
+      {showDebugInfo && (
+        <Alert variant="outline" className="mb-4 text-xs">
+          <div className="space-y-1">
+            <p>Summary length: {summary.length} characters</p>
+            <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
+            <p>Last 20 chars: "{summary.slice(-20)}"</p>
+            <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
+          </div>
+        </Alert>
+      )}
       
       <ScrollArea className="max-h-[500px]">
         <div 

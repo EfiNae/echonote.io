@@ -39,6 +39,24 @@ export const formatTranscript = (text: string) => {
 
 // Function to format the summary with consistent professional styling
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
+  // Log the raw summary for debugging purposes
+  console.log("Raw summary before formatting:", {
+    length: summary.length,
+    firstChars: summary.substring(0, 50),
+    lastChars: summary.substring(summary.length - 50)
+  });
+
+  // Check if summary appears truncated
+  if (
+    summary.endsWith('...') || 
+    summary.includes('[תקציר לא הושלם בהצלחה') ||
+    /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
+    (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
+  ) {
+    console.log("Summary appears truncated, adding warning...");
+    summary += "\n\n**הערה: ייתכן שהתקציר הזה אינו שלם. אנא עיין בתמלול המלא מטה.**";
+  }
+
   // Extract sections (headers and their content)
   const sections = [];
   let currentSection = { title: '', items: [] as string[] };
@@ -123,6 +141,13 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   });
   
   htmlContent += `</div>`;
+  
+  // Log the processed sections for debugging
+  console.log("Processed summary sections:", {
+    sectionCount: sections.length,
+    sectionTitles: sections.map(s => s.title),
+    totalItems: sections.reduce((count, section) => count + section.items.length, 0)
+  });
   
   return { __html: htmlContent };
 };
