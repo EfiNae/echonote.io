@@ -1,7 +1,7 @@
 
 /* Text selection formatting toolbar styles */
 .text-selection-toolbar {
-  position: fixed; /* Changed from absolute to fixed to follow viewport scroll */
+  position: fixed; /* Fixed positioning to follow viewport scroll */
   display: flex;
   align-items: center;
   background-color: rgba(45, 45, 45, 0.85); /* Semi-transparent background */

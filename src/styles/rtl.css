@@ -24,38 +24,15 @@
 .rtl-summary h4,
 .rtl-summary h5,
 .rtl-summary h6 {
-  direction: rtl;
   text-align: right;
 }
 
-/* Fix for card header alignment in RTL */
-[dir="rtl"] .flex-row {
-  flex-direction: row-reverse;
-}
-
-/* Custom bullet styling for RTL lists */
-.rtl-summary li {
-  direction: rtl;
+/* Make sure list items display bullets properly in RTL mode */
+.rtl-summary li,
+[dir="rtl"] li {
   text-align: right;
-  position: relative;
-  padding-right: 0.5em;
-  margin-bottom: 0.75rem;
   display: list-item;
-}
-
-/* Add back the bullet visualization for RTL content */
-.rtl-bullet-point {
-  position: relative;
-  padding-right: 1.5em;
-  text-align: right;
   margin-bottom: 0.75rem;
-}
-
-.rtl-bullet-point::before {
-  content: "•";
-  position: absolute;
-  right: 0.5em;
-  color: #666;
 }
 
 /* Super specific selectors to override Tailwind defaults */
@@ -78,11 +55,6 @@
 
 /* Fix for editing at the end of RTL text - keep this working behavior */
 .editable-rtl {
-  unicode-bidi: plaintext;
-}
-
-/* Ensure proper caret behavior in RTL text */
-[contenteditable="true"]:focus {
   unicode-bidi: plaintext;
 }
 

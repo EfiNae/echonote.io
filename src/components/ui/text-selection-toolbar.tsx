@@ -19,7 +19,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     const handleSelectionChange = () => {
       const selection = window.getSelection();
       
-      if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+      if (!selection || selection.isCollapsed || selection.rangeCount === 0 || selection.toString().trim() === '') {
         setVisible(false);
         return;
       }
@@ -44,10 +44,16 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       
+      // Only show if we have actual selection with dimensions
+      if (rect.width === 0 && rect.height === 0) {
+        setVisible(false);
+        return;
+      }
+      
       // Calculate viewport-relative position (for fixed positioning)
       // Position the toolbar just below the text with a small offset
       setPosition({
-        top: rect.bottom + 5, // Position directly below selection with 5px offset
+        top: rect.bottom + 8, // Position directly below selection with 8px offset
         left: rect.left + (rect.width / 2) // Center horizontally
       });
       
@@ -67,6 +73,9 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         handleSelectionChange();
       }
     };
+
+    // Run on mount to clear any lingering toolbar
+    setVisible(false);
 
     document.addEventListener("selectionchange", handleSelectionChange);
     document.addEventListener("mousedown", handleClickOutside);
