@@ -1,3 +1,4 @@
+
 export interface Note {
   id: string;
   title: string;
@@ -10,7 +11,7 @@ export interface Note {
   file_type?: string;
   language?: string;
   is_rtl?: boolean;
-  audio_url?: string; // Added this property to fix TypeScript errors
+  audio_url?: string;
 }
 
 export interface Group {
@@ -31,5 +32,5 @@ export interface UserProfile {
   topics?: string; // This is stored as a string in the database
   ai_preferences?: string[];
   onboarding_completed?: boolean;
-  user_context?: string; // Adding this property to fix the TypeScript error
+  user_context?: string;
 }
