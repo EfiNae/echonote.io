@@ -5,8 +5,6 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
-import { convertAudioFile } from '@/services/fileConversionService';
-import { transcribeAudio } from '@/services/transcriptionService';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -78,38 +76,37 @@ const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploa
     
     try {
       // Provide clear feedback to user on current stage
-      setProcessingStage("Uploading file to temporary storage...");
+      setProcessingStage("Processing file...");
       
       toast({
         title: "Processing file",
-        description: "Your file is being uploaded and processed. This may take a moment...",
+        description: "Your file is being processed. This may take a moment...",
       });
 
       try {
-        // Convert and transcribe the file using our server-side approach
-        setProcessingStage("Converting file to MP3...");
-        addLog("Starting file conversion with server-side processing");
+        // Process the file in stages
+        setProcessingStage("Converting file...");
+        addLog("Starting file conversion");
         
-        const { processedBase64, processMimeType } = await convertAudioFile(file);
-        addLog("File successfully converted to MP3");
-        
+        // Transcribe the file
         setProcessingStage("Transcribing audio...");
-        addLog("Starting audio transcription with Whisper");
+        addLog("Starting audio transcription with OpenAI Whisper");
         
-        const { transcription, summary } = await transcribeAudio(processedBase64, profile, processMimeType, file.type);
+        const { transcription, summary } = await handleFileTranscription(file, profile);
         addLog("Audio successfully transcribed and summarized");
         
+        // Create the note
         setProcessingStage("Creating note...");
         addLog("Saving note to database");
         
-        await createNote(profile, transcription, summary, "audio/mpeg"); // Always MP3 after conversion
+        await createNote(profile, transcription, summary, file.type);
         addLog("Note successfully created");
         
         setProcessingStage("Complete!");
 
         toast({
           title: "Note created!",
-          description: "Your file has been converted, transcribed and summarized.",
+          description: "Your file has been transcribed and summarized.",
         });
 
         // Wait a moment to show the completion state before closing

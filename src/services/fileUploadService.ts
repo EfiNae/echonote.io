@@ -22,10 +22,10 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Convert the file to compressed MP3 using CloudConvert
+      // Convert the file if needed
       const { processedBase64, processMimeType } = await convertAudioFile(file);
       
-      // Transcribe the compressed audio using OpenAI Whisper API
+      // Transcribe the processed audio using OpenAI Whisper API
       return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
