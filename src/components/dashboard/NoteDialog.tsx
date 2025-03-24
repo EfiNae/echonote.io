@@ -29,23 +29,14 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
-  // Log the note details for debugging
-  useEffect(() => {
-    console.log("Note dialog opened with:", {
-      noteId: note.id,
-      title: note.title,
-      summaryLength: note.summary.length,
-      isRTL: noteIsRTL,
-      firstPart: note.summary.substring(0, 100),
-      lastPart: note.summary.substring(note.summary.length - 100)
-    });
-  }, [note, noteIsRTL]);
-
   return (
     <div 
       className={`fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
         isExpanded ? 'p-0' : 'p-4'
       }`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="note-dialog-title"
     >
       <div 
         className={`bg-white rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
@@ -65,7 +56,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         />
         
         <div className="flex-1 overflow-hidden p-6">
-          <div className={`flex mb-4 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
+          <div className={`flex mb-6 ${noteIsRTL ? 'justify-end' : 'justify-start'}`}>
             <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
               {note.created_at && new Date(note.created_at).toLocaleDateString()}
               {note.language && ` • ${note.language.toUpperCase()}`}

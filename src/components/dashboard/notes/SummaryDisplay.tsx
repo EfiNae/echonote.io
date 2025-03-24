@@ -1,7 +1,7 @@
 
 import { formatSummary } from '@/utils/textFormatting';
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, InfoIcon } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -39,40 +39,33 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         variant: "destructive"
       });
     }
-    
-    // Log summary details for debugging
-    console.log("Summary details:", {
-      length: summary.length,
-      firstFewChars: summary.substring(0, 50),
-      lastFewChars: summary.substring(summary.length - 50),
-      sections: (summary.match(/\*\*[^*]+\*\*/g) || []).length
-    });
   }, [summary, toast]);
 
   return (
     <div className="h-full">
-      <div className="flex justify-between items-center mb-2">
+      <div className="flex justify-between items-center mb-4">
         <h4 className={`text-sm font-medium text-gray-700 ${
           isRTL ? 'text-right' : 'text-left'
         }`}>AI Summary</h4>
         
         <button 
           onClick={() => setShowDebugInfo(!showDebugInfo)}
-          className="text-xs text-gray-500 flex items-center"
+          className="text-xs text-gray-500 flex items-center gap-1 hover:text-gray-700 transition-colors"
+          aria-label={showDebugInfo ? "Hide debug information" : "Show debug information"}
         >
-          <Info size={14} className="mr-1" />
+          <InfoIcon size={14} />
           {showDebugInfo ? "Hide Details" : "Show Details"}
         </button>
       </div>
       
-      {summary.includes('[תקציר לא הושלם בהצלחה') ? (
+      {summary.includes('[תקציר לא הושלם בהצלחה') && (
         <Alert variant="destructive" className="mb-4">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
             Summary generation encountered an error. Please try again.
           </AlertDescription>
         </Alert>
-      ) : null}
+      )}
       
       {showDebugInfo && (
         <Alert variant="default" className="mb-4 text-xs">
@@ -85,16 +78,15 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         </Alert>
       )}
       
-      <Card className="w-full h-full overflow-hidden bg-white">
+      <Card className="w-full h-full overflow-hidden bg-white rounded-lg border border-gray-100 shadow-sm">
         <ScrollArea className="h-full" type="auto">
-          <div className="p-6">
+          <div 
+            className="p-6"
+            dir={isRTL ? 'rtl' : 'ltr'}
+            lang={isRTL ? 'he' : 'en'}
+          >
             <div 
               className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}
-              style={{
-                lineHeight: '1.6',
-                fontSize: '1rem',
-                color: '#333',
-              }}
               dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
             />
           </div>

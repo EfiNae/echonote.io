@@ -39,13 +39,6 @@ export const formatTranscript = (text: string) => {
 
 // Function to format the summary with consistent professional styling like ChatGPT
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
-  // Log the raw summary for debugging purposes
-  console.log("Raw summary before formatting:", {
-    length: summary.length,
-    firstChars: summary.substring(0, 50),
-    lastChars: summary.substring(summary.length - 50)
-  });
-
   // Check if summary appears truncated
   if (
     summary.endsWith('...') || 
@@ -53,8 +46,7 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
     (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100)
   ) {
-    console.log("Summary appears truncated, adding warning...");
-    summary += "\n\n**הערה: ייתכן שהתקציר הזה אינו שלם. אנא צור תקציר חדש.**";
+    summary += "\n\n**Note: This summary may be incomplete. Please generate a new summary if needed.**";
   }
 
   // Process markdown headers (# Heading1, ## Heading2, etc.)
@@ -131,7 +123,7 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     sections.push(currentSection);
   }
   
-  // Generate HTML with ChatGPT-like formatting (based on the reference image)
+  // Generate HTML with ChatGPT-like formatting
   let htmlContent = '';
   
   // If RTL, set the direction for the entire content
@@ -147,22 +139,24 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
       if (section.title.startsWith('<h')) {
         htmlContent += section.title;
       } else {
-        htmlContent += `<h3 class="text-lg font-bold mb-3 mt-5 text-gray-900">${section.title}</h3>`;
+        htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100">${section.title}</h3>`;
       }
     }
     
     // Add bullet points
     if (section.items.length > 0) {
-      htmlContent += `<ul class="space-y-3 mb-5">`;
+      htmlContent += `<ul class="space-y-3 mb-6">`;
       
       section.items.forEach(item => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
-        // Create consistent bullet points with proper alignment and spacing - ChatGPT style
+        // Create ChatGPT-style bullet points with proper alignment and spacing
         htmlContent += `<li class="flex ${noteIsRTL ? 'flex-row-reverse text-right' : 'text-left'} items-start">
-          <span class="text-gray-800 flex-shrink-0 ${noteIsRTL ? 'ml-2' : 'mr-2'} mt-1.5">•</span>
-          <span class="text-gray-700">${formattedItem}</span>
+          <div class="flex-shrink-0 ${noteIsRTL ? 'ml-2' : 'mr-2'} mt-1">
+            <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
+          </div>
+          <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
         </li>`;
       });
       
@@ -171,13 +165,6 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   });
   
   htmlContent += `</div>`;
-  
-  // Log the processed sections for debugging
-  console.log("Processed summary sections:", {
-    sectionCount: sections.length,
-    sectionTitles: sections.map(s => s.title),
-    totalItems: sections.reduce((count, section) => count + section.items.length, 0)
-  });
   
   return { __html: htmlContent };
 };
