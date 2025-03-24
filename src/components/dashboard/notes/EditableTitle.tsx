@@ -25,24 +25,22 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <h3
-      ref={titleRef}
-      contentEditable={true}
-      suppressContentEditableWarning={true}
-      className={`font-semibold text-xl text-gray-800 outline-none focus:ring-1 focus:ring-primary/20 rounded-md ${
-        isRTL ? 'text-right' : 'text-left'
-      } ${className}`}
-      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
-      style={{
-        /* Keep styling minimal and let browser handle bidirectional text */
-        textAlign: isRTL ? 'right' : 'left'
-      }}
-      lang={isRTL ? 'he' : 'en'}
-      onInput={handleInput}
-      onBlur={handleInput}
+    <div
+      className={`font-semibold text-xl text-gray-800 outline-none ${className}`}
+      dir="auto"
     >
-      {title}
-    </h3>
+      <h3
+        ref={titleRef}
+        contentEditable={true}
+        suppressContentEditableWarning={true}
+        className="outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full"
+        dir="auto"
+        onInput={handleInput}
+        onBlur={handleInput}
+      >
+        {title}
+      </h3>
+    </div>
   );
 };
 

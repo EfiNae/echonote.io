@@ -1,15 +1,8 @@
 
 /* RTL Support Styles - SUPER STRONG MODE */
 .rtl-summary {
-  direction: rtl !important;
-  text-align: right !important;
-  unicode-bidi: plaintext !important;
-}
-
-.rtl-summary * {
-  direction: rtl !important;
-  text-align: right !important;
-  unicode-bidi: plaintext !important;
+  direction: rtl;
+  text-align: right;
 }
 
 /* Improved bullet point styling and spacing for RTL */
@@ -17,63 +10,62 @@
 .rtl-summary ol,
 [dir="rtl"] ul, 
 [dir="rtl"] ol {
-  padding-right: 2.5rem !important; /* Increased padding for better spacing */
-  padding-left: 0 !important;
-  margin-right: 0 !important;
-  margin-left: 0 !important;
-  list-style-position: outside !important; /* Force outside positioning */
+  padding-right: 2.5rem; /* Increased padding for better spacing */
+  padding-left: 0;
+  margin-right: 0;
+  margin-left: 0;
+  list-style-position: outside; /* Force outside positioning */
 }
 
 /* Improved bullet point positioning for RTL text */
 .rtl-bullet-point {
-  display: flex !important;
-  flex-direction: row-reverse !important;
-  justify-content: flex-start !important;
-  text-align: right !important;
-  direction: rtl !important;
-  align-items: baseline !important; /* Align with text baseline */
-  width: 100% !important;
-  padding-inline-start: 0 !important;
-  margin-bottom: 0.75rem !important;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  text-align: right;
+  align-items: baseline; /* Align with text baseline */
+  width: 100%;
+  padding-inline-start: 0;
+  margin-bottom: 0.75rem;
 }
 
 .bullet-point-rtl {
-  flex: 1 !important;
-  text-align: right !important;
+  flex: 1;
+  text-align: right;
 }
 
 .bullet-dot-rtl {
-  margin-left: 0 !important;
-  margin-right: 24px !important; /* Increased spacing between bullet and text */
-  margin-top: 0.25rem !important; /* Better vertical alignment */
-  flex-shrink: 0 !important;
-  width: 4px !important; /* Fixed width for the bullet */
-  height: 4px !important; /* Fixed height for the bullet */
-  border-radius: 50% !important; /* Ensure perfect circle */
+  margin-left: 0;
+  margin-right: 24px; /* Increased spacing between bullet and text */
+  margin-top: 0.25rem; /* Better vertical alignment */
+  flex-shrink: 0;
+  width: 4px; /* Fixed width for the bullet */
+  height: 4px; /* Fixed height for the bullet */
+  border-radius: 50%; /* Ensure perfect circle */
 }
 
 .rtl-summary li {
-  direction: rtl !important;
-  text-align: right !important;
-  display: flex !important;
-  flex-direction: row-reverse !important;
-  justify-content: flex-start !important;
-  align-items: baseline !important;
-  margin-bottom: 0.75rem !important;
-  padding-inline-start: 0 !important;
-  position: relative !important;
+  direction: rtl;
+  text-align: right;
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+  align-items: baseline;
+  margin-bottom: 0.75rem;
+  padding-inline-start: 0;
+  position: relative;
 }
 
 /* Custom bullet implementation for RTL */
 .rtl-summary li::before {
-  content: "•" !important;
-  display: inline-block !important;
-  margin-left: 0 !important;
-  margin-right: 16px !important;
-  width: 1em !important;
-  position: absolute !important;
-  right: -2em !important;
-  text-align: center !important;
+  content: "•";
+  display: inline-block;
+  margin-left: 0;
+  margin-right: 16px;
+  width: 1em;
+  position: absolute;
+  right: -2em;
+  text-align: center;
 }
 
 .rtl-summary h1,
@@ -83,94 +75,83 @@
 .rtl-summary h5,
 .rtl-summary h6,
 .rtl-summary p {
-  direction: rtl !important;
-  text-align: right !important;
+  direction: rtl;
+  text-align: right;
 }
 
 .rtl-content {
-  direction: rtl !important;
-  text-align: right !important;
+  direction: rtl;
+  text-align: right;
 }
 
 /* Fix for card header alignment in RTL */
 [dir="rtl"] .flex-row {
-  flex-direction: row-reverse !important;
+  flex-direction: row-reverse;
 }
 
 /* RTL bullet points correct spacing */
 [dir="rtl"] .space-x-3 {
-  --tw-space-x-reverse: 1 !important;
-}
-
-/* Super strong RTL force - ensure everything in a dir="rtl" container follows RTL rules */
-[dir="rtl"] * {
-  text-align: right !important;
-}
-
-/* Improved RTL bullet points with custom styling - more consistent and cleaner */
-[dir="rtl"] ul, 
-[dir="rtl"] ol {
-  list-style: none !important; /* Remove default bullets */
-  list-style-position: outside !important;
-}
-
-[dir="rtl"] li {
-  position: relative !important;
-  display: block !important; /* Use block instead of flex for more consistent spacing */
-  text-align: right !important;
-  padding-right: 1.5em !important; /* Space for the bullet */
-  margin-bottom: 0.75rem !important;
+  --tw-space-x-reverse: 1;
 }
 
 /* Custom bullet for RTL lists */
 [dir="rtl"] li::before {
-  content: "•" !important;
-  position: absolute !important;
-  right: 0 !important; /* Position at the start of the indented area */
-  top: 0 !important;
-  color: #666 !important; /* Subtle color */
-  display: inline-block !important;
-  width: 1em !important;
-  margin-right: 0.5em !important;
+  content: "•";
+  position: absolute;
+  right: 0;
+  top: 0;
+  color: #666;
+  display: inline-block;
+  width: 1em;
+  margin-right: 0.5em;
 }
 
 /* Super specific selectors to override Tailwind defaults */
 [dir="rtl"] .text-left, 
 .rtl-summary .text-left {
-  text-align: right !important;
+  text-align: right;
 }
 
 [dir="rtl"] .ml-2,
 .rtl-summary .ml-2 {
-  margin-left: 0 !important;
-  margin-right: 0.5rem !important;
+  margin-left: 0;
+  margin-right: 0.5rem;
 }
 
 [dir="rtl"] .mr-2,
 .rtl-summary .mr-2 {
-  margin-right: 0 !important;
-  margin-left: 0.5rem !important;
-}
-
-/* Apply RTL to any element with Hebrew characters */
-*:has(> :lang(he)),
-*:has(> [lang="he"]) {
-  direction: rtl !important;
-  text-align: right !important;
+  margin-right: 0;
+  margin-left: 0.5rem;
 }
 
 /* Ensure uniform bullet points in RTL content */
 .rtl-summary ul li {
-  list-style-type: none !important;
-  position: relative !important;
-  padding-right: 1.5em !important;
+  list-style-type: none;
+  position: relative;
+  padding-right: 1.5em;
 }
 
 /* ChatGPT Canvas-like bullet styling */
 .rtl-summary ul li::before {
-  content: "•" !important;
-  position: absolute !important;
-  right: 0 !important;
-  color: #666 !important;
-  font-size: 1.2em !important;
+  content: "•";
+  position: absolute;
+  right: 0;
+  color: #666;
+  font-size: 1.2em;
+}
+
+/* Important: Let browser handle bidi text naturally without forced styles */
+[contenteditable="true"] {
+  unicode-bidi: plaintext;
+}
+
+/* Fix for editing at the end of RTL text */
+[dir="rtl"] [contenteditable="true"],
+[dir="auto"] [contenteditable="true"]:has(* [lang="he"]) {
+  unicode-bidi: plaintext;
+}
+
+/* Ensure proper caret behavior in RTL text */
+[contenteditable="true"]:focus {
+  unicode-bidi: plaintext;
 }
