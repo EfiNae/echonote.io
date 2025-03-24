@@ -48,6 +48,7 @@ export const transcribeAudio = async (
       summaryLength: data.summary.length,
       language: data.language || 'en',
       isRTL: data.isRTL || false,
+      model: data.processingDetails?.model || 'gpt-4o-mini',
       timestamp: new Date().toISOString()
     });
 
