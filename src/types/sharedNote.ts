@@ -1,4 +1,6 @@
 
+import { Note } from '@/types/notes';
+
 export interface SharedNoteState {
   note: Note | null;
   loading: boolean;
