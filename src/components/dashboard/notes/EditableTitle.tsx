@@ -33,6 +33,8 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         isRTL ? 'text-right' : 'text-left'
       } ${className}`}
       dir={isRTL ? 'rtl' : 'ltr'}
+      style={isRTL ? { direction: 'rtl', textAlign: 'right', unicodeBidi: 'plaintext' } : {}}
+      lang={isRTL ? 'he' : 'en'}
       onInput={handleInput}
       onBlur={handleInput}
     >

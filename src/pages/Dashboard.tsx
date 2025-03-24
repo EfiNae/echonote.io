@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from '@/integrations/supabase/client';
@@ -94,6 +95,12 @@ const Dashboard = () => {
     });
   };
 
+  const handleNoteDialogClose = () => {
+    // Refresh notes list after a note dialog is closed to get the updated content
+    queryClient.invalidateQueries({ queryKey: ['notes'] });
+    setExpandedNote(null);
+  };
+
   const currentNote = expandedNote ? notes.find(note => note.id === expandedNote) : null;
 
   return (
@@ -146,7 +153,7 @@ const Dashboard = () => {
       {expandedNote && currentNote && (
         <NoteDialog
           note={currentNote}
-          onClose={() => setExpandedNote(null)}
+          onClose={handleNoteDialogClose}
           onPin={handleTogglePin}
           onDelete={handleDeleteNote}
         />
