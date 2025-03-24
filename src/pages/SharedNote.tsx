@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { isRTL } from '@/utils/textFormatting';
@@ -8,7 +8,6 @@ import { Card } from '@/components/ui/card';
 import SummaryDisplay from '@/components/dashboard/notes/SummaryDisplay';
 import { PlayCircle, ArrowLeft } from 'lucide-react';
 import { useAudioPlayer } from '@/hooks/audio/useAudioPlayer';
-import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
 const SharedNote = () => {
