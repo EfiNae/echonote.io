@@ -1,36 +1,32 @@
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from '@/integrations/supabase/client';
+import { processAudioInChunks } from '@/utils/audioProcessing';
 import { UserProfile } from '@/types/notes';
 
-export const useAudioRecorder = (profile: UserProfile | null) => {
+export const useAudioRecorder = (profile?: UserProfile | null) => {
   const { toast } = useToast();
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [recordingTime, setRecordingTime] = useState(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const timerRef = useRef<number | null>(null);
 
-  const saveChunkToSupabase = async (chunk: Blob) => {
-    try {
-      const chunkBuffer = await chunk.arrayBuffer();
-      const base64Chunk = btoa(
-        String.fromCharCode(...new Uint8Array(chunkBuffer))
-      );
-
-      await supabase.functions.invoke('save-audio-chunk', {
-        body: {
-          chunk: base64Chunk,
-          timestamp: Date.now(),
-          userId: profile?.id
-        }
-      });
-    } catch (error) {
-      console.error('Error saving chunk:', error);
-    }
-  };
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+      }
+      if (audioUrl) {
+        URL.revokeObjectURL(audioUrl);
+      }
+    };
+  }, [audioUrl]);
 
   const startRecording = async () => {
     try {
@@ -40,14 +36,16 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
         setAudioUrl(null);
       }
       chunksRef.current = [];
+      setAudioBlob(null);
+      setRecordingTime(0);
       
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
       const mimeTypes = [
-        'audio/mpeg',
+        'audio/webm',
         'audio/mp4',
-        'audio/aac',
-        'audio/webm'
+        'audio/ogg',
+        'audio/wav'
       ];
 
       let selectedMimeType = '';
@@ -71,10 +69,9 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       
       mediaRecorderRef.current = mediaRecorder;
 
-      mediaRecorder.ondataavailable = async (event) => {
+      mediaRecorder.ondataavailable = (event) => {
         if (event.data.size > 0) {
           chunksRef.current.push(event.data);
-          await saveChunkToSupabase(event.data);
         }
       };
 
@@ -86,10 +83,21 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
           const url = URL.createObjectURL(audioBlob);
           console.log('Created audio URL:', url);
           setAudioUrl(url);
+          setAudioBlob(audioBlob);
+          // Stop the timer
+          if (timerRef.current) {
+            window.clearInterval(timerRef.current);
+            timerRef.current = null;
+          }
         } else {
           console.warn('No audio chunks available after recording');
         }
       };
+
+      // Start the timer
+      timerRef.current = window.setInterval(() => {
+        setRecordingTime(prevTime => prevTime + 1);
+      }, 1000);
 
       mediaRecorder.start(1000);
       setIsRecording(true);
@@ -114,6 +122,12 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       mediaRecorderRef.current.pause();
       setIsPaused(true);
       
+      // Pause the timer
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      
       toast({
         title: "Recording paused",
         description: "Click to resume recording",
@@ -125,6 +139,13 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.resume();
       setIsPaused(false);
+      
+      // Resume the timer
+      if (!timerRef.current) {
+        timerRef.current = window.setInterval(() => {
+          setRecordingTime(prevTime => prevTime + 1);
+        }, 1000);
+      }
       
       toast({
         title: "Recording resumed",
@@ -140,6 +161,12 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
       setIsPaused(false);
+
+      // Stop the timer
+      if (timerRef.current) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
 
       toast({
         title: "Recording stopped",
@@ -157,6 +184,8 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
       URL.revokeObjectURL(audioUrl);
     }
     setAudioUrl(null);
+    setAudioBlob(null);
+    setRecordingTime(0);
     chunksRef.current = [];
     
     toast({
@@ -166,33 +195,11 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
   };
 
   const playRecording = async () => {
-    if (!audioUrl && !isRecording) {
-      try {
-        const { data, error } = await supabase.functions.invoke('get-recording', {
-          body: { userId: profile?.id }
-        });
-
-        if (error) throw error;
-
-        if (data.audioUrl) {
-          console.log('Playing audio from URL:', data.audioUrl);
-          const audio = new Audio(data.audioUrl);
-          audioRef.current = audio;
-          audio.play();
-        }
-      } catch (error: any) {
-        console.error('Playback error:', error);
-        toast({
-          variant: "destructive",
-          title: "Error playing recording",
-          description: error.message,
-        });
-      }
-    } else if (audioUrl) {
+    if (audioUrl) {
       console.log('Playing audio from URL:', audioUrl);
       const audio = new Audio(audioUrl);
       audioRef.current = audio;
-      audio.play();
+      await audio.play();
     }
   };
 
@@ -200,6 +207,8 @@ export const useAudioRecorder = (profile: UserProfile | null) => {
     isRecording,
     isPaused,
     audioUrl,
+    audioBlob,
+    recordingTime,
     audioRef,
     startRecording,
     pauseRecording,

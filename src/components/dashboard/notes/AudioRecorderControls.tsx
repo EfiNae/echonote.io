@@ -1,44 +1,36 @@
 
-import { Mic, Play, Pause, X, Send, Square } from 'lucide-react';
+import { Mic, Play, Square, X, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface AudioRecorderControlsProps {
   isRecording: boolean;
-  isPaused: boolean;
-  audioUrl: string | null;
-  profileId?: string;
+  onStartRecording: () => void;
+  onStopRecording: () => void;
+  onClearRecording: () => void;
+  recordingTime?: number;
+  hasRecording: boolean;
   isProcessing: boolean;
-  onPlay: () => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-  onStart: () => void;
-  onProcess: () => void;
-  onClear: () => void;
+  onProcessRecording: () => void;
 }
 
 const AudioRecorderControls = ({
   isRecording,
-  isPaused,
-  audioUrl,
-  profileId,
+  onStartRecording,
+  onStopRecording,
+  onClearRecording,
+  recordingTime,
+  hasRecording,
   isProcessing,
-  onPlay,
-  onPause,
-  onResume,
-  onStop,
-  onStart,
-  onProcess,
-  onClear
+  onProcessRecording
 }: AudioRecorderControlsProps) => {
   return (
     <div className="flex items-center gap-2">
       {/* Start Recording Button */}
-      {!isRecording && !audioUrl && (
+      {!isRecording && !hasRecording && (
         <Button
           variant="ghost"
           size="sm"
-          onClick={onStart}
+          onClick={onStartRecording}
           disabled={isProcessing}
           className="text-indigo-600"
         >
@@ -47,25 +39,12 @@ const AudioRecorderControls = ({
         </Button>
       )}
 
-      {/* Pause/Resume Button */}
-      {isRecording && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={isPaused ? onResume : onPause}
-          disabled={isProcessing}
-        >
-          {isPaused ? <Play size={16} /> : <Pause size={16} />}
-          <span className="ml-1">{isPaused ? "Resume" : "Pause"}</span>
-        </Button>
-      )}
-
       {/* Stop Recording Button */}
       {isRecording && (
         <Button
           variant="ghost"
           size="sm"
-          onClick={onStop}
+          onClick={onStopRecording}
           disabled={isProcessing}
         >
           <Square size={16} />
@@ -73,25 +52,12 @@ const AudioRecorderControls = ({
         </Button>
       )}
 
-      {/* Play Button - Only show when there's a recording and we're not showing the Send button */}
-      {audioUrl && !isRecording && (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onPlay}
-          disabled={isProcessing}
-        >
-          <Play size={16} />
-          <span className="ml-1">Play</span>
-        </Button>
-      )}
-
       {/* Clear Recording Button */}
-      {audioUrl && !isRecording && (
+      {hasRecording && !isRecording && (
         <Button
           variant="ghost"
           size="sm"
-          onClick={onClear}
+          onClick={onClearRecording}
           disabled={isProcessing}
           className="text-red-600"
         >
@@ -100,12 +66,12 @@ const AudioRecorderControls = ({
         </Button>
       )}
 
-      {/* Send Button - Show only when there's a recording and we're not currently recording */}
-      {audioUrl && !isRecording && (
+      {/* Process Button - Show only when there's a recording and we're not currently recording */}
+      {hasRecording && !isRecording && (
         <Button
           variant="ghost"
           size="sm"
-          onClick={onProcess}
+          onClick={onProcessRecording}
           disabled={isProcessing}
           className="text-indigo-600"
         >
@@ -115,12 +81,18 @@ const AudioRecorderControls = ({
       )}
 
       {/* Recording Indicator */}
-      {isRecording && !isPaused && (
+      {isRecording && (
         <div className="w-3 h-3 rounded-full bg-red-500 animate-pulse ml-2" />
+      )}
+      
+      {/* Recording Time */}
+      {recordingTime !== undefined && isRecording && (
+        <div className="text-sm text-gray-500 ml-2">
+          {Math.floor(recordingTime / 60)}:{(recordingTime % 60).toString().padStart(2, '0')}
+        </div>
       )}
     </div>
   );
 };
 
 export default AudioRecorderControls;
-

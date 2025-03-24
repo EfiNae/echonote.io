@@ -115,6 +115,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           <FileUploaderButton
             onClick={handleButtonClick}
             isDisabled={isProcessing || isRecording || isUploading}
+            isUploading={isUploading}
             text="Select File"
           />
           

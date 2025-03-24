@@ -3,11 +3,17 @@ import { Upload } from 'lucide-react';
 
 interface FileUploaderButtonProps {
   isDisabled: boolean;
-  isUploading: boolean;
   onClick: () => void;
+  text?: string;
+  isUploading?: boolean;
 }
 
-const FileUploaderButton = ({ isDisabled, isUploading, onClick }: FileUploaderButtonProps) => {
+const FileUploaderButton = ({ 
+  isDisabled, 
+  onClick, 
+  text = "Upload File", 
+  isUploading = false 
+}: FileUploaderButtonProps) => {
   return (
     <button 
       onClick={onClick}
@@ -18,7 +24,7 @@ const FileUploaderButton = ({ isDisabled, isUploading, onClick }: FileUploaderBu
         <Upload size={20} className="text-indigo-600" />
       </div>
       <div className="text-left">
-        <h4 className="font-medium text-gray-900">Upload File</h4>
+        <h4 className="font-medium text-gray-900">{text}</h4>
         <p className="text-sm text-gray-500">
           {isUploading ? "Processing your file..." : "Upload audio or video file (up to 100MB)"}
         </p>

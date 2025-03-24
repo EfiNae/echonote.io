@@ -3,7 +3,6 @@ import React, { useState } from 'react';
 import AudioRecorderControls from './AudioRecorderControls';
 import { UserProfile } from '@/types/notes';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from "@/hooks/use-toast";
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
@@ -26,11 +25,12 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
   const { 
     isRecording, 
     audioBlob, 
+    audioUrl,
     startRecording, 
     stopRecording, 
     clearRecording, 
     recordingTime 
-  } = useAudioRecorder();
+  } = useAudioRecorder(profile);
 
   const handleProcessRecording = async () => {
     if (!audioBlob) {

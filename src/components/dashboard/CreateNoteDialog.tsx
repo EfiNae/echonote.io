@@ -37,7 +37,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
     }
 
     // This function is now handled directly within the AudioRecorder component
-    // It's kept here for backward compatibility
     console.log('processRecording called with audioUrl:', audioUrl);
   };
 
