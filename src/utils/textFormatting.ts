@@ -174,19 +174,19 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         
         // Create bullet points with proper RTL/LTR alignment
         if (forcedRTL) {
-          // Improved RTL bullet points with better alignment
-          htmlContent += `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; justify-content: flex-start !important; align-items: flex-start !important; margin-bottom: 0.5rem !important;">
-            <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 8px !important; order: 2 !important; flex: 1 !important; text-align: right !important;">
+          // Further improved RTL bullet points with better vertical alignment
+          htmlContent += `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; flex-direction: row-reverse !important; justify-content: flex-start !important; align-items: center !important; margin-bottom: 0.5rem !important;">
+            <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; flex: 1 !important; text-align: right !important;">
               <span class="text-gray-700 leading-relaxed" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
             </div>
-            <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 8px !important; margin-right: 0 !important; margin-top: 0.5rem !important; line-height: 1 !important;">
+            <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 0 !important; margin-right: 8px !important; margin-top: 0 !important; line-height: 1.5 !important;">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>
           </li>`;
         } else {
           // LTR bullet points (standard left alignment)
-          htmlContent += `<li class="flex text-left items-start">
-            <div class="flex-shrink-0 mr-2 mt-1">
+          htmlContent += `<li class="flex text-left items-center">
+            <div class="flex-shrink-0 mr-2">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>
             <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
