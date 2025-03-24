@@ -93,13 +93,15 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       if (existingShare) {
         shareToken = existingShare.share_token;
       } else {
-        // Create a new share link - here's the fix: we don't need to specify share_token
-        // as it has a default value in the database schema
+        // Generate a random UUID to use as share_token
+        const randomUUID = crypto.randomUUID();
+        
+        // Create a new share link with an explicit share_token
         const { data: newShare, error: insertError } = await supabase
           .from('shared_notes')
           .insert({ 
             note_id: note.id,
-            // We don't specify share_token as it has a default value of gen_random_uuid()
+            share_token: randomUUID
           })
           .select('share_token')
           .single();
