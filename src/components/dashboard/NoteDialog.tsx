@@ -17,10 +17,25 @@ interface NoteDialogProps {
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const noteIsRTL = note.is_rtl || isRTL(note.title);
+  const [noteIsRTL, setNoteIsRTL] = useState(note.is_rtl || isRTL(note.title));
   const { playAudio } = useAudioPlayer();
   
   useEffect(() => {
+    // Check RTL from title OR summary for more accurate detection
+    const titleHasRTL = isRTL(note.title);
+    const summaryHasRTL = isRTL(note.summary);
+    const shouldBeRTL = note.is_rtl || titleHasRTL || summaryHasRTL;
+    
+    console.log('Note RTL detection:', {
+      noteId: note.id,
+      noteIsRTL: shouldBeRTL,
+      titleHasRTL,
+      summaryHasRTL,
+      isRtlProp: note.is_rtl
+    });
+    
+    setNoteIsRTL(shouldBeRTL);
+    
     if (isExpanded) {
       document.body.style.overflow = 'hidden';
     } else {
@@ -30,7 +45,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     return () => {
       document.body.style.overflow = 'auto';
     };
-  }, [isExpanded]);
+  }, [isExpanded, note]);
 
   const handlePlayAudio = async () => {
     if (note.audio_url) {
@@ -46,6 +61,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="note-dialog-title"
+      dir={noteIsRTL ? 'rtl' : 'ltr'}
     >
       <div 
         className={`bg-white rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
@@ -81,7 +97,9 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
               )}
               <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
                 {note.created_at && new Date(note.created_at).toLocaleDateString()}
-                {note.language && ` • ${note.language.toUpperCase()}`}
+                {/* We'll conditionally display the language based on RTL detection */}
+                {note.language && !noteIsRTL && ` • ${note.language.toUpperCase()}`}
+                {noteIsRTL && ` • HE`}
               </Card>
             </div>
           </div>

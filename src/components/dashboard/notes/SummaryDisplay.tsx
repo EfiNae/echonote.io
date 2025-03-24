@@ -1,5 +1,5 @@
 
-import { formatSummary } from '@/utils/textFormatting';
+import { formatSummary, isRTL as detectRTL } from '@/utils/textFormatting';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -12,11 +12,29 @@ interface SummaryDisplayProps {
   isRTL: boolean;
 }
 
-const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
+const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) => {
   const { toast } = useToast();
   const [showDebugInfo, setShowDebugInfo] = useState(false);
+  // Detect RTL directly from the summary content as a fallback
+  const [isRTL, setIsRTL] = useState(initialIsRTL);
   
   useEffect(() => {
+    // Double-check RTL status based on the actual summary content
+    const summaryHasRTL = detectRTL(summary);
+    console.log('Summary RTL detection:', { 
+      providedIsRTL: initialIsRTL, 
+      detectedFromContent: summaryHasRTL, 
+      summaryStart: summary.substring(0, 30)
+    });
+    
+    // If we detect RTL content, override the initial RTL setting
+    if (summaryHasRTL && !initialIsRTL) {
+      console.warn('RTL content detected in summary, but isRTL prop is false - overriding to true');
+      setIsRTL(true);
+    } else {
+      setIsRTL(initialIsRTL);
+    }
+    
     // Enhanced detection for incomplete summaries
     const seemsTruncated = 
       summary.endsWith('...') || 
@@ -39,7 +57,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         variant: "destructive"
       });
     }
-  }, [summary, toast]);
+  }, [summary, initialIsRTL, toast]);
 
   return (
     <div className="h-full flex flex-col">
@@ -75,6 +93,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
             <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
             <p>RTL mode: {isRTL.toString()}</p>
+            <p>RTL detected from content: {detectRTL(summary).toString()}</p>
           </div>
         </Alert>
       )}

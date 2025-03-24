@@ -1,9 +1,26 @@
-
 // Function to detect if text is Hebrew (or RTL)
 export const isRTL = (text: string) => {
-  // Improved regex with proper character ranges for RTL languages (Hebrew, Arabic, etc)
+  if (!text) return false;
+  
+  // Enhanced regex for RTL languages (Hebrew, Arabic, etc.)
   const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
-  return rtlRegex.test(text);
+  
+  // Count the number of RTL characters
+  const rtlCharCount = (text.match(rtlRegex) || []).length;
+  
+  // If more than 40% of the first 100 characters are RTL, consider it an RTL text
+  const sampleText = text.substring(0, 100);
+  const rtlCharCountInSample = (sampleText.match(rtlRegex) || []).length;
+  
+  console.log('RTL detection:', {
+    text: text.substring(0, 30) + '...',
+    rtlCharCount,
+    rtlCharCountInSample,
+    sampleLength: sampleText.length,
+    percentage: (rtlCharCountInSample / sampleText.length) * 100
+  });
+  
+  return rtlCharCountInSample > 0 && (rtlCharCountInSample / sampleText.length) > 0.15;
 };
 
 // Function to format transcript into paragraphs
@@ -39,6 +56,8 @@ export const formatTranscript = (text: string) => {
 
 // Function to format the summary with consistent professional styling like ChatGPT
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
+  console.log('Formatting summary with RTL:', noteIsRTL);
+  
   // Check if summary appears truncated
   if (
     summary.endsWith('...') || 
@@ -126,32 +145,11 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   // Generate HTML with proper RTL/LTR formatting
   let htmlContent = '';
   
-  // Add global RTL styles for the entire content container
-  // Define RTL-specific CSS for bullet points and content
-  const rtlStyles = noteIsRTL ? `
-    <style>
-      .rtl-content ul {
-        padding-right: 1.5rem !important;
-        padding-left: 0 !important;
-      }
-      .rtl-content li {
-        text-align: right;
-        direction: rtl;
-      }
-      .rtl-content h1, .rtl-content h2, .rtl-content h3,
-      .rtl-content h4, .rtl-content h5, .rtl-content h6,
-      .rtl-content p {
-        text-align: right;
-        direction: rtl;
-      }
-    </style>
-  ` : '';
-  
-  // Apply the RTL styles if needed
-  htmlContent += rtlStyles;
+  // Force RTL for Hebrew content
+  const rtlClass = noteIsRTL ? 'rtl-summary' : '';
   
   // Create the main container with proper direction attributes
-  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4">`;
+  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}">`;
   
   sections.forEach(section => {
     // Add section title with proper styling and text direction
@@ -173,10 +171,10 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
-        // Create bullet points with proper alignment for RTL/LTR
+        // Create bullet points with proper RTL/LTR alignment
         if (noteIsRTL) {
           // RTL bullet points (align from right side)
-          htmlContent += `<li class="flex flex-row-reverse text-right items-start">
+          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content">
             <div class="flex-shrink-0 ml-2 mt-1">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>

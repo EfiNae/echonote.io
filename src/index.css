@@ -55,11 +55,16 @@
   }
 }
 
-/* RTL Support Styles */
+/* RTL Support Styles - Strengthened */
 .rtl-summary {
   direction: rtl !important;
   text-align: right !important;
   unicode-bidi: plaintext !important;
+}
+
+.rtl-summary * {
+  direction: rtl !important;
+  text-align: right !important;
 }
 
 .rtl-summary ul {
@@ -86,4 +91,14 @@
 .rtl-content {
   direction: rtl !important;
   text-align: right !important;
+}
+
+/* Fix for card header alignment in RTL */
+[dir="rtl"] .flex-row {
+  flex-direction: row-reverse;
+}
+
+/* RTL bullet points correct spacing */
+[dir="rtl"] .space-x-3 {
+  --tw-space-x-reverse: 1 !important;
 }
