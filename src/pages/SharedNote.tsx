@@ -23,6 +23,11 @@ const SharedNote = () => {
       error,
       debugInfo
     });
+    
+    if (token && !loading && !note) {
+      console.log('[SHARE DEBUG] Failed to fetch note with token:', token);
+      console.log('[SHARE DEBUG] Debug info:', debugInfo);
+    }
   }, [token, note, loading, error, debugInfo]);
 
   // Force lang attribute for proper language rendering
@@ -44,17 +49,17 @@ const SharedNote = () => {
   };
 
   if (loading) {
-    return <LoadingSpinner message="Loading shared note..." />;
+    return <LoadingSpinner message="Loading shared note..." subMessage="Please wait while we retrieve the note content" />;
   }
 
   if (error || !note) {
-    // Show debug info in development environment
-    const isDevEnvironment = import.meta.env.DEV;
+    // Always show debug info in development environment
+    const isDevEnvironment = import.meta.env.DEV || process.env.NODE_ENV === 'development';
     
     return (
       <ErrorMessage 
         title="Shared Note Not Found" 
-        message={error || 'The shared note could not be loaded.'} 
+        message={error || 'This shared link is invalid or has expired'} 
         debugInfo={debugInfo}
         showDebug={isDevEnvironment}
       />

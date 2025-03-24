@@ -14,6 +14,8 @@ export interface SharedNoteState {
     tokenReceived: string | null;
     noteFound: boolean;
     expiration: string | null;
+    supabaseError?: string;
+    noteId?: string;
   };
 }
 
@@ -72,7 +74,8 @@ export function useSharedNote(token: string | undefined) {
             loading: false,
             debugInfo: {
               ...prev.debugInfo,
-              noteFound: false
+              noteFound: false,
+              supabaseError: sharedError.message
             }
           }));
           return;
@@ -102,7 +105,8 @@ export function useSharedNote(token: string | undefined) {
             debugInfo: {
               ...prev.debugInfo,
               noteFound: true,
-              expiration: sharedData.expires_at
+              expiration: sharedData.expires_at,
+              noteId: sharedData.note_id
             }
           }));
           return;
@@ -110,7 +114,8 @@ export function useSharedNote(token: string | undefined) {
 
         console.log("[SHARE DEBUG] Found shared note with note_id:", sharedData.note_id);
 
-        // Then, get the actual note data
+        // Then, get the actual note data using a public access pattern
+        // Important: This query should bypass RLS since we're explicitly allowing access via the share token
         const { data: noteData, error: noteError } = await supabase
           .from('notes')
           .select('*')
@@ -132,7 +137,9 @@ export function useSharedNote(token: string | undefined) {
             loading: false,
             debugInfo: {
               ...prev.debugInfo,
-              noteFound: false
+              noteFound: false,
+              supabaseError: noteError.message,
+              noteId: sharedData.note_id
             }
           }));
           return;
@@ -146,7 +153,8 @@ export function useSharedNote(token: string | undefined) {
             loading: false,
             debugInfo: {
               ...prev.debugInfo,
-              noteFound: false
+              noteFound: false,
+              noteId: sharedData.note_id
             }
           }));
           return;
@@ -167,7 +175,8 @@ export function useSharedNote(token: string | undefined) {
           debugInfo: {
             tokenReceived: token,
             noteFound: true,
-            expiration: sharedData.expires_at || null
+            expiration: sharedData.expires_at || null,
+            noteId: sharedData.note_id
           }
         });
       } catch (err) {
@@ -183,7 +192,8 @@ export function useSharedNote(token: string | undefined) {
           loading: false,
           debugInfo: {
             ...prev.debugInfo,
-            noteFound: false
+            noteFound: false,
+            supabaseError: err instanceof Error ? err.message : String(err)
           }
         }));
       }
