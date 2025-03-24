@@ -1,76 +1,103 @@
 
-import { MessageCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import AudioRecorderControls from './AudioRecorderControls';
 import { UserProfile } from '@/types/notes';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
-import AudioRecorderControls from './AudioRecorderControls';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from "@/hooks/use-toast";
+import { handleFileTranscription } from '@/services/fileUploadService';
+import { createNote } from '@/services/noteService';
 
 interface AudioRecorderProps {
   profile: UserProfile | null;
   isProcessing: boolean;
-  onProcessRecording: (audioUrl: string | null) => void;
+  onProcessRecording: (audioUrl: string | null) => Promise<void>;
   onClose: () => void;
 }
 
-const AudioRecorder = ({ profile, isProcessing, onProcessRecording, onClose }: AudioRecorderProps) => {
-  const {
-    isRecording,
-    isPaused,
-    audioUrl,
-    audioRef,
-    startRecording,
-    pauseRecording,
-    resumeRecording,
-    stopRecording,
-    clearRecording,
-    playRecording
-  } = useAudioRecorder(profile);
+const AudioRecorder: React.FC<AudioRecorderProps> = ({ 
+  profile, 
+  isProcessing, 
+  onProcessRecording, 
+  onClose 
+}) => {
+  const { toast } = useToast();
+  const [isUploading, setIsUploading] = useState(false);
+  const { 
+    isRecording, 
+    audioBlob, 
+    startRecording, 
+    stopRecording, 
+    clearRecording, 
+    recordingTime 
+  } = useAudioRecorder();
+
+  const handleProcessRecording = async () => {
+    if (!audioBlob) {
+      toast({
+        variant: "destructive",
+        title: "No recording found",
+        description: "Please record audio before processing",
+      });
+      return;
+    }
+
+    if (!profile) {
+      toast({
+        variant: "destructive",
+        title: "Profile not loaded",
+        description: "Please wait for your profile to load or try refreshing",
+      });
+      return;
+    }
+
+    setIsUploading(true);
+    try {
+      // Convert blob to file
+      const audioFile = new File([audioBlob], "recording.webm", { type: audioBlob.type });
+      
+      // Process the file for transcription
+      const { transcription, summary } = await handleFileTranscription(audioFile, profile);
+      
+      // Create note in the database
+      await createNote(profile, transcription, summary, audioFile.type);
+      
+      toast({
+        title: "Recording processed successfully!",
+        description: "Your recording has been transcribed and saved.",
+      });
+      
+      // Close the dialog
+      onClose();
+      // Reload the notes list
+      location.reload();
+    } catch (error: any) {
+      console.error('Error processing recording:', error);
+      toast({
+        variant: "destructive",
+        title: "Error processing recording",
+        description: error.message || "An unknown error occurred",
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
 
   return (
-    <div className="w-full relative">
-      <div className="bg-gray-50 rounded-lg p-4 mb-4">
-        <div className="flex items-start gap-4">
-          <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
-            <MessageCircle size={20} className="text-indigo-600" />
-          </div>
-          <div className="flex-grow min-w-0">
-            <div className="mb-2">
-              <h4 className="font-medium text-gray-900">
-                {isRecording 
-                  ? (isPaused ? "Recording Paused" : "Recording in Progress...") 
-                  : (audioUrl ? "Recording Complete" : "Record Audio")}
-              </h4>
-              <p className="text-sm text-gray-500 mt-1">
-                {isRecording 
-                  ? (isPaused ? "Click resume to continue recording" : "Click pause to pause recording")
-                  : (audioUrl ? "Preview or send your recording" : "Start recording your meeting or lecture")}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <AudioRecorderControls
-                isRecording={isRecording}
-                isPaused={isPaused}
-                audioUrl={audioUrl}
-                profileId={profile?.id}
-                isProcessing={isProcessing}
-                onPlay={playRecording}
-                onPause={pauseRecording}
-                onResume={resumeRecording}
-                onStop={stopRecording}
-                onStart={startRecording}
-                onProcess={() => onProcessRecording(audioUrl)}
-                onClear={clearRecording}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      {audioUrl && (
-        <audio ref={audioRef} src={audioUrl} className="hidden" />
-      )}
+    <div className="space-y-4">
+      <h3 className="text-lg font-medium">Record Audio</h3>
+      <AudioRecorderControls
+        isRecording={isRecording}
+        onStartRecording={startRecording}
+        onStopRecording={stopRecording}
+        onClearRecording={clearRecording}
+        recordingTime={recordingTime}
+        hasRecording={!!audioBlob}
+        isProcessing={isProcessing || isUploading}
+        onProcessRecording={handleProcessRecording}
+      />
     </div>
   );
 };
 
 export default AudioRecorder;
-

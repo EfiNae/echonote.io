@@ -4,7 +4,6 @@ import { X } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import AudioRecorder from './notes/AudioRecorder';
 import FileUploader from './notes/FileUploader';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from "@/hooks/use-toast";
 
 interface CreateNoteDialogProps {
@@ -16,15 +15,10 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
 
   const processRecording = async (audioUrl: string | null) => {
-    console.log('processRecording started');
-    console.log('Profile state:', { profile, isLoading: profileLoading });
-    console.log('Audio URL state:', audioUrl);
-    console.log('Processing state:', isProcessing);
-
     if (!audioUrl) {
-      console.log('Stopping due to missing audio URL');
       toast({
         variant: "destructive",
         title: "Missing recording",
@@ -34,7 +28,6 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
     }
 
     if (!profile) {
-      console.log('Stopping due to missing profile');
       toast({
         variant: "destructive",
         title: "Profile not loaded",
@@ -43,108 +36,9 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
       return;
     }
 
-    if (!profile.user_type || !profile.field) {
-      console.log('Stopping due to incomplete profile:', profile);
-      toast({
-        variant: "destructive",
-        title: "Incomplete profile",
-        description: "Your profile is missing required information",
-      });
-      return;
-    }
-
-    setIsProcessing(true);
-    try {
-      console.log('Fetching audio data...');
-      const audioResponse = await fetch(audioUrl);
-      console.log('Audio fetch response status:', audioResponse.status);
-      const audioBlob = await audioResponse.blob();
-      console.log('Audio blob size:', audioBlob.size, 'bytes');
-      
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve) => {
-        reader.onloadend = () => {
-          const base64Audio = reader.result as string;
-          resolve(base64Audio.split(',')[1]);
-        };
-      });
-      reader.readAsDataURL(audioBlob);
-      
-      const base64Audio = await base64Promise;
-      console.log('Base64 audio length:', base64Audio.length);
-
-      toast({
-        title: "Processing audio",
-        description: "Your recording is being transcribed and summarized...",
-      });
-
-      console.log('Calling transcribe-audio function with context:', {
-        userType: profile.user_type,
-        field: profile.field,
-        hasTopics: Boolean(profile.topics),
-        hasPreferences: Boolean(profile.ai_preferences)
-      });
-
-      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-        body: {
-          audioData: base64Audio,
-          userContext: {
-            userType: profile.user_type,
-            field: profile.field,
-            topics: profile.topics || [],
-            ai_preferences: profile.ai_preferences || {}
-          }
-        }
-      });
-
-      if (error) {
-        console.error('Transcription error:', error);
-        throw error;
-      }
-
-      console.log('Transcription response:', data);
-
-      if (data?.transcription && data?.summary) {
-        console.log('Creating note...');
-        const { error: noteError } = await supabase
-          .from('notes')
-          .insert([{
-            title: `Meeting Note ${new Date().toLocaleString()}`,
-            content: data.transcription,
-            summary: data.summary,
-            type: 'audio',
-            user_id: profile.id
-          }]);
-
-        if (noteError) {
-          console.error('Note creation error:', noteError);
-          throw noteError;
-        }
-
-        toast({
-          title: "Note created!",
-          description: "Your recording has been transcribed and summarized.",
-        });
-
-        // Call the onNoteCreated callback if provided
-        if (onNoteCreated) {
-          onNoteCreated();
-        } else {
-          onClose();
-        }
-      } else {
-        throw new Error('No transcription or summary received');
-      }
-    } catch (error: any) {
-      console.error('Error in processRecording:', error);
-      toast({
-        variant: "destructive",
-        title: "Error processing audio",
-        description: error.message,
-      });
-    } finally {
-      setIsProcessing(false);
-    }
+    // This function is now handled directly within the AudioRecorder component
+    // It's kept here for backward compatibility
+    console.log('processRecording called with audioUrl:', audioUrl);
   };
 
   return (
@@ -173,7 +67,7 @@ const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => 
             <FileUploader
               profile={profile}
               isProcessing={isProcessing}
-              isRecording={false}
+              isRecording={isRecording}
               onClose={onClose}
             />
           </div>

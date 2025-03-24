@@ -1,9 +1,9 @@
 
-import { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { MAX_FILE_SIZE, handleFileTranscription } from '@/services/fileUploadService';
+import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
 interface FileUploaderProps {
@@ -13,178 +13,126 @@ interface FileUploaderProps {
   onClose: () => void;
 }
 
-const FileUploader = ({ profile, isProcessing, isRecording, onClose }: FileUploaderProps) => {
+const FileUploader: React.FC<FileUploaderProps> = ({ 
+  profile, 
+  isProcessing, 
+  isRecording,
+  onClose 
+}) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
-  const [processingStage, setProcessingStage] = useState<string | null>(null);
-  const [errorDetails, setErrorDetails] = useState<string | null>(null);
-  const [detailedLogs, setDetailedLogs] = useState<string[]>([]);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const addLog = (message: string) => {
-    console.log(message);
-    setDetailedLogs(prev => [...prev, `${new Date().toISOString().split('T')[1].split('.')[0]}: ${message}`]);
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      setSelectedFile(files[0]);
+    }
   };
 
-  const validateFile = (file: File): boolean => {
-    if (file.size > MAX_FILE_SIZE) {
-      toast({
-        variant: "destructive",
-        title: "File too large",
-        description: `Maximum file size is ${Math.round(MAX_FILE_SIZE / 1024 / 1024)}MB. Your file is ${Math.round(file.size / 1024 / 1024)}MB`,
-      });
-      return false;
+  const handleButtonClick = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.click();
     }
-
-    // Accept both audio and video files
-    const isAudioFile = file.type.startsWith('audio/');
-    const isVideoFile = file.type.startsWith('video/');
-    
-    if (!isAudioFile && !isVideoFile) {
-      toast({
-        variant: "destructive",
-        title: "Invalid file type",
-        description: "Please upload an audio or video file",
-      });
-      return false;
-    }
-
-    if (!profile?.user_type || !profile?.field) {
-      toast({
-        variant: "destructive",
-        title: "Profile incomplete",
-        description: "Please complete your profile before uploading files",
-      });
-      return false;
-    }
-
-    return true;
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file || !profile) return;
+  const handleUpload = async () => {
+    if (!selectedFile) {
+      toast({
+        variant: "destructive",
+        title: "No file selected",
+        description: "Please select a file first",
+      });
+      return;
+    }
 
-    setErrorDetails(null);
-    setProcessingStage(null);
-    setDetailedLogs([]);
-    
-    addLog(`File upload started: ${file.name} (${file.type}, ${(file.size / 1024 / 1024).toFixed(2)}MB)`);
-
-    if (!validateFile(file)) return;
+    if (!profile) {
+      toast({
+        variant: "destructive",
+        title: "Profile not loaded",
+        description: "Please wait for your profile to load or try refreshing",
+      });
+      return;
+    }
 
     setIsUploading(true);
-    
     try {
-      // Provide clear feedback to user on current stage
-      setProcessingStage("Processing file...");
-      
       toast({
         title: "Processing file",
-        description: "Your file is being processed. This may take a moment...",
+        description: "Your file is being transcribed. This may take a moment...",
       });
 
-      try {
-        // Process the file in stages
-        setProcessingStage("Converting file...");
-        addLog("Starting file conversion");
-        
-        // Transcribe the file
-        setProcessingStage("Transcribing audio...");
-        addLog("Starting audio transcription with OpenAI Whisper");
-        
-        const { transcription, summary } = await handleFileTranscription(file, profile);
-        addLog("Audio successfully transcribed and summarized");
-        
-        // Create the note
-        setProcessingStage("Creating note...");
-        addLog("Saving note to database");
-        
-        await createNote(profile, transcription, summary, file.type);
-        addLog("Note successfully created");
-        
-        setProcessingStage("Complete!");
-
-        toast({
-          title: "Note created!",
-          description: "Your file has been transcribed and summarized.",
-        });
-
-        // Wait a moment to show the completion state before closing
-        setTimeout(() => {
-          onClose();
-        }, 1000);
-      } catch (error: any) {
-        console.error('Error processing file:', error);
-        addLog(`ERROR: ${error.message}`);
-        
-        // Extract the detailed error message
-        let errorMessage = error.message || "An unexpected error occurred";
-        
-        // Try to extract more detailed error from nested structure if available
-        if (error.error?.message) {
-          errorMessage = error.error.message;
-        } else if (typeof error.error === 'string') {
-          errorMessage = error.error;
-        }
-        
-        setErrorDetails(errorMessage);
-        setProcessingStage("Error occurred");
-        
-        toast({
-          variant: "destructive",
-          title: "Error processing file",
-          description: "Check the detailed error message below for more information.",
-        });
-      }
+      // Process the file for transcription
+      const { transcription, summary } = await handleFileTranscription(selectedFile, profile);
+      
+      // Create note in the database
+      await createNote(profile, transcription, summary, selectedFile.type);
+      
+      toast({
+        title: "File processed successfully!",
+        description: "Your file has been transcribed and saved.",
+      });
+      
+      // Close the dialog
+      onClose();
+      // Reload the notes list
+      location.reload();
+    } catch (error: any) {
+      console.error('Error processing file:', error);
+      toast({
+        variant: "destructive",
+        title: "Error processing file",
+        description: error.message || "An unknown error occurred",
+      });
     } finally {
       setIsUploading(false);
-      
-      // Clear the input so the user can select the same file again if needed
-      const fileInput = document.getElementById('file-upload') as HTMLInputElement;
-      if (fileInput) fileInput.value = '';
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
     }
   };
 
   return (
-    <div className="relative">
-      <FileUploaderButton
-        isDisabled={isProcessing || isRecording || isUploading}
-        isUploading={isUploading}
-        onClick={() => document.getElementById('file-upload')?.click()}
-      />
-      
-      {processingStage && (
-        <div className="mt-2">
-          <p className="text-xs text-gray-500 mt-1 text-center">
-            {errorDetails ? 'Processing failed' : processingStage}
-          </p>
+    <div className="space-y-4">
+      <div>
+        <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
+        <p className="text-sm text-gray-500 mb-4">
+          Upload an audio file to transcribe and summarize.
+        </p>
+        
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          accept="audio/*,video/*"
+          className="hidden"
+          disabled={isProcessing || isRecording || isUploading}
+        />
+        
+        <div className="flex flex-col sm:flex-row gap-3">
+          <FileUploaderButton
+            onClick={handleButtonClick}
+            isDisabled={isProcessing || isRecording || isUploading}
+            text="Select File"
+          />
+          
+          <button
+            onClick={handleUpload}
+            disabled={!selectedFile || isProcessing || isRecording || isUploading}
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-700 transition-colors"
+          >
+            {isUploading ? "Processing..." : "Upload & Process"}
+          </button>
         </div>
-      )}
-      
-      {errorDetails && (
-        <div className="mt-2 p-2 bg-red-50 border border-red-100 rounded text-xs text-red-700 max-h-32 overflow-y-auto">
-          <p className="font-semibold">Error details:</p>
-          <p className="break-words whitespace-pre-wrap">{errorDetails}</p>
-        </div>
-      )}
-      
-      {detailedLogs.length > 0 && (
-        <div className="mt-2 p-2 bg-gray-50 border border-gray-100 rounded text-xs text-gray-700 max-h-32 overflow-y-auto">
-          <p className="font-semibold">Processing logs:</p>
-          {detailedLogs.map((log, index) => (
-            <p key={index} className="break-words whitespace-pre-wrap">{log}</p>
-          ))}
-        </div>
-      )}
-      
-      <input
-        type="file"
-        id="file-upload"
-        accept="audio/*,video/*"
-        onChange={handleFileUpload}
-        className="hidden"
-        disabled={isProcessing || isRecording || isUploading}
-      />
+        
+        {selectedFile && (
+          <div className="mt-2 text-sm text-gray-600">
+            Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+          </div>
+        )}
+      </div>
     </div>
   );
 };

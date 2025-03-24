@@ -1,6 +1,5 @@
 
 import { UserProfile } from '@/types/notes';
-import { convertAudioFile } from './fileConversionService';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
 
@@ -22,11 +21,22 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Convert the file if needed
-      const { processedBase64, processMimeType } = await convertAudioFile(file);
+      // Convert the file to base64
+      const fileReader = new FileReader();
+      const base64Promise = new Promise<string>((resolve, reject) => {
+        fileReader.onload = () => {
+          const base64 = fileReader.result as string;
+          const base64Data = base64.split(',')[1];
+          resolve(base64Data);
+        };
+        fileReader.onerror = reject;
+      });
       
-      // Transcribe the processed audio using OpenAI Whisper API
-      return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
+      fileReader.readAsDataURL(file);
+      const base64Data = await base64Promise;
+      
+      // Transcribe the audio using OpenAI Whisper API
+      return await transcribeAudio(base64Data, profile, file.type, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
@@ -37,5 +47,3 @@ export const handleFileTranscription = async (
 };
 
 export { createNote } from './noteService';
-export { convertAudioFile } from './fileConversionService';
-export { transcribeAudio } from './transcriptionService';

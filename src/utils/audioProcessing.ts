@@ -16,8 +16,7 @@ export const processAudioInChunks = async (audioBlob: Blob): Promise<string> => 
         const base64Audio = (reader.result as string).split(',')[1];
         console.log('Audio processing complete', {
           base64Length: base64Audio.length,
-          sampleStart: base64Audio.substring(0, 100), // Log the start of the base64 string
-          sampleEnd: base64Audio.substring(base64Audio.length - 100) // Log the end of the base64 string
+          sampleStart: base64Audio.substring(0, 20) + '...' // Log just a sample
         });
 
         // Validate base64 string

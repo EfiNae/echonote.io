@@ -3,15 +3,15 @@ import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
 export const transcribeAudio = async (
-  processedBase64: string,
+  audioData: string,
   profile: UserProfile,
-  processMimeType: string = 'audio/mpeg',
+  mimeType: string = 'audio/mpeg',
   originalMimeType: string = 'audio/mpeg'
 ): Promise<{ transcription: string; summary: string }> => {
   console.log('Sending to transcription service', {
-    base64Length: processedBase64.length,
-    estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-    mimeType: processMimeType,
+    base64Length: audioData.length,
+    estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+    mimeType: mimeType,
     timestamp: new Date().toISOString()
   });
 
@@ -26,11 +26,11 @@ export const transcribeAudio = async (
     // Call the transcription edge function
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
-        audioData: processedBase64,
+        audioData: audioData,
         userContext,
-        fileType: processMimeType,
+        fileType: mimeType,
         originalMimeType: originalMimeType,
-        estimatedSize: `${(processedBase64.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
+        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
       }
     });
 
