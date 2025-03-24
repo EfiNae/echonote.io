@@ -1,5 +1,3 @@
-/* Import base styles with Tailwind and theme variables */
-@import "./styles/base.css";
 
 /* RTL Support Styles - SUPER STRONG MODE */
 .rtl-summary {
