@@ -1,7 +1,7 @@
 
 /* Text selection formatting toolbar styles */
 .text-selection-toolbar {
-  position: absolute; /* Absolute positioning for proper placement */
+  position: fixed; /* Change from absolute to fixed for better viewport positioning */
   display: flex;
   align-items: center;
   background-color: rgba(45, 45, 45, 0.85); /* Semi-transparent background */
@@ -16,16 +16,18 @@
   max-width: 200px; /* Ensure it doesn't get too wide */
   pointer-events: auto;
   animation: fadeIn 0.2s ease-in-out;
+  /* Remove any transform that might be shifting it to the top */
+  transform: none;
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(-5px) translateX(-50%);
+    transform: translateY(5px); /* Appear from below the text */
   }
   to {
     opacity: 1;
-    transform: translateY(0) translateX(-50%);
+    transform: translateY(0);
   }
 }
 

@@ -1,5 +1,5 @@
 
-import { Bold, Italic } from "lucide-react";
+import { Bold, Italic, Underline, Link, Code } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
 interface TextSelectionToolbarProps {
@@ -35,6 +35,10 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         isWithinContainer = true;
         break;
       }
+      if (containerRef.current && containerRef.current.contains(node)) {
+        isWithinContainer = true;
+        break;
+      }
       node = node.parentNode;
     }
 
@@ -52,9 +56,21 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       return;
     }
     
-    // Position the toolbar directly below the selection, like ChatGPT Canvas
-    const top = rect.bottom + window.scrollY;
+    // Position the toolbar DIRECTLY BELOW the selection (important!)
+    // Add a small offset to the bottom of the selection
+    const offsetY = 10; // 10px below the selection
+    const top = rect.bottom + window.scrollY + offsetY;
     const left = rect.left + (rect.width / 2) + window.scrollX;
+    
+    // Log position values for debugging
+    console.log('Selection rect:', { 
+      top: rect.top, 
+      bottom: rect.bottom, 
+      left: rect.left, 
+      width: rect.width,
+      calculatedTop: top,
+      calculatedLeft: left 
+    });
     
     setPosition({ top, left });
     setVisible(true);
@@ -100,6 +116,10 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     document.execCommand("italic", false);
   };
 
+  const applyUnderline = () => {
+    document.execCommand("underline", false);
+  };
+
   if (!visible) {
     return null; // Don't render anything if not visible
   }
@@ -127,6 +147,13 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         aria-label="Italic"
       >
         <Italic size={14} />
+      </button>
+      <button 
+        className="format-button" 
+        onClick={applyUnderline}
+        aria-label="Underline"
+      >
+        <Underline size={14} />
       </button>
     </div>
   );
