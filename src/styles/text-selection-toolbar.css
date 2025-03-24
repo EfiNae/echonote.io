@@ -1,7 +1,7 @@
 
 /* Text selection formatting toolbar styles */
 .text-selection-toolbar {
-  position: fixed; /* Fixed positioning to follow viewport scroll */
+  position: absolute; /* Changed from fixed to absolute for better positioning */
   display: flex;
   align-items: center;
   background-color: rgba(45, 45, 45, 0.85); /* Semi-transparent background */
@@ -14,8 +14,19 @@
   font-size: 12px;
   height: 28px;
   max-width: 200px; /* Ensure it doesn't get too wide */
-  margin-top: 8px; /* Ensure some space below selection */
   pointer-events: auto;
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) translateX(-50%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) translateX(-50%);
+  }
 }
 
 .format-button {

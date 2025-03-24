@@ -58,10 +58,10 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         return;
       }
       
-      // Position the toolbar below the selection
+      // Position the toolbar directly below the selection, more like the ChatGPT Canvas example
       setPosition({
-        top: rect.bottom + window.scrollY + 8, // Add scrollY to account for page scroll
-        left: rect.left + (rect.width / 2) + window.scrollX // Center horizontally, account for scroll
+        top: rect.bottom + window.scrollY, // Position directly below selection
+        left: rect.left + window.scrollX + (rect.width / 2) // Center horizontally
       });
       
       setVisible(true);
@@ -83,8 +83,8 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
           const rect = range.getBoundingClientRect();
           
           setPosition({
-            top: rect.bottom + window.scrollY + 8,
-            left: rect.left + (rect.width / 2) + window.scrollX
+            top: rect.bottom + window.scrollY,
+            left: rect.left + window.scrollX + (rect.width / 2)
           });
         }
       }
@@ -121,7 +121,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
   return (
     <div 
       ref={toolbarRef}
-      className="text-selection-toolbar visible"
+      className="text-selection-toolbar"
       style={{
         top: `${position.top}px`,
         left: `${position.left}px`,
