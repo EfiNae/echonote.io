@@ -1,4 +1,3 @@
-
 export interface Note {
   id: string;
   title: string;
@@ -11,15 +10,7 @@ export interface Note {
   file_type?: string;
   language?: string;
   is_rtl?: boolean;
-  audio_url?: string;
-}
-
-export interface SharedNote {
-  id: string;
-  note_id: string;
-  share_token: string;
-  created_at: string;
-  expires_at?: string;
+  audio_url?: string; // Added this property to fix TypeScript errors
 }
 
 export interface Group {

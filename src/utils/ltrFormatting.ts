@@ -1,3 +1,4 @@
+
 /**
  * LTR-specific formatting utilities for summaries
  */
@@ -13,9 +14,9 @@ export const formatLTRBulletPoint = (item: string): string => {
   // Process bold text within items (using markdown ** or __)
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
-  // Enhanced bullet point styling with better spacing between bullet and text
-  return `<li class="flex text-left items-baseline mb-3">
-    <div class="flex-shrink-0 mr-4">
+  // LTR bullet points (standard left alignment)
+  return `<li class="flex text-left items-baseline">
+    <div class="flex-shrink-0 mr-2">
       <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
     </div>
     <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
@@ -34,21 +35,6 @@ export const formatLTRSectionTitle = (title: string): string => {
   } else {
     return `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 text-left">${title}</h3>`;
   }
-};
-
-/**
- * Generates the container element with LTR attributes
- * @param content The HTML content to wrap
- * @returns HTML string with LTR container
- */
-export const wrapWithLTRContainer = (content: string): string => {
-  // Create the main container with proper LTR direction attributes
-  let html = `<div dir="ltr" class="space-y-4">`;
-  
-  html += content;
-  html += `</div>`;
-  
-  return html;
 };
 
 /**
@@ -74,6 +60,21 @@ export const generateLTRSectionHtml = (section: Section): string => {
     
     html += `</ul>`;
   }
+  
+  return html;
+};
+
+/**
+ * Generates the container element with LTR attributes
+ * @param content The HTML content to wrap
+ * @returns HTML string with LTR container
+ */
+export const wrapWithLTRContainer = (content: string): string => {
+  // Create the main container with proper LTR direction attributes
+  let html = `<div dir="ltr" class="space-y-4">`;
+  
+  html += content;
+  html += `</div>`;
   
   return html;
 };

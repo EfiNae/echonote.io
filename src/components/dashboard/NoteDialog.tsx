@@ -1,14 +1,12 @@
 
 import { Note } from '@/types/notes';
 import { useState, useEffect } from 'react';
-import { isRTL } from '@/utils/rtlDetection';
+import { isRTL } from '@/utils/textFormatting';
 import NoteDialogHeader from './notes/NoteDialogHeader';
 import SummaryDisplay from './notes/SummaryDisplay';
 import { Card } from '@/components/ui/card';
 import { PlayCircle } from 'lucide-react';
 import { useAudioPlayer } from '@/hooks/audio/useAudioPlayer';
-import { supabase } from '@/integrations/supabase/client';
-import { toast } from 'sonner';
 
 interface NoteDialogProps {
   note: Note;
@@ -59,58 +57,6 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     }
   };
 
-  const handleShare = async () => {
-    try {
-      // Check if the note already has a share link
-      const { data: existingShares, error: fetchError } = await supabase
-        .from('shared_notes')
-        .select('id, share_token')
-        .eq('note_id', note.id)
-        .maybeSingle();
-      
-      if (fetchError) {
-        console.error('Error checking for existing shares:', fetchError);
-        throw fetchError;
-      }
-      
-      let shareToken;
-      
-      if (existingShares) {
-        // Use existing share token
-        console.log('Using existing share token:', existingShares.share_token);
-        shareToken = existingShares.share_token;
-      } else {
-        // Create a new share token
-        shareToken = crypto.randomUUID();
-        console.log('Creating new share token:', shareToken);
-        
-        // Insert new share record
-        const { error: insertError } = await supabase
-          .from('shared_notes')
-          .insert({
-            note_id: note.id,
-            share_token: shareToken
-          });
-        
-        if (insertError) {
-          console.error('Error creating share token:', insertError);
-          throw insertError;
-        }
-      }
-      
-      // Generate and copy the shareable link
-      const shareableLink = `${window.location.origin}/shared/${shareToken}`;
-      console.log('Generated shareable link:', shareableLink);
-      
-      await navigator.clipboard.writeText(shareableLink);
-      
-      toast.success("Shareable link copied to clipboard");
-    } catch (error) {
-      console.error('Error sharing note:', error);
-      toast.error("Failed to create shareable link. Please try again.");
-    }
-  };
-
   // Force lang attribute for proper language rendering
   const langAttribute = noteIsRTL ? 'he' : (note.language || 'en');
 
@@ -136,10 +82,8 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           title={note.title}
           isRTL={noteIsRTL}
           isExpanded={isExpanded}
-          noteId={note.id}
           onPin={() => onPin(note.id, note.pinned)}
           onDelete={() => onDelete(note.id)}
-          onShare={handleShare}
           onToggleExpand={() => setIsExpanded(!isExpanded)}
           onClose={onClose}
         />
