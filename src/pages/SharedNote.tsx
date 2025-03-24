@@ -22,39 +22,58 @@ const SharedNote = () => {
     const fetchSharedNote = async () => {
       try {
         if (!token) {
+          console.log("No token provided in URL");
           setError('Invalid share link');
           setLoading(false);
           return;
         }
 
-        console.log('Fetching shared note with token:', token);
+        console.log("Fetching shared note with token:", token);
         
         // First, get the note_id from shared_notes using the token
         const { data: sharedData, error: sharedError } = await supabase
           .from('shared_notes')
           .select('note_id')
           .eq('share_token', token)
-          .single();
+          .maybeSingle(); // Using maybeSingle instead of single to avoid error if not found
 
-        if (sharedError || !sharedData) {
+        console.log("Shared data response:", sharedData, "Error:", sharedError);
+
+        if (sharedError) {
           console.error('Error fetching shared note:', sharedError);
           setError('This shared link is invalid or has expired');
           setLoading(false);
           return;
         }
 
-        console.log('Found shared note with note_id:', sharedData.note_id);
+        if (!sharedData) {
+          console.log("No shared note found with this token");
+          setError('This shared link is invalid or has expired');
+          setLoading(false);
+          return;
+        }
+
+        console.log("Found shared note with note_id:", sharedData.note_id);
 
         // Then, get the actual note data
         const { data: noteData, error: noteError } = await supabase
           .from('notes')
           .select('*')
           .eq('id', sharedData.note_id)
-          .single();
+          .maybeSingle(); // Using maybeSingle instead of single
 
-        if (noteError || !noteData) {
+        console.log("Note data response:", noteData, "Error:", noteError);
+
+        if (noteError) {
           console.error('Error fetching note data:', noteError);
           setError('Could not load the shared note');
+          setLoading(false);
+          return;
+        }
+
+        if (!noteData) {
+          console.log("Note not found with ID:", sharedData.note_id);
+          setError('The shared note could not be found');
           setLoading(false);
           return;
         }

@@ -44,7 +44,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           title={note.title}
           isRTL={noteIsRTL}
           isExpanded={isExpanded}
-          onPin={() => onPin(note.id, note.pinned)}
+          onPin={() => onPin(note.id, !note.pinned)}
           onDelete={() => onDelete(note.id)}
           onToggleExpand={handleToggleExpand}
           onClose={onClose}
