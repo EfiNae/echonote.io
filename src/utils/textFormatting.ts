@@ -1,3 +1,4 @@
+
 // Function to detect if text is Hebrew (or RTL)
 export const isRTL = (text: string) => {
   if (!text) return false;
@@ -8,8 +9,9 @@ export const isRTL = (text: string) => {
   // Count the number of RTL characters
   const rtlCharCount = (text.match(rtlRegex) || []).length;
   
-  // If more than 40% of the first 100 characters are RTL, consider it an RTL text
-  const sampleText = text.substring(0, 100);
+  // If more than 5% of the first 200 characters are RTL, consider it an RTL text
+  // Lower threshold to catch Hebrew content more reliably
+  const sampleText = text.substring(0, 200);
   const rtlCharCountInSample = (sampleText.match(rtlRegex) || []).length;
   
   console.log('RTL detection:', {
@@ -20,7 +22,8 @@ export const isRTL = (text: string) => {
     percentage: (rtlCharCountInSample / sampleText.length) * 100
   });
   
-  return rtlCharCountInSample > 0 && (rtlCharCountInSample / sampleText.length) > 0.15;
+  // Lower threshold from 15% to 5% to better detect Hebrew content
+  return rtlCharCountInSample > 0 && (rtlCharCountInSample / sampleText.length) > 0.05;
 };
 
 // Function to format transcript into paragraphs
@@ -145,11 +148,11 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   // Generate HTML with proper RTL/LTR formatting
   let htmlContent = '';
   
-  // Force RTL for Hebrew content
+  // Force RTL for Hebrew content - IMPORTANT: always set this class for RTL content
   const rtlClass = noteIsRTL ? 'rtl-summary' : '';
   
-  // Create the main container with proper direction attributes
-  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}">`;
+  // Create the main container with proper direction attributes and stronger RTL enforcement
+  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${noteIsRTL ? 'direction: rtl; text-align: right; unicode-bidi: plaintext;' : ''}">`;
   
   sections.forEach(section => {
     // Add section title with proper styling and text direction
@@ -159,13 +162,16 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         htmlContent += section.title;
       } else {
         const titleAlignment = noteIsRTL ? 'text-right' : 'text-left';
-        htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}">${section.title}</h3>`;
+        const rtlStyle = noteIsRTL ? 'style="direction: rtl; text-align: right; unicode-bidi: plaintext;"' : '';
+        htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}" ${rtlStyle}>${section.title}</h3>`;
       }
     }
     
     // Add bullet points with proper RTL/LTR alignment
     if (section.items.length > 0) {
-      htmlContent += `<ul class="space-y-3 mb-6 ${noteIsRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}">`;
+      // Enhanced RTL-specific styles for list containers
+      const rtlListStyle = noteIsRTL ? 'style="padding-right: 1.5rem; padding-left: 0; direction: rtl;"' : '';
+      htmlContent += `<ul class="space-y-3 mb-6 ${noteIsRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}" ${rtlListStyle}>`;
       
       section.items.forEach(item => {
         // Process bold text within items (using markdown ** or __)
@@ -173,12 +179,12 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
         
         // Create bullet points with proper RTL/LTR alignment
         if (noteIsRTL) {
-          // RTL bullet points (align from right side)
-          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content">
+          // RTL bullet points (align from right side) with stronger RTL enforcement
+          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content" style="direction: rtl; text-align: right; unicode-bidi: plaintext;">
             <div class="flex-shrink-0 ml-2 mt-1">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>
-            <span class="text-gray-700 leading-relaxed" style="direction: rtl; text-align: right;">${formattedItem}</span>
+            <span class="text-gray-700 leading-relaxed" style="direction: rtl; text-align: right; unicode-bidi: plaintext;">${formattedItem}</span>
           </li>`;
         } else {
           // LTR bullet points (standard left alignment)

@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "./whisperService.ts";
 import { createSummary } from "./summaryService.ts";
+import { detectRTLText } from "./services/languageDetector.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -58,8 +59,26 @@ ${transcription.substring(0, 500)}...`;
     }
 
     // Check if the text is RTL language (Hebrew, Arabic, etc.)
+    // First, check based on language code
     const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
-    const isRTL = rtlLanguages.includes(language);
+    let isRTL = rtlLanguages.includes(language);
+    
+    // Second, verify by content analysis (override language-based detection if needed)
+    const transcriptionHasRTL = detectRTLText(transcription);
+    const summaryHasRTL = detectRTLText(summary);
+    
+    // If either the transcription or summary has RTL content, mark as RTL
+    if (transcriptionHasRTL || summaryHasRTL) {
+      isRTL = true;
+      console.log("RTL content detected in text, overriding isRTL flag to true");
+    }
+    
+    console.log("RTL detection results:", {
+      languageBasedRTL: rtlLanguages.includes(language),
+      transcriptionHasRTL,
+      summaryHasRTL,
+      finalIsRTL: isRTL
+    });
     
     return new Response(
       JSON.stringify({

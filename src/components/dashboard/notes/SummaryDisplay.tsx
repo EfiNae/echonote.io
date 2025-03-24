@@ -28,8 +28,9 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
     });
     
     // If we detect RTL content, override the initial RTL setting
-    if (summaryHasRTL && !initialIsRTL) {
-      console.warn('RTL content detected in summary, but isRTL prop is false - overriding to true');
+    // This is the most important part - we prioritize content-based detection
+    if (summaryHasRTL) {
+      console.log('RTL content detected in summary, setting isRTL to true');
       setIsRTL(true);
     } else {
       setIsRTL(initialIsRTL);
@@ -90,6 +91,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
           <div className="space-y-1">
             <p>Summary length: {summary.length} characters</p>
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
+            <p>Hebrew chars: {(summary.match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
             <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
             <p>RTL mode: {isRTL.toString()}</p>

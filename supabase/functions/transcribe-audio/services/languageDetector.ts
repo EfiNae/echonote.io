@@ -13,7 +13,7 @@ export function detectRTLText(text: string): boolean {
   const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   
   // Count the number of RTL characters
-  const sampleText = text.substring(0, 200); // Take a larger sample
+  const sampleText = text.substring(0, 300); // Take a larger sample
   const rtlMatches = sampleText.match(rtlRegex) || [];
   const rtlCharCount = rtlMatches.length;
   
@@ -24,8 +24,9 @@ export function detectRTLText(text: string): boolean {
     percentage: (rtlCharCount / sampleText.length) * 100
   });
   
-  // If more than 10% of the characters are RTL, consider it an RTL text
-  return rtlCharCount > 0 && (rtlCharCount / sampleText.length) > 0.1;
+  // Lower threshold: if more than 5% of the characters are RTL, consider it an RTL text
+  // This makes us more sensitive to detecting RTL content
+  return rtlCharCount > 0 && (rtlCharCount / sampleText.length) > 0.05;
 }
 
 /**
@@ -40,7 +41,7 @@ export function detectHebrewText(text: string): boolean {
   const hebrewRegex = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
   
   // Count the number of Hebrew characters
-  const sampleText = text.substring(0, 200);
+  const sampleText = text.substring(0, 300);
   const hebrewMatches = sampleText.match(hebrewRegex) || [];
   const hebrewCharCount = hebrewMatches.length;
   
@@ -51,8 +52,8 @@ export function detectHebrewText(text: string): boolean {
     percentage: (hebrewCharCount / sampleText.length) * 100
   });
   
-  // If more than 10% of the characters are Hebrew, consider it a Hebrew text
-  return hebrewCharCount > 0 && (hebrewCharCount / sampleText.length) > 0.1;
+  // Lower threshold: if more than 5% of the characters are Hebrew, consider it a Hebrew text
+  return hebrewCharCount > 0 && (hebrewCharCount / sampleText.length) > 0.05;
 }
 
 /**

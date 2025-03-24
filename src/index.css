@@ -102,3 +102,23 @@
 [dir="rtl"] .space-x-3 {
   --tw-space-x-reverse: 1 !important;
 }
+
+/* Strong RTL force - ensure everything in a dir="rtl" container follows RTL rules */
+[dir="rtl"] * {
+  text-align: right;
+}
+
+[dir="rtl"] ul {
+  padding-right: 1.5rem;
+  padding-left: 0;
+}
+
+[dir="rtl"] li {
+  display: flex;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+[dir="rtl"] .flex-row {
+  flex-direction: row-reverse;
+}

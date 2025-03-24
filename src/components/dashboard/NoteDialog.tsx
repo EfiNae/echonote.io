@@ -17,13 +17,16 @@ interface NoteDialogProps {
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [noteIsRTL, setNoteIsRTL] = useState(note.is_rtl || isRTL(note.title));
+  const [noteIsRTL, setNoteIsRTL] = useState(false); // Initialize as false and detect properly in useEffect
   const { playAudio } = useAudioPlayer();
   
   useEffect(() => {
-    // Check RTL from title OR summary for more accurate detection
+    // Enhanced RTL detection: check BOTH title AND summary content, not just title
     const titleHasRTL = isRTL(note.title);
     const summaryHasRTL = isRTL(note.summary);
+    
+    // If either title or summary has RTL content, set the note as RTL
+    // Also respect the is_rtl flag if it's set (from backend)
     const shouldBeRTL = note.is_rtl || titleHasRTL || summaryHasRTL;
     
     console.log('Note RTL detection:', {
@@ -31,7 +34,8 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       noteIsRTL: shouldBeRTL,
       titleHasRTL,
       summaryHasRTL,
-      isRtlProp: note.is_rtl
+      isRtlProp: note.is_rtl,
+      summaryFirstChars: note.summary.substring(0, 30)
     });
     
     setNoteIsRTL(shouldBeRTL);
@@ -83,6 +87,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         <div 
           className="flex-1 overflow-auto p-6"
           dir={noteIsRTL ? 'rtl' : 'ltr'}
+          style={noteIsRTL ? { direction: 'rtl', textAlign: 'right' } : {}}
         >
           <div className={`flex mb-6 ${noteIsRTL ? 'justify-end flex-row-reverse' : 'justify-start'}`}>
             <div className={`flex items-center ${noteIsRTL ? 'space-x-reverse space-x-3' : 'space-x-3'}`}>
@@ -97,9 +102,8 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
               )}
               <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
                 {note.created_at && new Date(note.created_at).toLocaleDateString()}
-                {/* We'll conditionally display the language based on RTL detection */}
-                {note.language && !noteIsRTL && ` • ${note.language.toUpperCase()}`}
-                {noteIsRTL && ` • HE`}
+                {/* For Hebrew notes, force HE language tag regardless of what was detected */}
+                {noteIsRTL ? ' • HE' : note.language && ` • ${note.language.toUpperCase()}`}
               </Card>
             </div>
           </div>
