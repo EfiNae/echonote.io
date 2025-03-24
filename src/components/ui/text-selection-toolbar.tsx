@@ -1,5 +1,5 @@
 
-import { Bold } from "lucide-react";
+import { Bold, Italic } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
 interface TextSelectionToolbarProps {
@@ -15,6 +15,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     const container = containerRef.current;
     if (!container) return;
 
+    // Handle selection change and position toolbar
     const handleSelectionChange = () => {
       const selection = window.getSelection();
       
@@ -43,33 +44,47 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       
-      // Position the toolbar below the text, close to it
+      // Calculate viewport-relative position (for fixed positioning)
+      // Position the toolbar just below the text with a small offset
       setPosition({
-        top: rect.bottom + 2, // Position directly below the text
-        left: rect.left + rect.width / 2 // Center horizontally
+        top: rect.bottom + 5, // Position directly below selection with 5px offset
+        left: rect.left + (rect.width / 2) // Center horizontally
       });
       
       setVisible(true);
     };
 
-    // Hide toolbar when clicking outside
+    // Hide toolbar when clicking outside or on deselection
     const handleClickOutside = (e: MouseEvent) => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
         setVisible(false);
       }
     };
 
+    // Handle window scroll to reposition toolbar
+    const handleScroll = () => {
+      if (visible) {
+        handleSelectionChange();
+      }
+    };
+
     document.addEventListener("selectionchange", handleSelectionChange);
     document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     
     return () => {
       document.removeEventListener("selectionchange", handleSelectionChange);
       document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("scroll", handleScroll);
     };
-  }, [containerRef]);
+  }, [containerRef, visible]);
 
   const applyBold = () => {
     document.execCommand("bold", false);
+  };
+
+  const applyItalic = () => {
+    document.execCommand("italic", false);
   };
 
   return (
@@ -79,7 +94,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       style={{
         top: `${position.top}px`,
         left: `${position.left}px`,
-        transform: `translateX(-50%) ${visible ? 'translateY(0)' : 'translateY(-10px)'}`
+        transform: `translateX(-50%) ${visible ? 'translateY(0)' : 'translateY(8px)'}` // Center horizontally
       }}
     >
       <button 
@@ -87,7 +102,14 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         onClick={applyBold}
         aria-label="Bold"
       >
-        <Bold size={13} />
+        <Bold size={14} />
+      </button>
+      <button 
+        className="format-button" 
+        onClick={applyItalic}
+        aria-label="Italic"
+      >
+        <Italic size={14} />
       </button>
     </div>
   );

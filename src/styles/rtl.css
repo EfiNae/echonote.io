@@ -12,11 +12,16 @@
   unicode-bidi: plaintext !important;
 }
 
-.rtl-summary ul, .rtl-summary ol {
-  padding-right: 1.5rem !important;
+/* Improved bullet point styling and spacing for RTL */
+.rtl-summary ul, 
+.rtl-summary ol,
+[dir="rtl"] ul, 
+[dir="rtl"] ol {
+  padding-right: 2.5rem !important; /* Increased padding for better spacing */
   padding-left: 0 !important;
-  margin-right: 1rem !important;
+  margin-right: 0 !important;
   margin-left: 0 !important;
+  list-style-position: outside !important; /* Force outside positioning */
 }
 
 /* Improved bullet point positioning for RTL text */
@@ -26,8 +31,10 @@
   justify-content: flex-start !important;
   text-align: right !important;
   direction: rtl !important;
-  align-items: flex-start !important; /* Ensure vertical alignment */
-  width: 100% !important; /* Full width */
+  align-items: baseline !important; /* Align with text baseline */
+  width: 100% !important;
+  padding-inline-start: 0 !important;
+  margin-bottom: 0.75rem !important;
 }
 
 .bullet-point-rtl {
@@ -37,10 +44,12 @@
 
 .bullet-dot-rtl {
   margin-left: 0 !important;
-  margin-right: 16px !important; /* Increased spacing between bullet and text */
-  margin-top: 5px !important; /* Improved vertical alignment */
+  margin-right: 24px !important; /* Increased spacing between bullet and text */
+  margin-top: 0.25rem !important; /* Better vertical alignment */
   flex-shrink: 0 !important;
-  line-height: 1 !important; /* Better vertical alignment */
+  width: 4px !important; /* Fixed width for the bullet */
+  height: 4px !important; /* Fixed height for the bullet */
+  border-radius: 50% !important; /* Ensure perfect circle */
 }
 
 .rtl-summary li {
@@ -49,13 +58,22 @@
   display: flex !important;
   flex-direction: row-reverse !important;
   justify-content: flex-start !important;
-  align-items: flex-start !important;
-  margin-bottom: 0.75rem !important; /* Add spacing between list items */
+  align-items: baseline !important;
+  margin-bottom: 0.75rem !important;
+  padding-inline-start: 0 !important;
+  position: relative !important;
 }
 
-.rtl-summary li > *:first-child {
+/* Custom bullet implementation for RTL */
+.rtl-summary li::before {
+  content: "•" !important;
+  display: inline-block !important;
   margin-left: 0 !important;
-  margin-right: 16px !important; /* Increased spacing */
+  margin-right: 16px !important;
+  width: 1em !important;
+  position: absolute !important;
+  right: -2em !important;
+  text-align: center !important;
 }
 
 .rtl-summary h1,
@@ -89,34 +107,31 @@
   text-align: right !important;
 }
 
-[dir="rtl"] ul, [dir="rtl"] ol {
-  padding-right: 1.5rem !important;
-  padding-left: 0 !important;
-  margin-right: 1rem !important;
-  margin-left: 0 !important;
+/* Improved RTL bullet points with custom styling - more consistent and cleaner */
+[dir="rtl"] ul, 
+[dir="rtl"] ol {
+  list-style: none !important; /* Remove default bullets */
+  list-style-position: outside !important;
 }
 
 [dir="rtl"] li {
-  display: flex !important;
-  flex-direction: row-reverse !important;
+  position: relative !important;
+  display: block !important; /* Use block instead of flex for more consistent spacing */
   text-align: right !important;
-  justify-content: flex-start !important;
-  align-items: center !important; /* Improved vertical alignment */
-  margin-bottom: 0.75rem !important; /* Add spacing between list items */
+  padding-right: 1.5em !important; /* Space for the bullet */
+  margin-bottom: 0.75rem !important;
 }
 
-[dir="rtl"] li > div:first-child {
-  flex: 1 !important;
-}
-
-[dir="rtl"] li > div:last-child {
-  margin-left: 0 !important;
-  margin-right: 16px !important; /* Increased spacing between bullet and text */
-  margin-top: 0 !important; /* Better vertical alignment */
-}
-
-[dir="rtl"] .flex-row {
-  flex-direction: row-reverse !important;
+/* Custom bullet for RTL lists */
+[dir="rtl"] li::before {
+  content: "•" !important;
+  position: absolute !important;
+  right: 0 !important; /* Position at the start of the indented area */
+  top: 0 !important;
+  color: #666 !important; /* Subtle color */
+  display: inline-block !important;
+  width: 1em !important;
+  margin-right: 0.5em !important;
 }
 
 /* Super specific selectors to override Tailwind defaults */
@@ -142,4 +157,20 @@
 *:has(> [lang="he"]) {
   direction: rtl !important;
   text-align: right !important;
+}
+
+/* Ensure uniform bullet points in RTL content */
+.rtl-summary ul li {
+  list-style-type: none !important;
+  position: relative !important;
+  padding-right: 1.5em !important;
+}
+
+/* ChatGPT Canvas-like bullet styling */
+.rtl-summary ul li::before {
+  content: "•" !important;
+  position: absolute !important;
+  right: 0 !important;
+  color: #666 !important;
+  font-size: 1.2em !important;
 }

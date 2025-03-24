@@ -108,7 +108,7 @@ const extractSections = (processedSummary: string) => {
 };
 
 /**
- * Formats an individual item (bullet point) with proper styling
+ * Formats an individual item (bullet point) with proper styling and RTL support
  * @param item The text content of the item
  * @param forcedRTL Whether to force RTL styling
  * @returns Formatted HTML for the item
@@ -118,18 +118,13 @@ const formatBulletPoint = (item: string, forcedRTL: boolean): string => {
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
   if (forcedRTL) {
-    // Further improved RTL bullet points with better vertical alignment
-    return `<li class="flex rtl-bullet-point" style="direction: rtl !important; text-align: right !important; display: flex !important; flex-direction: row-reverse !important; justify-content: flex-start !important; align-items: center !important; margin-bottom: 0.5rem !important;">
-      <div class="bullet-point-rtl" style="margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; flex: 1 !important; text-align: right !important;">
-        <span class="text-gray-700 leading-relaxed" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
-      </div>
-      <div class="flex-shrink-0 bullet-dot-rtl" style="order: 1 !important; margin-left: 0 !important; margin-right: 8px !important; margin-top: 0 !important; line-height: 1.5 !important;">
-        <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
-      </div>
+    // ChatGPT Canvas-style RTL bullet points with clean spacing
+    return `<li class="rtl-bullet-point">
+      <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
     </li>`;
   } else {
     // LTR bullet points (standard left alignment)
-    return `<li class="flex text-left items-center">
+    return `<li class="flex text-left items-baseline">
       <div class="flex-shrink-0 mr-2">
         <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
       </div>
@@ -171,9 +166,9 @@ const generateSectionHtml = (section: { title: string; items: string[] }, forced
   
   // Add bullet points with proper RTL/LTR alignment
   if (section.items.length > 0) {
-    // Enhanced RTL-specific styles for list containers
-    const rtlListStyle = forcedRTL ? 'style="padding-right: 1.5rem !important; padding-left: 0 !important; direction: rtl !important; text-align: right !important;"' : '';
-    html += `<ul class="space-y-3 mb-6 ${forcedRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}" ${rtlListStyle}>`;
+    // Enhanced RTL-specific styles for list containers - ChatGPT Canvas style
+    const rtlListClass = forcedRTL ? 'rtl-list' : '';
+    html += `<ul class="space-y-3 mb-6 ${rtlListClass}">`;
     
     section.items.forEach(item => {
       html += formatBulletPoint(item, forcedRTL);
