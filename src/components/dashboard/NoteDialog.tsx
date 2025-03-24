@@ -84,8 +84,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
           .from('shared_notes')
           .insert({
             note_id: note.id,
-            share_token: shareToken,
-            created_at: new Date().toISOString()
+            share_token: shareToken
           });
         
         if (insertError) throw insertError;

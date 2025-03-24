@@ -1,142 +1,26 @@
 
 import { formatSummary } from '@/utils/summaryFormatting';
-import { isRTL as detectRTL } from '@/utils/rtlDetection';
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertTriangle, InfoIcon } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Card } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState } from "react";
-import EditableContent from './EditableContent';
 
 interface SummaryDisplayProps {
   summary: string;
   isRTL: boolean;
 }
 
-const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) => {
-  const { toast } = useToast();
-  const [showDebugInfo, setShowDebugInfo] = useState(false);
-  // ALWAYS check content directly for RTL, don't just rely on props
-  const [isRTL, setIsRTL] = useState(initialIsRTL);
-  const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary, initialIsRTL));
+const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
+  // Process the summary into HTML with proper formatting
+  const formattedSummary = formatSummary(summary, isRTL);
   
-  useEffect(() => {
-    // CRITICAL: Content-based detection always takes priority
-    const summaryHasRTL = detectRTL(summary);
-    
-    console.log('Summary RTL detection in SummaryDisplay:', { 
-      providedIsRTL: initialIsRTL, 
-      detectedFromContent: summaryHasRTL, 
-      summaryStart: summary.substring(0, 30)
-    });
-    
-    // Content-based detection ALWAYS overrides props for maximum reliability
-    const shouldBeRTL = summaryHasRTL || initialIsRTL;
-    
-    if (shouldBeRTL) {
-      console.log('Setting RTL mode to TRUE based on content or props');
-      setIsRTL(true);
-    } else {
-      setIsRTL(initialIsRTL);
-    }
-    
-    // Update formatted summary when RTL status changes
-    setFormattedSummary(formatSummary(summary, shouldBeRTL));
-    
-    // Enhanced detection for incomplete summaries
-    const seemsTruncated = 
-      summary.endsWith('...') || 
-      summary.includes('[תקציר לא הושלם בהצלחה') ||
-      // Check if summary ends with a section header without content
-      /\*\*[\w\s]+\*\*\s*$/.test(summary) ||
-      // Check for abrupt ending without proper closure
-      (!summary.endsWith('.') && !summary.endsWith('!') && !summary.endsWith('?') && summary.length > 100);
-    
-    if (seemsTruncated) {
-      console.log("Summary appears to be truncated:", {
-        summaryLength: summary.length,
-        lastFewChars: summary.slice(-20),
-        endsWithPunctuation: summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')
-      });
-      
-      toast({
-        title: "Summary may be incomplete",
-        description: "The AI summary may be incomplete. Please check for any missing content.",
-        variant: "destructive"
-      });
-    }
-  }, [summary, initialIsRTL, toast]);
-
-  // Generate language attribute for proper rendering
-  const langAttribute = isRTL ? 'he' : 'en';
-
-  // Handle updates to editable content
-  const handleContentChange = (newContent: string) => {
-    console.log("Content updated:", newContent.substring(0, 30) + "...");
-  };
-
   return (
-    <div className="h-full flex flex-col">
-      <div className={`flex justify-between items-center mb-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
-        <h4 className={`text-sm font-medium text-gray-700 ${
-          isRTL ? 'text-right' : 'text-left'
-        }`}>AI Summary</h4>
-        
-        <button 
-          onClick={() => setShowDebugInfo(!showDebugInfo)}
-          className="text-xs text-gray-500 flex items-center gap-1 hover:text-gray-700 transition-colors"
-          aria-label={showDebugInfo ? "Hide debug information" : "Show debug information"}
-        >
-          <InfoIcon size={14} />
-          {showDebugInfo ? "Hide Details" : "Show Details"}
-        </button>
-      </div>
-      
-      {summary.includes('[תקציר לא הושלם בהצלחה') && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>
-            Summary generation encountered an error. Please try again.
-          </AlertDescription>
-        </Alert>
-      )}
-      
-      {showDebugInfo && (
-        <Alert variant="default" className="mb-4 text-xs">
-          <div className="space-y-1">
-            <p>Summary length: {summary.length} characters</p>
-            <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
-            <p>Hebrew chars: {(summary.match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
-            <p>Last 20 chars: "{summary.slice(-20)}"</p>
-            <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
-            <p>RTL mode: {isRTL.toString()}</p>
-            <p>RTL detected from content: {detectRTL(summary).toString()}</p>
-          </div>
-        </Alert>
-      )}
-      
-      <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden">
-        <ScrollArea className="h-full w-full" type="auto">
-          <div 
-            className={`p-6 ${isRTL ? 'rtl-summary' : ''} note-content`}
-            dir={isRTL ? 'rtl' : 'ltr'}
-            lang={langAttribute}
-            style={{
-              direction: isRTL ? 'rtl' : 'ltr',
-              textAlign: isRTL ? 'right' : 'left',
-              unicodeBidi: isRTL ? 'plaintext' : 'normal'
-            }}
-          >
-            <EditableContent 
-              initialContent={formattedSummary.__html}
-              isRTL={isRTL}
-              onChange={handleContentChange}
-            />
-          </div>
-        </ScrollArea>
-      </Card>
-    </div>
+    <div 
+      className={`${isRTL ? 'rtl-summary' : ''} note-content`}
+      dir={isRTL ? 'rtl' : 'ltr'}
+      style={{
+        direction: isRTL ? 'rtl' : 'ltr',
+        textAlign: isRTL ? 'right' : 'left',
+        unicodeBidi: isRTL ? 'plaintext' : 'normal'
+      }}
+      dangerouslySetInnerHTML={formattedSummary}
+    />
   );
 };
 

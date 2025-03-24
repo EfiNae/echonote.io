@@ -32,12 +32,16 @@ const SharedNote = () => {
         setLoading(true);
         setError(null);
 
+        if (!token) {
+          throw new Error('No share token provided in URL');
+        }
+
         // First, get the note_id from the shared_notes table using the token
         const { data: sharedData, error: sharedError } = await supabase
           .from('shared_notes')
           .select('note_id')
           .eq('share_token', token)
-          .single();
+          .maybeSingle();
 
         if (sharedError) {
           throw new Error('This shared note link is invalid or has expired.');
