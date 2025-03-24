@@ -3,6 +3,8 @@
  * RTL-specific formatting utilities for summaries
  */
 
+import { Section } from './summaryProcessing';
+
 /**
  * Formats a bullet point with RTL styling
  * @param item The text content of the item
@@ -52,7 +54,7 @@ export const wrapWithRTLContainer = (content: string): string => {
  * @param section The section object with title and items
  * @returns HTML string for the RTL section
  */
-export const generateRTLSectionHtml = (section: { title: string; items: string[] }): string => {
+export const generateRTLSectionHtml = (section: Section): string => {
   let html = '';
   
   // Add section title with proper styling and RTL text direction

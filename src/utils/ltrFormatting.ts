@@ -3,6 +3,8 @@
  * LTR-specific formatting utilities for summaries
  */
 
+import { Section } from './summaryProcessing';
+
 /**
  * Formats an individual item (bullet point) with proper styling for LTR
  * @param item The text content of the item
@@ -40,7 +42,7 @@ export const formatLTRSectionTitle = (title: string): string => {
  * @param section The section object with title and items
  * @returns HTML string for the LTR section
  */
-export const generateLTRSectionHtml = (section: { title: string; items: string[] }): string => {
+export const generateLTRSectionHtml = (section: Section): string => {
   let html = '';
   
   // Add section title with proper styling
