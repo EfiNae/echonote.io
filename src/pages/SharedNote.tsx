@@ -6,12 +6,24 @@ import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import ErrorMessage from '@/components/shared/ErrorMessage';
 import SharedNoteContent from '@/components/shared/SharedNoteContent';
 import { useToast } from '@/hooks/use-toast';
+import { useEffect } from 'react';
 
 const SharedNote = () => {
   const { token } = useParams<{ token: string }>();
-  const { note, loading, error, noteIsRTL } = useSharedNote(token);
+  const { note, loading, error, noteIsRTL, debugInfo } = useSharedNote(token);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
+
+  // Debug info in console
+  useEffect(() => {
+    console.log('[SHARE DEBUG] Page render state:', { 
+      token, 
+      noteFound: !!note, 
+      loading, 
+      error,
+      debugInfo
+    });
+  }, [token, note, loading, error, debugInfo]);
 
   // Force lang attribute for proper language rendering
   const langAttribute = noteIsRTL ? 'he' : (note?.language || 'en');
@@ -21,7 +33,7 @@ const SharedNote = () => {
       try {
         await playAudio(note.audio_url);
       } catch (err) {
-        console.error('Error playing audio:', err);
+        console.error('[SHARE DEBUG] Error playing audio:', err);
         toast({
           title: "Audio playback error",
           description: "Could not play the audio recording.",
@@ -36,7 +48,17 @@ const SharedNote = () => {
   }
 
   if (error || !note) {
-    return <ErrorMessage title="Shared Note Not Found" message={error || 'The shared note could not be loaded.'} />;
+    // Show debug info in development environment
+    const isDevEnvironment = import.meta.env.DEV;
+    
+    return (
+      <ErrorMessage 
+        title="Shared Note Not Found" 
+        message={error || 'The shared note could not be loaded.'} 
+        debugInfo={debugInfo}
+        showDebug={isDevEnvironment}
+      />
+    );
   }
 
   return (

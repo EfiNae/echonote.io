@@ -1,10 +1,11 @@
 
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye } from 'lucide-react';
 import { Note } from '@/types/notes';
 import SummaryDisplay from '@/components/dashboard/notes/SummaryDisplay';
 import NoteMetadata from '@/components/shared/NoteMetadata';
+import { Badge } from '@/components/ui/badge';
 
 interface SharedNoteContentProps {
   note: Note;
@@ -27,11 +28,19 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
     >
       <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
         <div className="p-6 sm:p-8">
-          <div className="mb-6">
+          <div className="mb-6 flex justify-between items-center">
             <Link to="/" className={`inline-flex items-center text-indigo-600 hover:text-indigo-800 transition-colors ${isRTL ? 'flex-row-reverse' : ''}`}>
               <ArrowLeft size={16} className={isRTL ? 'ml-2' : 'mr-2'} />
               <span>Return to Dashboard</span>
             </Link>
+            
+            <Badge 
+              variant="outline" 
+              className="bg-gray-100 text-gray-700 flex items-center gap-1"
+            >
+              <Eye size={12} />
+              <span>Read-Only View</span>
+            </Badge>
           </div>
           
           <h1 
@@ -43,7 +52,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           
           <div className="mb-6">
             <NoteMetadata 
-              date={note.created_at && new Date(note.created_at).toLocaleDateString()}
+              date={note.created_at ? new Date(note.created_at).toLocaleDateString() : 'Unknown date'}
               language={note.language}
               isRTL={isRTL}
               hasAudio={!!note.audio_url}

@@ -10,6 +10,11 @@ export interface SharedNoteState {
   loading: boolean;
   error: string | null;
   noteIsRTL: boolean;
+  debugInfo?: {
+    tokenReceived: string | null;
+    noteFound: boolean;
+    expiration: string | null;
+  };
 }
 
 export function useSharedNote(token: string | undefined) {
@@ -17,7 +22,12 @@ export function useSharedNote(token: string | undefined) {
     note: null,
     loading: true,
     error: null,
-    noteIsRTL: false
+    noteIsRTL: false,
+    debugInfo: {
+      tokenReceived: token || null,
+      noteFound: false,
+      expiration: null
+    }
   });
   const { toast } = useToast();
 
@@ -25,16 +35,20 @@ export function useSharedNote(token: string | undefined) {
     const fetchSharedNote = async () => {
       try {
         if (!token) {
-          console.log("No token provided in URL");
+          console.log("[SHARE DEBUG] No token provided in URL");
           setState(prev => ({
             ...prev,
             error: 'Invalid share link',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              tokenReceived: null
+            }
           }));
           return;
         }
 
-        console.log("Fetching shared note with token:", token);
+        console.log("[SHARE DEBUG] Fetching shared note with token:", token);
         
         // First, get the note_id from shared_notes using the token
         const { data: sharedData, error: sharedError } = await supabase
@@ -43,10 +57,10 @@ export function useSharedNote(token: string | undefined) {
           .eq('share_token', token)
           .maybeSingle();
 
-        console.log("Shared data response:", sharedData, "Error:", sharedError);
+        console.log("[SHARE DEBUG] Shared data response:", sharedData, "Error:", sharedError);
 
         if (sharedError) {
-          console.error('Error fetching shared note:', sharedError);
+          console.error('[SHARE DEBUG] Error fetching shared note:', sharedError);
           toast({
             title: "Error accessing shared note",
             description: "There was a problem retrieving this shared note.",
@@ -55,33 +69,46 @@ export function useSharedNote(token: string | undefined) {
           setState(prev => ({
             ...prev,
             error: 'This shared link is invalid or has expired',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              noteFound: false
+            }
           }));
           return;
         }
 
         if (!sharedData || !sharedData.note_id) {
-          console.log("No shared note found with this token");
+          console.log("[SHARE DEBUG] No shared note found with this token");
           setState(prev => ({
             ...prev,
             error: 'This shared link is invalid or has expired',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              noteFound: false
+            }
           }));
           return;
         }
 
         // Check if share link has expired
         if (sharedData.expires_at && new Date(sharedData.expires_at) < new Date()) {
-          console.log("Share link has expired:", sharedData.expires_at);
+          console.log("[SHARE DEBUG] Share link has expired:", sharedData.expires_at);
           setState(prev => ({
             ...prev,
             error: 'This shared link has expired',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              noteFound: true,
+              expiration: sharedData.expires_at
+            }
           }));
           return;
         }
 
-        console.log("Found shared note with note_id:", sharedData.note_id);
+        console.log("[SHARE DEBUG] Found shared note with note_id:", sharedData.note_id);
 
         // Then, get the actual note data
         const { data: noteData, error: noteError } = await supabase
@@ -90,10 +117,10 @@ export function useSharedNote(token: string | undefined) {
           .eq('id', sharedData.note_id)
           .maybeSingle(); 
 
-        console.log("Note data response:", noteData, "Error:", noteError);
+        console.log("[SHARE DEBUG] Note data response:", noteData, "Error:", noteError);
 
         if (noteError) {
-          console.error('Error fetching note data:', noteError);
+          console.error('[SHARE DEBUG] Error fetching note data:', noteError);
           toast({
             title: "Error loading shared note",
             description: "There was an issue retrieving the shared note data.",
@@ -102,22 +129,30 @@ export function useSharedNote(token: string | undefined) {
           setState(prev => ({
             ...prev,
             error: 'Could not load the shared note',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              noteFound: false
+            }
           }));
           return;
         }
 
         if (!noteData) {
-          console.log("Note not found with ID:", sharedData.note_id);
+          console.log("[SHARE DEBUG] Note not found with ID:", sharedData.note_id);
           setState(prev => ({
             ...prev,
             error: 'The shared note could not be found',
-            loading: false
+            loading: false,
+            debugInfo: {
+              ...prev.debugInfo,
+              noteFound: false
+            }
           }));
           return;
         }
 
-        console.log("Successfully loaded note:", noteData.title);
+        console.log("[SHARE DEBUG] Successfully loaded note:", noteData.title);
         
         // Check if note has RTL content
         const summaryHasRTL = isRTL(noteData.summary || '');
@@ -128,10 +163,15 @@ export function useSharedNote(token: string | undefined) {
           note: noteData as Note,
           loading: false,
           error: null,
-          noteIsRTL: shouldBeRTL
+          noteIsRTL: shouldBeRTL,
+          debugInfo: {
+            tokenReceived: token,
+            noteFound: true,
+            expiration: sharedData.expires_at || null
+          }
         });
       } catch (err) {
-        console.error('Unexpected error:', err);
+        console.error('[SHARE DEBUG] Unexpected error:', err);
         toast({
           title: "Error occurred",
           description: "An unexpected error occurred while loading the shared note.",
@@ -140,7 +180,11 @@ export function useSharedNote(token: string | undefined) {
         setState(prev => ({
           ...prev,
           error: 'An unexpected error occurred',
-          loading: false
+          loading: false,
+          debugInfo: {
+            ...prev.debugInfo,
+            noteFound: false
+          }
         }));
       }
     };

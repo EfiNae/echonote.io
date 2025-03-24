@@ -1,7 +1,8 @@
 
 import React from 'react';
-import { PlayCircle } from 'lucide-react';
+import { PlayCircle, Calendar, Globe } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 interface NoteMetadataProps {
   date: string;
@@ -18,21 +19,33 @@ const NoteMetadata: React.FC<NoteMetadataProps> = ({
   hasAudio,
   onPlayAudio
 }) => {
+  // Safeguard display values
+  const displayDate = date || 'Unknown date';
+  const displayLanguage = language || (isRTL ? 'Hebrew' : 'English');
+  
   return (
     <div className={`flex ${isRTL ? 'justify-end' : 'justify-start'}`}>
-      <div className={`flex items-center ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'}`}>
-        {hasAudio && (
-          <button 
+      <div className={`flex flex-wrap items-center gap-3 ${isRTL ? 'flex-row-reverse' : ''}`}>
+        {hasAudio && onPlayAudio && (
+          <Button 
             onClick={onPlayAudio}
-            className="flex items-center text-xs text-gray-700 bg-gray-100 rounded-full px-3 py-1 hover:bg-gray-200 transition-colors"
+            variant="outline"
+            size="sm"
+            className="flex items-center text-xs"
           >
             <PlayCircle size={14} className={isRTL ? 'ml-1.5' : 'mr-1.5'} />
             <span>Play Recording</span>
-          </button>
+          </Button>
         )}
-        <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
-          {date}
-          {isRTL ? ' • HE' : language && ` • ${language.toUpperCase()}`}
+        
+        <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0 flex items-center gap-1">
+          <Calendar size={12} />
+          {displayDate}
+        </Card>
+        
+        <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0 flex items-center gap-1">
+          <Globe size={12} />
+          {isRTL ? 'Hebrew' : displayLanguage}
         </Card>
       </div>
     </div>
