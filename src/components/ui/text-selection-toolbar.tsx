@@ -43,9 +43,9 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       
-      // Position the toolbar below the text at the center
+      // Position the toolbar just below the text with a small gap
       setPosition({
-        top: rect.bottom + 8, // Position below the text with a small gap
+        top: rect.top + rect.height + 5, // Position closer to text with just 5px gap
         left: rect.left + rect.width / 2 // Center horizontally
       });
       
@@ -87,7 +87,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         onClick={applyBold}
         aria-label="Bold"
       >
-        <Bold size={14} />
+        <Bold size={13} />
       </button>
     </div>
   );
