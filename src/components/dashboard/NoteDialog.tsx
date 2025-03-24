@@ -1,6 +1,6 @@
 
 import { Note } from '@/types/notes';
-import NoteDialogHeader from './notes/NoteDialogHeader';
+import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
 import { useNoteDialog } from './notes/dialog/useNoteDialog';
 
