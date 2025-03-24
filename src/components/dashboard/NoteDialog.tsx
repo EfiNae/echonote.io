@@ -33,6 +33,18 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     };
   }, [isExpanded]);
 
+  // Log the note details for debugging
+  useEffect(() => {
+    console.log("Note dialog opened with:", {
+      noteId: note.id,
+      title: note.title,
+      summaryLength: note.summary.length,
+      isRTL: noteIsRTL,
+      firstPart: note.summary.substring(0, 100),
+      lastPart: note.summary.substring(note.summary.length - 100)
+    });
+  }, [note, noteIsRTL]);
+
   return (
     <div 
       className={`fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
@@ -43,7 +55,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         className={`bg-gray-50 rounded-xl shadow-2xl w-full flex flex-col overflow-hidden transition-all duration-300 ${
           isExpanded 
             ? 'max-w-full h-screen rounded-none' 
-            : 'max-w-4xl max-h-[90vh]'
+            : 'max-w-4xl max-h-[95vh]'
         }`}
       >
         <NoteDialogHeader 

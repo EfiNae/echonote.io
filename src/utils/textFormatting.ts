@@ -57,21 +57,46 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     summary += "\n\n**הערה: ייתכן שהתקציר הזה אינו שלם. אנא עיין בתמלול המלא מטה.**";
   }
 
+  // Process markdown headers (# Heading1, ## Heading2, etc.)
+  let processedSummary = summary.replace(/^(#+)\s+(.*?)$/gm, (match, hashes, content) => {
+    const level = hashes.length;
+    const className = level === 1 ? 'text-xl font-bold mb-3 mt-5' : 
+                     level === 2 ? 'text-lg font-semibold mb-2 mt-4' : 
+                     'text-base font-medium mb-2 mt-3';
+    
+    return `<h${level} class="${className}">${content}</h${level}>`;
+  });
+
   // Extract sections (headers and their content)
   const sections = [];
   let currentSection = { title: '', items: [] as string[] };
   
   // Split by lines and process each line
-  summary.split('\n').forEach(line => {
+  processedSummary.split('\n').forEach(line => {
     const trimmedLine = line.trim();
     
     // Skip empty lines
     if (!trimmedLine) return;
     
-    // Check if the line is a section header (not a bullet point)
-    if (!trimmedLine.match(/^[-•*]\s|^\d+\.\s/) && 
-        !trimmedLine.match(/^[#]+\s/) && 
-        trimmedLine.length > 3) {
+    // Check if the line is a heading (from the already processed HTML)
+    if (trimmedLine.startsWith('<h')) {
+      // If we already have content in the current section, push it and start a new one
+      if (currentSection.items.length > 0 || currentSection.title) {
+        sections.push({...currentSection});
+      }
+      
+      // Extract the title from the HTML heading
+      const titleMatch = trimmedLine.match(/>([^<]+)</);
+      // Set the new section title
+      currentSection = {
+        title: titleMatch ? titleMatch[1] : trimmedLine,
+        items: []
+      };
+    }
+    // Check if the line is a section header (not a bullet point or HTML heading)
+    else if (!trimmedLine.match(/^[-•*]\s|^\d+\.\s|^<h\d/) && 
+            !trimmedLine.match(/^[#]+\s/) && 
+            trimmedLine.length > 3) {
       
       // If we already have content in the current section, push it and start a new one
       if (currentSection.items.length > 0 || currentSection.title) {
@@ -113,25 +138,30 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   const mainDir = noteIsRTL ? 'rtl' : 'ltr';
   const mainAlign = noteIsRTL ? 'text-right' : 'text-left';
   
-  htmlContent += `<div dir="${mainDir}" class="${mainAlign}">`;
+  htmlContent += `<div dir="${mainDir}" class="${mainAlign} space-y-4">`;
   
   sections.forEach(section => {
     // Add section title with proper styling and text direction
     if (section.title) {
-      htmlContent += `<h3 class="text-lg font-semibold mb-4 mt-6 text-gray-900">${section.title}</h3>`;
+      // Check if the title is already an HTML heading
+      if (section.title.startsWith('<h')) {
+        htmlContent += section.title;
+      } else {
+        htmlContent += `<h3 class="text-lg font-semibold mb-3 mt-5 text-gray-900">${section.title}</h3>`;
+      }
     }
     
     // Add bullet points
     if (section.items.length > 0) {
-      htmlContent += `<ul class="space-y-3 mb-6">`;
+      htmlContent += `<ul class="space-y-3 mb-5">`;
       
       section.items.forEach(item => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
         // Create consistent bullet points with proper alignment and spacing
-        htmlContent += `<li class="flex items-start">
-          <span class="text-indigo-600 mr-2">•</span>
+        htmlContent += `<li class="flex items-start ${noteIsRTL ? 'flex-row-reverse' : ''}">
+          <span class="text-indigo-600 ${noteIsRTL ? 'ml-2' : 'mr-2'}">•</span>
           <span class="text-gray-700">${formattedItem}</span>
         </li>`;
       });

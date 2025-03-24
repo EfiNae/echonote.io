@@ -49,6 +49,25 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
     });
   }, [summary, toast]);
 
+  // Extract markdown headers for better formatting
+  const extractHeaders = (text: string) => {
+    const headerRegex = /^#+\s+(.+)$/gm;
+    let matches = [];
+    let match;
+    
+    while ((match = headerRegex.exec(text)) !== null) {
+      matches.push({
+        fullMatch: match[0],
+        headerText: match[1],
+        index: match.index
+      });
+    }
+    
+    return matches;
+  };
+  
+  const headers = extractHeaders(summary);
+  
   return (
     <div className={`mb-6`}>
       <div className="flex justify-between items-center mb-4">
@@ -78,6 +97,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         <Alert variant="default" className="mb-4 text-xs">
           <div className="space-y-1">
             <p>Summary length: {summary.length} characters</p>
+            <p>Headers found: {headers.length}</p>
             <p>Sections: {(summary.match(/\*\*[^*]+\*\*/g) || []).length}</p>
             <p>Last 20 chars: "{summary.slice(-20)}"</p>
             <p>Ends properly: {(summary.endsWith('.') || summary.endsWith('!') || summary.endsWith('?')).toString()}</p>
@@ -86,7 +106,7 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
       )}
       
       <Card className="overflow-hidden bg-white">
-        <ScrollArea className="max-h-[600px]">
+        <ScrollArea className="max-h-[600px]" type="always">
           <div className="p-6">
             <div 
               className={`prose prose-indigo max-w-none ${isRTL ? 'text-right' : 'text-left'}`}
