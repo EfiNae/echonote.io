@@ -90,7 +90,7 @@ serve(async (req) => {
     
     // Server-side processing mode - get file from storage
     if (processingMode === 'storage' && filePath) {
-      logDebug('Using server-side storage processing mode', { filePath });
+      logDebug('Using server-side storage processing mode with Signed URL approach', { filePath });
       
       try {
         // Download the file from Supabase storage
@@ -115,9 +115,8 @@ serve(async (req) => {
           contentType: fileData.type
         });
         
-        // Create direct access to the CloudConvert API - using the official API
-        // This bypasses browser CORS issues since we're on the server
-        logDebug('Creating CloudConvert job via API');
+        // Use the Signed URL approach
+        logDebug('Using CloudConvert Signed URL approach');
         
         // Convert job parameters to JSON string
         const jobParametersStr = JSON.stringify(jobParameters);
@@ -149,53 +148,78 @@ serve(async (req) => {
           
         logDebug('Created signature for CloudConvert job', { signatureHex: signatureHex.substring(0, 10) + '...' });
         
-        // Create the CloudConvert job using their API
-        const apiResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${CLOUDCONVERT_SIGNING_SECRET}`
-          },
-          body: jobParametersStr
+        // Encode job parameters for URL
+        const encodedJobParameters = encodeURIComponent(jobParametersStr);
+        
+        // Create the CloudConvert signed URL
+        const signedUrl = `https://cloudconvert.com/convert?job=${encodedJobParameters}&expires=${timestamp}&signature=${signatureHex}`;
+        
+        logDebug('CloudConvert signed URL generated', { 
+          url: signedUrl.substring(0, 100) + '...'
         });
         
-        if (!apiResponse.ok) {
-          const errorText = await apiResponse.text();
-          logDebug('Error response from CloudConvert API', { 
-            status: apiResponse.status,
-            statusText: apiResponse.statusText,
-            body: errorText
+        // Now we need to manually upload the file using the signed URL
+        // This simulates what the browser would do
+        
+        // First fetch the URL to get the upload form data
+        logDebug('Fetching upload form from signed URL');
+        const signedUrlResponse = await fetch(signedUrl);
+        
+        if (!signedUrlResponse.ok) {
+          logDebug('Error fetching from signed URL', { 
+            status: signedUrlResponse.status,
+            statusText: signedUrlResponse.statusText
           });
-          throw new Error(`CloudConvert API error: ${apiResponse.status} ${apiResponse.statusText}`);
+          throw new Error(`Failed to fetch from signed URL: ${signedUrlResponse.status} ${signedUrlResponse.statusText}`);
         }
         
-        const jobResponse = await apiResponse.json();
-        logDebug('CloudConvert job created successfully', { 
-          jobId: jobResponse.data.id,
-          tasks: jobResponse.data.tasks.map(t => ({ id: t.id, operation: t.operation }))
-        });
+        // We need to extract the form data from the HTML response
+        const htmlText = await signedUrlResponse.text();
         
-        // Find the upload task and get the upload URL
-        const uploadTask = jobResponse.data.tasks.find(task => task.operation === 'import/upload');
-        if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-          logDebug('No upload URL found in job response', { jobResponse });
-          throw new Error('No upload URL found in CloudConvert job response');
+        // Extract form action URL using regex
+        const formActionMatch = htmlText.match(/form action="([^"]+)"/);
+        if (!formActionMatch || !formActionMatch[1]) {
+          logDebug('Could not find form action URL in HTML response');
+          throw new Error('Could not extract upload form URL from CloudConvert response');
         }
         
-        const uploadUrl = uploadTask.result.form.url;
+        const uploadUrl = formActionMatch[1];
+        logDebug('Extracted upload URL from form', { uploadUrl });
+        
+        // Extract form fields using regex
+        const formDataFields: Record<string, string> = {};
+        const inputRegex = /<input[^>]*name="([^"]+)"[^>]*value="([^"]+)"[^>]*>/g;
+        let match;
+        
+        while ((match = inputRegex.exec(htmlText)) !== null) {
+          const [_, name, value] = match;
+          if (name && name !== 'file') {
+            formDataFields[name] = value;
+          }
+        }
+        
+        logDebug('Extracted form fields for upload', { fields: Object.keys(formDataFields) });
+        
+        if (Object.keys(formDataFields).length === 0) {
+          logDebug('No form fields found in HTML response');
+          throw new Error('Could not extract form fields from CloudConvert response');
+        }
+        
+        // Create FormData for upload
         const uploadFormData = new FormData();
         
-        // Add all the fields from the form
-        Object.entries(uploadTask.result.form.parameters).forEach(([key, value]) => {
-          uploadFormData.append(key, value as string);
+        // Add all extracted fields
+        Object.entries(formDataFields).forEach(([key, value]) => {
+          uploadFormData.append(key, value);
         });
         
         // Add the file to the form
         uploadFormData.append('file', new File([fileData], fileName, { type: fileType }));
         
         logDebug('Uploading file to CloudConvert', { 
-          uploadUrl: uploadUrl.substring(0, 30) + '...',
-          formDataKeys: Object.keys(uploadTask.result.form.parameters)
+          uploadUrl,
+          formFields: Object.keys(formDataFields),
+          fileSize: fileData.size
         });
         
         // Upload the file to CloudConvert
@@ -214,69 +238,55 @@ serve(async (req) => {
           throw new Error(`File upload to CloudConvert failed: ${uploadResponse.status} ${uploadResponse.statusText}`);
         }
         
-        logDebug('File uploaded successfully to CloudConvert', { uploadResponseStatus: uploadResponse.status });
+        // The upload should redirect to a results page
+        const resultPageUrl = uploadResponse.url;
+        logDebug('Upload successful, redirected to result page', { resultPageUrl });
         
-        // Wait for the job to complete - poll the job status
-        logDebug('Waiting for conversion job to complete', { jobId: jobResponse.data.id });
-        let jobComplete = false;
-        let jobResult = null;
+        // Wait for the conversion to complete - poll the result page periodically
+        logDebug('Waiting for conversion to complete');
+        let convertedFileUrl = null;
         let attempts = 0;
         const MAX_ATTEMPTS = 30;
         
-        while (!jobComplete && attempts < MAX_ATTEMPTS) {
+        while (!convertedFileUrl && attempts < MAX_ATTEMPTS) {
           attempts++;
           await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2 seconds between checks
           
-          const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobResponse.data.id}`, {
-            headers: {
-              'Authorization': `Bearer ${CLOUDCONVERT_SIGNING_SECRET}`
-            }
-          });
+          // Fetch the result page
+          const resultPageResponse = await fetch(resultPageUrl);
           
-          if (!statusResponse.ok) {
-            logDebug('Error checking job status', { 
-              status: statusResponse.status,
+          if (!resultPageResponse.ok) {
+            logDebug('Error checking result page', { 
+              status: resultPageResponse.status,
               attempt: attempts
             });
             continue;
           }
           
-          const statusData = await statusResponse.json();
-          logDebug('Job status check', { 
-            attempt: attempts,
-            status: statusData.data.status,
-            tasks: statusData.data.tasks.map(t => ({ id: t.id, operation: t.operation, status: t.status }))
-          });
+          const resultPageHtml = await resultPageResponse.text();
           
-          if (statusData.data.status === 'finished') {
-            jobComplete = true;
-            
-            // Find the export task to get the download URL
-            const exportTask = statusData.data.tasks.find(task => task.operation === 'export/url');
-            if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
-              jobResult = exportTask.result.files[0].url;
-              logDebug('Found download URL', { url: jobResult.substring(0, 30) + '...' });
-            } else {
-              logDebug('Export task complete but no files found', { exportTask });
-              throw new Error('No files found in completed export task');
-            }
-          } else if (statusData.data.status === 'error') {
-            logDebug('Job failed', { 
-              status: statusData.data.status,
-              errors: statusData.data.errors || []
+          // Look for download link in the result page
+          const downloadLinkMatch = resultPageHtml.match(/href="(https:\/\/storage\.cloudconvert\.com\/[^"]+)"/);
+          
+          if (downloadLinkMatch && downloadLinkMatch[1]) {
+            convertedFileUrl = downloadLinkMatch[1];
+            logDebug('Found download URL on result page', { 
+              url: convertedFileUrl.substring(0, 30) + '...',
+              attempt: attempts
             });
-            throw new Error('CloudConvert job failed: ' + JSON.stringify(statusData.data.errors || []));
+          } else {
+            logDebug('No download URL found yet, will retry', { attempt: attempts });
           }
         }
         
-        if (!jobResult) {
-          logDebug('No download URL found after job completion');
-          throw new Error('No download URL found after job completion');
+        if (!convertedFileUrl) {
+          logDebug('Max attempts reached without finding download URL');
+          throw new Error('Could not find download URL after maximum attempts');
         }
         
         // Download the converted file
-        logDebug('Downloading converted file', { url: jobResult.substring(0, 30) + '...' });
-        const convertedFileResponse = await fetch(jobResult);
+        logDebug('Downloading converted file', { url: convertedFileUrl.substring(0, 30) + '...' });
+        const convertedFileResponse = await fetch(convertedFileUrl);
         
         if (!convertedFileResponse.ok) {
           logDebug('Error downloading converted file', { 
@@ -313,9 +323,9 @@ serve(async (req) => {
         return new Response(
           JSON.stringify({
             success: true,
-            message: "CloudConvert server-side processing complete",
+            message: "CloudConvert server-side processing complete using Signed URL",
             base64Data: base64Data,
-            jobId: jobResponse.data.id
+            jobId: jobId
           }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
