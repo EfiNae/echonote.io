@@ -9,24 +9,20 @@
 export function detectRTLText(text: string): boolean {
   if (!text) return false;
   
-  // Enhanced regex for RTL languages with improved detection
+  // Enhanced regex for RTL languages with super sensitive detection
   const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   
-  // Count the number of RTL characters
-  const sampleText = text.substring(0, 300); // Take a larger sample
-  const rtlMatches = sampleText.match(rtlRegex) || [];
-  const rtlCharCount = rtlMatches.length;
+  // Even a single Hebrew/Arabic character should trigger RTL mode
+  const hasRTLChars = rtlRegex.test(text);
   
   console.log('RTL detection details:', {
     textSample: text.substring(0, 30) + '...',
-    rtlCharCount,
-    textLength: sampleText.length,
-    percentage: (rtlCharCount / sampleText.length) * 100
+    hasRTLChars,
+    textLength: text.length
   });
   
-  // Lower threshold: if more than 5% of the characters are RTL, consider it an RTL text
-  // This makes us more sensitive to detecting RTL content
-  return rtlCharCount > 0 && (rtlCharCount / sampleText.length) > 0.05;
+  // Any RTL character presence should trigger RTL mode
+  return hasRTLChars;
 }
 
 /**
@@ -40,20 +36,17 @@ export function detectHebrewText(text: string): boolean {
   // More specific Hebrew regex
   const hebrewRegex = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
   
-  // Count the number of Hebrew characters
-  const sampleText = text.substring(0, 300);
-  const hebrewMatches = sampleText.match(hebrewRegex) || [];
-  const hebrewCharCount = hebrewMatches.length;
+  // Even a single Hebrew character should trigger Hebrew detection
+  const hasHebrewChars = hebrewRegex.test(text);
   
   console.log('Hebrew detection details:', {
     textSample: text.substring(0, 30) + '...',
-    hebrewCharCount,
-    textLength: sampleText.length,
-    percentage: (hebrewCharCount / sampleText.length) * 100
+    hasHebrewChars,
+    textLength: text.length
   });
   
-  // Lower threshold: if more than 5% of the characters are Hebrew, consider it a Hebrew text
-  return hebrewCharCount > 0 && (hebrewCharCount / sampleText.length) > 0.05;
+  // Any Hebrew character presence should trigger Hebrew detection
+  return hasHebrewChars;
 }
 
 /**
@@ -66,23 +59,18 @@ export function validateLanguageDetection(detectedLanguage: string, textSample: 
   console.log(`Validating language detection: detected as ${detectedLanguage}`);
   console.log(`Text sample: ${textSample.substring(0, 50)}`);
   
-  // Always check for RTL regardless of detected language
+  // ALWAYS check for RTL/Hebrew regardless of detected language
+  if (detectHebrewText(textSample)) {
+    console.log("Hebrew text detected! Overriding to Hebrew (he)");
+    return "he";
+  }
+  
   if (detectRTLText(textSample)) {
-    console.log("Text contains RTL characters");
+    console.log("RTL text detected! Checking specific language");
     
-    // Detect Hebrew specifically
-    if (detectHebrewText(textSample)) {
-      console.log("Overriding detected language to Hebrew (he)");
-      return "he";
-    }
-    
-    // For other RTL languages that aren't Hebrew
-    if (detectedLanguage === "en") {
-      console.warn("WARNING: Text contains RTL characters but language was detected as English");
-      // Default to Arabic if it's RTL but not Hebrew and was detected as English
-      console.log("Defaulting to Arabic (ar) since it's RTL but not Hebrew");
-      return "ar";
-    }
+    // If it's not Hebrew but has RTL characters, it's likely Arabic
+    console.log("Defaulting to Arabic (ar) for non-Hebrew RTL text");
+    return "ar";
   }
   
   return detectedLanguage;

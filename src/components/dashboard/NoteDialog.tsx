@@ -17,19 +17,19 @@ interface NoteDialogProps {
 
 const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [noteIsRTL, setNoteIsRTL] = useState(false); // Initialize as false and detect properly in useEffect
+  const [noteIsRTL, setNoteIsRTL] = useState(false);
   const { playAudio } = useAudioPlayer();
   
   useEffect(() => {
-    // Enhanced RTL detection: check BOTH title AND summary content, not just title
-    const titleHasRTL = isRTL(note.title);
+    // Enhanced RTL detection checks the summary content with higher priority than metadata
+    // This ensures RTL is applied correctly even if the metadata is wrong
     const summaryHasRTL = isRTL(note.summary);
+    const titleHasRTL = isRTL(note.title);
     
-    // If either title or summary has RTL content, set the note as RTL
-    // Also respect the is_rtl flag if it's set (from backend)
-    const shouldBeRTL = note.is_rtl || titleHasRTL || summaryHasRTL;
+    // If content has RTL characters, always prioritize content-based detection over metadata
+    const shouldBeRTL = summaryHasRTL || titleHasRTL || note.is_rtl;
     
-    console.log('Note RTL detection:', {
+    console.log('Note RTL detection in NoteDialog:', {
       noteId: note.id,
       noteIsRTL: shouldBeRTL,
       titleHasRTL,
@@ -57,6 +57,9 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
     }
   };
 
+  // Force lang attribute for proper language rendering
+  const langAttribute = noteIsRTL ? 'he' : (note.language || 'en');
+
   return (
     <div 
       className={`fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm transition-all duration-300 ${
@@ -66,6 +69,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
       aria-modal="true"
       aria-labelledby="note-dialog-title"
       dir={noteIsRTL ? 'rtl' : 'ltr'}
+      lang={langAttribute}
     >
       <div 
         className={`bg-white rounded-xl shadow-2xl w-full flex flex-col transition-all duration-300 ${
@@ -87,7 +91,8 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
         <div 
           className="flex-1 overflow-auto p-6"
           dir={noteIsRTL ? 'rtl' : 'ltr'}
-          style={noteIsRTL ? { direction: 'rtl', textAlign: 'right' } : {}}
+          lang={langAttribute}
+          style={noteIsRTL ? { direction: 'rtl', textAlign: 'right', unicodeBidi: 'plaintext' } : {}}
         >
           <div className={`flex mb-6 ${noteIsRTL ? 'justify-end flex-row-reverse' : 'justify-start'}`}>
             <div className={`flex items-center ${noteIsRTL ? 'space-x-reverse space-x-3' : 'space-x-3'}`}>
@@ -102,7 +107,7 @@ const NoteDialog = ({ note, onClose, onPin, onDelete }: NoteDialogProps) => {
               )}
               <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
                 {note.created_at && new Date(note.created_at).toLocaleDateString()}
-                {/* For Hebrew notes, force HE language tag regardless of what was detected */}
+                {/* Always force HE language tag for RTL content */}
                 {noteIsRTL ? ' • HE' : note.language && ` • ${note.language.toUpperCase()}`}
               </Card>
             </div>

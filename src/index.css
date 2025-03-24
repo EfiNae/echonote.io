@@ -55,7 +55,7 @@
   }
 }
 
-/* RTL Support Styles - Strengthened */
+/* RTL Support Styles - SUPER STRONG MODE */
 .rtl-summary {
   direction: rtl !important;
   text-align: right !important;
@@ -65,16 +65,26 @@
 .rtl-summary * {
   direction: rtl !important;
   text-align: right !important;
+  unicode-bidi: plaintext !important;
 }
 
-.rtl-summary ul {
+.rtl-summary ul, .rtl-summary ol {
   padding-right: 1.5rem !important;
   padding-left: 0 !important;
+  margin-right: 1rem !important;
+  margin-left: 0 !important;
 }
 
 .rtl-summary li {
   direction: rtl !important;
   text-align: right !important;
+  display: flex !important;
+  flex-direction: row-reverse !important;
+}
+
+.rtl-summary li > *:first-child {
+  margin-left: 0.5rem !important;
+  margin-right: 0 !important;
 }
 
 .rtl-summary h1,
@@ -95,7 +105,7 @@
 
 /* Fix for card header alignment in RTL */
 [dir="rtl"] .flex-row {
-  flex-direction: row-reverse;
+  flex-direction: row-reverse !important;
 }
 
 /* RTL bullet points correct spacing */
@@ -103,22 +113,56 @@
   --tw-space-x-reverse: 1 !important;
 }
 
-/* Strong RTL force - ensure everything in a dir="rtl" container follows RTL rules */
+/* Super strong RTL force - ensure everything in a dir="rtl" container follows RTL rules */
 [dir="rtl"] * {
-  text-align: right;
+  text-align: right !important;
 }
 
-[dir="rtl"] ul {
-  padding-right: 1.5rem;
-  padding-left: 0;
+[dir="rtl"] ul, [dir="rtl"] ol {
+  padding-right: 1.5rem !important;
+  padding-left: 0 !important;
+  margin-right: 1rem !important;
+  margin-left: 0 !important;
 }
 
 [dir="rtl"] li {
-  display: flex;
-  flex-direction: row-reverse;
-  text-align: right;
+  display: flex !important;
+  flex-direction: row-reverse !important;
+  text-align: right !important;
 }
 
 [dir="rtl"] .flex-row {
-  flex-direction: row-reverse;
+  flex-direction: row-reverse !important;
+}
+
+/* Super specific selectors to override Tailwind defaults */
+[dir="rtl"] .text-left, 
+.rtl-summary .text-left {
+  text-align: right !important;
+}
+
+[dir="rtl"] .ml-2,
+.rtl-summary .ml-2 {
+  margin-left: 0 !important;
+  margin-right: 0.5rem !important;
+}
+
+[dir="rtl"] .mr-2,
+.rtl-summary .mr-2 {
+  margin-right: 0 !important;
+  margin-left: 0.5rem !important;
+}
+
+/* Extremely specific selectors for bullet points */
+[dir="rtl"] li > div:first-child,
+.rtl-summary li > div:first-child {
+  margin-right: 0 !important;
+  margin-left: 0.5rem !important;
+}
+
+/* Apply RTL to any element with Hebrew characters */
+*:has(> :lang(he)),
+*:has(> [lang="he"]) {
+  direction: rtl !important;
+  text-align: right !important;
 }

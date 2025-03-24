@@ -2,7 +2,7 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "./whisperService.ts";
 import { createSummary } from "./summaryService.ts";
-import { detectRTLText } from "./services/languageDetector.ts";
+import { detectRTLText, detectHebrewText } from "./services/languageDetector.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -58,23 +58,42 @@ ${transcription.substring(0, 500)}...`;
       console.log("Using fallback summary");
     }
 
-    // Check if the text is RTL language (Hebrew, Arabic, etc.)
-    // First, check based on language code
-    const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
-    let isRTL = rtlLanguages.includes(language);
+    // Check for Hebrew content DIRECTLY in the text content
+    const transcriptionHasHebrew = detectHebrewText(transcription);
+    const summaryHasHebrew = detectHebrewText(summary);
     
-    // Second, verify by content analysis (override language-based detection if needed)
+    // Check for general RTL content as a fallback
     const transcriptionHasRTL = detectRTLText(transcription);
     const summaryHasRTL = detectRTLText(summary);
     
-    // If either the transcription or summary has RTL content, mark as RTL
-    if (transcriptionHasRTL || summaryHasRTL) {
+    // Determine language and RTL status based on content analysis
+    let finalLanguage = language;
+    let isRTL = false;
+    
+    // Hebrew detection takes highest priority
+    if (transcriptionHasHebrew || summaryHasHebrew) {
+      finalLanguage = 'he';
       isRTL = true;
-      console.log("RTL content detected in text, overriding isRTL flag to true");
+      console.log("Hebrew content detected! Setting language to 'he' and isRTL to true");
+    } 
+    // General RTL detection is second priority
+    else if (transcriptionHasRTL || summaryHasRTL) {
+      // If it's RTL but not Hebrew, it's likely Arabic
+      finalLanguage = language === 'ar' ? 'ar' : 'ar'; // Default to Arabic for RTL content
+      isRTL = true;
+      console.log("RTL content detected! Setting isRTL to true");
+    }
+    // Fallback: Check based on language code
+    else {
+      const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+      isRTL = rtlLanguages.includes(language);
     }
     
-    console.log("RTL detection results:", {
-      languageBasedRTL: rtlLanguages.includes(language),
+    console.log("Final language detection results:", {
+      originalLanguage: language,
+      finalLanguage,
+      transcriptionHasHebrew,
+      summaryHasHebrew,
       transcriptionHasRTL,
       summaryHasRTL,
       finalIsRTL: isRTL
@@ -84,12 +103,18 @@ ${transcription.substring(0, 500)}...`;
       JSON.stringify({
         transcription,
         summary,
-        language,
-        isRTL,
+        language: finalLanguage,
+        is_rtl: isRTL,
         processingDetails: {
           transcriptionLength: transcription.length,
           summaryLength: summary.length,
-          model: "gpt-4o-mini"
+          model: "gpt-4o-mini",
+          rtlDetection: {
+            transcriptionHasHebrew,
+            summaryHasHebrew,
+            transcriptionHasRTL,
+            summaryHasRTL
+          }
         }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

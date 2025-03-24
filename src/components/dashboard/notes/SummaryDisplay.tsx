@@ -15,22 +15,24 @@ interface SummaryDisplayProps {
 const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) => {
   const { toast } = useToast();
   const [showDebugInfo, setShowDebugInfo] = useState(false);
-  // Detect RTL directly from the summary content as a fallback
+  // ALWAYS check content directly for RTL, don't just rely on props
   const [isRTL, setIsRTL] = useState(initialIsRTL);
   
   useEffect(() => {
-    // Double-check RTL status based on the actual summary content
+    // CRITICAL: Content-based detection always takes priority
     const summaryHasRTL = detectRTL(summary);
-    console.log('Summary RTL detection:', { 
+    
+    console.log('Summary RTL detection in SummaryDisplay:', { 
       providedIsRTL: initialIsRTL, 
       detectedFromContent: summaryHasRTL, 
       summaryStart: summary.substring(0, 30)
     });
     
-    // If we detect RTL content, override the initial RTL setting
-    // This is the most important part - we prioritize content-based detection
-    if (summaryHasRTL) {
-      console.log('RTL content detected in summary, setting isRTL to true');
+    // Content-based detection ALWAYS overrides props for maximum reliability
+    const shouldBeRTL = summaryHasRTL || initialIsRTL;
+    
+    if (shouldBeRTL) {
+      console.log('Setting RTL mode to TRUE based on content or props');
       setIsRTL(true);
     } else {
       setIsRTL(initialIsRTL);
@@ -59,6 +61,9 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
       });
     }
   }, [summary, initialIsRTL, toast]);
+
+  // Generate language attribute for proper rendering
+  const langAttribute = isRTL ? 'he' : 'en';
 
   return (
     <div className="h-full flex flex-col">
@@ -105,7 +110,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL }: SummaryDisplayProps) =
           <div 
             className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
             dir={isRTL ? 'rtl' : 'ltr'}
-            lang={isRTL ? 'he' : 'en'}
+            lang={langAttribute}
             style={{
               direction: isRTL ? 'rtl' : 'ltr',
               textAlign: isRTL ? 'right' : 'left',

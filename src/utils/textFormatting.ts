@@ -1,4 +1,3 @@
-
 // Function to detect if text is Hebrew (or RTL)
 export const isRTL = (text: string) => {
   if (!text) return false;
@@ -9,21 +8,9 @@ export const isRTL = (text: string) => {
   // Count the number of RTL characters
   const rtlCharCount = (text.match(rtlRegex) || []).length;
   
-  // If more than 5% of the first 200 characters are RTL, consider it an RTL text
-  // Lower threshold to catch Hebrew content more reliably
-  const sampleText = text.substring(0, 200);
-  const rtlCharCountInSample = (sampleText.match(rtlRegex) || []).length;
-  
-  console.log('RTL detection:', {
-    text: text.substring(0, 30) + '...',
-    rtlCharCount,
-    rtlCharCountInSample,
-    sampleLength: sampleText.length,
-    percentage: (rtlCharCountInSample / sampleText.length) * 100
-  });
-  
-  // Lower threshold from 15% to 5% to better detect Hebrew content
-  return rtlCharCountInSample > 0 && (rtlCharCountInSample / sampleText.length) > 0.05;
+  // Even a single Hebrew character should trigger RTL mode
+  // This is a much more aggressive approach to ensure Hebrew content is properly displayed
+  return rtlCharCount > 0;
 };
 
 // Function to format transcript into paragraphs
@@ -59,7 +46,13 @@ export const formatTranscript = (text: string) => {
 
 // Function to format the summary with consistent professional styling like ChatGPT
 export const formatSummary = (summary: string, noteIsRTL: boolean) => {
-  console.log('Formatting summary with RTL:', noteIsRTL);
+  console.log('Formatting summary with RTL mode:', noteIsRTL, 'for summary starting with:', summary.substring(0, 50));
+  
+  // Force RTL mode if we detect Hebrew characters, regardless of the passed parameter
+  const forcedRTL = noteIsRTL || isRTL(summary);
+  if (forcedRTL && !noteIsRTL) {
+    console.log('FORCING RTL MODE based on content detection');
+  }
   
   // Check if summary appears truncated
   if (
@@ -149,10 +142,11 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   let htmlContent = '';
   
   // Force RTL for Hebrew content - IMPORTANT: always set this class for RTL content
-  const rtlClass = noteIsRTL ? 'rtl-summary' : '';
+  // Use the enhanced detection instead of relying on the passed parameter
+  const rtlClass = forcedRTL ? 'rtl-summary' : '';
   
   // Create the main container with proper direction attributes and stronger RTL enforcement
-  htmlContent += `<div dir="${noteIsRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${noteIsRTL ? 'direction: rtl; text-align: right; unicode-bidi: plaintext;' : ''}">`;
+  htmlContent += `<div dir="${forcedRTL ? 'rtl' : 'ltr'}" class="space-y-4 ${rtlClass}" style="${forcedRTL ? 'direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;' : ''}">`;
   
   sections.forEach(section => {
     // Add section title with proper styling and text direction
@@ -161,8 +155,8 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
       if (section.title.startsWith('<h')) {
         htmlContent += section.title;
       } else {
-        const titleAlignment = noteIsRTL ? 'text-right' : 'text-left';
-        const rtlStyle = noteIsRTL ? 'style="direction: rtl; text-align: right; unicode-bidi: plaintext;"' : '';
+        const titleAlignment = forcedRTL ? 'text-right' : 'text-left';
+        const rtlStyle = forcedRTL ? 'style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;"' : '';
         htmlContent += `<h3 class="text-lg font-bold mb-4 mt-6 text-gray-900 border-b pb-2 border-gray-100 ${titleAlignment}" ${rtlStyle}>${section.title}</h3>`;
       }
     }
@@ -170,21 +164,21 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
     // Add bullet points with proper RTL/LTR alignment
     if (section.items.length > 0) {
       // Enhanced RTL-specific styles for list containers
-      const rtlListStyle = noteIsRTL ? 'style="padding-right: 1.5rem; padding-left: 0; direction: rtl;"' : '';
-      htmlContent += `<ul class="space-y-3 mb-6 ${noteIsRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}" ${rtlListStyle}>`;
+      const rtlListStyle = forcedRTL ? 'style="padding-right: 1.5rem !important; padding-left: 0 !important; direction: rtl !important; text-align: right !important;"' : '';
+      htmlContent += `<ul class="space-y-3 mb-6 ${forcedRTL ? 'pr-6 pl-0' : 'pl-6 pr-0'}" ${rtlListStyle}>`;
       
       section.items.forEach(item => {
         // Process bold text within items (using markdown ** or __)
         const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
         
         // Create bullet points with proper RTL/LTR alignment
-        if (noteIsRTL) {
+        if (forcedRTL) {
           // RTL bullet points (align from right side) with stronger RTL enforcement
-          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content" style="direction: rtl; text-align: right; unicode-bidi: plaintext;">
+          htmlContent += `<li class="flex flex-row-reverse text-right items-start rtl-content" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">
             <div class="flex-shrink-0 ml-2 mt-1">
               <span class="inline-flex items-center justify-center w-1.5 h-1.5 rounded-full bg-gray-700"></span>
             </div>
-            <span class="text-gray-700 leading-relaxed" style="direction: rtl; text-align: right; unicode-bidi: plaintext;">${formattedItem}</span>
+            <span class="text-gray-700 leading-relaxed flex-1" style="direction: rtl !important; text-align: right !important; unicode-bidi: plaintext !important;">${formattedItem}</span>
           </li>`;
         } else {
           // LTR bullet points (standard left alignment)
