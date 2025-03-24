@@ -115,8 +115,8 @@ serve(async (req) => {
           contentType: fileData.type
         });
         
-        // Use the Signed URL approach
-        logDebug('Using CloudConvert Signed URL approach');
+        // Use the Signed URL approach exclusively - no direct API calls
+        logDebug('Using CloudConvert Signed URL approach only');
         
         // Convert job parameters to JSON string
         const jobParametersStr = JSON.stringify(jobParameters);

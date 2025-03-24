@@ -35,8 +35,8 @@ export const convertAudioFile = async (
     
     console.log('File uploaded successfully to Supabase Storage:', filePath);
     
-    // Step 2: Call the convert-audio function with the storage file path
-    console.log('Requesting conversion via convert-audio function using Signed URL approach');
+    // Step 2: Call the convert-audio function with the storage file path - ONLY using Signed URL approach
+    console.log('Requesting conversion via convert-audio function using Signed URL approach exclusively');
     const { data: conversionData, error: conversionError } = await supabase.functions.invoke('convert-audio', {
       body: {
         filePath: filePath,
