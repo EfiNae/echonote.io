@@ -1,5 +1,6 @@
 
-import { formatSummary, isRTL as detectRTL } from '@/utils/textFormatting';
+import { formatSummary } from '@/utils/textFormatting';
+import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -81,7 +82,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   const handleContentChange = (newContent: string) => {
     console.log("Content updated:", newContent.substring(0, 30) + "...");
     if (onChange) {
-      // IMPORTANT: Pass ONLY the text content, not HTML
+      // Pass the formatted content to the parent component
       onChange(newContent);
     }
   };

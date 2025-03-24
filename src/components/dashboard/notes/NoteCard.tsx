@@ -2,6 +2,7 @@
 import { Note } from '@/types/notes';
 import { MoreVertical } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
+import { isRTL } from '@/utils/rtlDetection';
 
 interface NoteCardProps {
   note: Note;
@@ -15,6 +16,10 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
   
   // Strip HTML tags from summary for display in card
   const cleanSummary = note.summary?.replace(/<\/?[^>]+(>|$)/g, "") || "";
+  
+  // Determine the correct language to display
+  const detectedRTL = isRTL(cleanSummary || note.title || "");
+  const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language || "EN");
   
   return (
     <div 
@@ -42,11 +47,9 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
         
         <p className="text-xs text-gray-500 mb-3 flex items-center">
           <span>{formatDate(note.created_at)}</span>
-          {note.language && (
-            <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
-              {note.language}
-            </span>
-          )}
+          <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
+            {displayLanguage}
+          </span>
         </p>
         
         <p className="text-sm text-gray-700 line-clamp-4 flex-1">{cleanSummary}</p>

@@ -44,6 +44,16 @@ const shouldUseRTLMode = (summary: string, noteIsRTL: boolean): boolean => {
 };
 
 /**
+ * Check if content already has HTML formatting
+ * @param summary The summary text to check
+ * @returns Boolean indicating if content is already formatted HTML
+ */
+const isAlreadyFormattedHtml = (summary: string): boolean => {
+  // Simple check for HTML content - if it contains specific HTML tags
+  return /<(b|strong|i|em|ul|li|h[1-6]|div|span|p)[^>]*>/i.test(summary);
+};
+
+/**
  * Format summary with consistent professional styling
  * @param summary The summary text to format
  * @param noteIsRTL Flag to indicate if the text is RTL
@@ -54,6 +64,23 @@ export const formatSummary = (summary: string, noteIsRTL: boolean) => {
   
   // Determine if RTL mode should be forced
   const forcedRTL = shouldUseRTLMode(summary, noteIsRTL);
+  
+  // If the content is already formatted HTML (like from editing), 
+  // preserve that formatting instead of processing from scratch
+  if (isAlreadyFormattedHtml(summary)) {
+    let formattedHtml = summary;
+    
+    // Ensure it has the proper RTL/LTR container
+    if (forcedRTL && !formattedHtml.includes('dir="rtl"')) {
+      formattedHtml = wrapWithRTLContainer(formattedHtml);
+    } else if (!forcedRTL && !formattedHtml.includes('dir="ltr"')) {
+      formattedHtml = wrapWithLTRContainer(formattedHtml);
+    }
+    
+    return { __html: formattedHtml };
+  }
+  
+  // For plain text content, process normally
   
   // Strip out any embedded HTML tags before processing
   // This ensures we don't have HTML within HTML when saving/loading

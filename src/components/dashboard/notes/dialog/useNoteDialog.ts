@@ -54,7 +54,10 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
 
   const handleCopyContent = () => {
     const content = updatedContent || note.summary || '';
-    navigator.clipboard.writeText(content).then(() => {
+    // Remove HTML tags for clipboard
+    const plainText = content.replace(/<[^>]*>?/gm, '');
+    
+    navigator.clipboard.writeText(plainText).then(() => {
       toast({
         title: "Content copied",
         description: "Note content has been copied to clipboard",
@@ -129,27 +132,34 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
   };
 
   const handleContentChange = (content: string) => {
-    // Save the clean text content, not HTML
     console.log("Saving content in dialog:", content.substring(0, 30));
     setUpdatedContent(content);
     setHasChanges(true);
   };
   
   const saveChanges = async () => {
-    if (!hasChanges) return;
+    if (!hasChanges) return Promise.resolve();
     
     try {
+      // Detect RTL from updated content for saving
+      const contentHasRTL = isRTL(updatedContent);
+      const titleHasRTL = isRTL(updatedTitle);
+      const shouldBeRTL = contentHasRTL || titleHasRTL || noteIsRTL;
+      
       console.log("Saving note changes:", {
         title: updatedTitle,
         summary: updatedContent.substring(0, 30) + "...",
         hasHTML: updatedContent.includes("<div") || updatedContent.includes("<p"),
+        isRTL: shouldBeRTL,
         length: updatedContent.length
       });
       
       await updateNote(note.id, {
         title: updatedTitle,
-        summary: updatedContent
+        summary: updatedContent,
+        is_rtl: shouldBeRTL
       });
+      
       setHasChanges(false);
       
       toast({
@@ -158,6 +168,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
       });
       
       console.log('Note changes saved successfully');
+      return Promise.resolve();
     } catch (error) {
       console.error('Error saving note changes:', error);
       toast({
@@ -165,6 +176,7 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
         title: "Save failed",
         description: "Could not save your changes",
       });
+      return Promise.reject(error);
     }
   };
 

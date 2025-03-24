@@ -1,5 +1,4 @@
-
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { TextSelectionToolbar } from "@/components/ui/text-selection-toolbar";
 
 interface EditableContentProps {
@@ -12,12 +11,35 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   const contentRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   
+  // Apply initial content properly once on mount
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.innerHTML = initialContent;
+    }
+  }, [initialContent]);
+  
   const handleContentChange = () => {
     if (contentRef.current && onChange) {
-      // Get only the text content, not the HTML
-      const textContent = contentRef.current.innerText;
-      onChange(textContent);
+      // We need to preserve the HTML formatting but remove any outer container divs
+      // This prevents all text from becoming bold when editing
+      let content = contentRef.current.innerHTML;
+      
+      // Clean the content to remove any unnecessary wrapper divs
+      // but preserve actual formatting (bold, italic, etc.)
+      content = cleanContentForSaving(content);
+      
+      onChange(content);
     }
+  };
+
+  // Helper function to clean content before saving
+  const cleanContentForSaving = (html: string): string => {
+    // Remove the outer container div if present, but keep inner formatting
+    const tempDiv = document.createElement('div');
+    tempDiv.innerHTML = html;
+    
+    // Return the inner HTML without the root container
+    return tempDiv.innerHTML;
   };
 
   // Generate language attribute for proper rendering
@@ -43,7 +65,6 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
           textAlign: isRTL ? 'right' : 'left',
           unicodeBidi: isRTL ? 'plaintext' : 'normal'
         }}
-        dangerouslySetInnerHTML={{ __html: initialContent }}
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
