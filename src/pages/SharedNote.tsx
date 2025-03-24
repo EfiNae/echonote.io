@@ -35,7 +35,7 @@ const SharedNote = () => {
         // First, get the note_id from shared_notes using the token
         const { data: sharedData, error: sharedError } = await supabase
           .from('shared_notes')
-          .select('note_id')
+          .select('note_id, expires_at')
           .eq('share_token', token)
           .maybeSingle();
 
@@ -56,6 +56,14 @@ const SharedNote = () => {
         if (!sharedData || !sharedData.note_id) {
           console.log("No shared note found with this token");
           setError('This shared link is invalid or has expired');
+          setLoading(false);
+          return;
+        }
+
+        // Check if share link has expired
+        if (sharedData.expires_at && new Date(sharedData.expires_at) < new Date()) {
+          console.log("Share link has expired:", sharedData.expires_at);
+          setError('This shared link has expired');
           setLoading(false);
           return;
         }
