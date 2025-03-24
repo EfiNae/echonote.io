@@ -26,7 +26,7 @@ export async function createSummary(
     const { data: promptData, error: promptError } = await supabase
       .from('system_prompts')
       .select('content')
-      .eq('type', 'summarization')
+      .eq('id', 'summarization')
       .single();
     
     if (promptError) {
