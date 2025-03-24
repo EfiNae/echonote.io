@@ -2,6 +2,7 @@
 import { formatSummary } from '@/utils/textFormatting';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface SummaryDisplayProps {
   summary: string;
@@ -15,10 +16,12 @@ const SummaryDisplay = ({ summary, isRTL }: SummaryDisplayProps) => {
         isRTL ? 'text-right' : 'text-left'
       }`}>AI Summary</h4>
       
-      <div 
-        className="prose max-w-none text-gray-600"
-        dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
-      />
+      <ScrollArea className="max-h-[500px]">
+        <div 
+          className="prose max-w-none text-gray-600"
+          dangerouslySetInnerHTML={formatSummary(summary, isRTL)}
+        />
+      </ScrollArea>
     </div>
   );
 };

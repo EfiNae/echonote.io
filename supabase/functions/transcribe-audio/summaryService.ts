@@ -8,7 +8,7 @@ const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
 const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Function to split long transcriptions into manageable chunks
-function chunkTranscription(transcription: string, maxChunkSize: number = 8000): string[] {
+function chunkTranscription(transcription: string, maxChunkSize: number = 12000): string[] {
   if (transcription.length <= maxChunkSize) {
     return [transcription];
   }
@@ -116,6 +116,92 @@ Follow these formatting rules strictly:
         console.log(`Processing chunk ${i+1}/${transcriptionChunks.length}`);
         const chunk = transcriptionChunks[i];
         
+        try {
+          const response = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${OPENAI_API_KEY}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: "gpt-4o",
+              messages: [
+                {
+                  role: "system",
+                  content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nThis is part ${i+1} of ${transcriptionChunks.length} of the transcription.`
+                },
+                {
+                  role: "user",
+                  content: `Please provide a comprehensive summary of the following transcription (part ${i+1} of ${transcriptionChunks.length}), highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription Part ${i+1}:\n${chunk}`
+                }
+              ],
+              temperature: 0.5,
+              max_tokens: 8000  // Increased token limit for longer summaries
+            })
+          });
+          
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error("OpenAI API error:", errorText);
+            throw new Error(`OpenAI API error: ${response.status} ${errorText}`);
+          }
+          
+          const data = await response.json();
+          chunkSummaries.push(data.choices[0].message.content);
+        } catch (error) {
+          console.error(`Error processing chunk ${i+1}:`, error);
+          // Continue with other chunks even if one fails
+          chunkSummaries.push(`[Error processing chunk ${i+1}: ${error.message}]`);
+        }
+      }
+      
+      // If we processed multiple chunks, we need to combine them
+      if (chunkSummaries.length > 1) {
+        console.log("Combining chunk summaries into a cohesive final summary");
+        
+        try {
+          const response = await fetch("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${OPENAI_API_KEY}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: "gpt-4o",
+              messages: [
+                {
+                  role: "system",
+                  content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nYou are consolidating multiple summaries into one comprehensive summary.`
+                },
+                {
+                  role: "user",
+                  content: `Please integrate these separate summaries into one cohesive, well-structured comprehensive summary. Eliminate redundancies, organize related information together, and ensure the final summary covers all important points from the original transcription. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nHere are the summaries to integrate:\n\n${chunkSummaries.join('\n\n==========\n\n')}`
+                }
+              ],
+              temperature: 0.3,
+              max_tokens: 8000  // Increased for longer combined summaries
+            })
+          });
+          
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error("OpenAI API error during summarization consolidation:", errorText);
+            throw new Error(`OpenAI API error: ${response.status} ${errorText}`);
+          }
+          
+          const data = await response.json();
+          fullSummary = data.choices[0].message.content;
+        } catch (error) {
+          console.error("Error combining summaries:", error);
+          // If combination fails, just concatenate the chunk summaries
+          fullSummary = chunkSummaries.join('\n\n==========\n\n');
+        }
+      } else {
+        fullSummary = chunkSummaries[0];
+      }
+    } else {
+      // Process the entire transcription in one go (for shorter transcriptions)
+      try {
         const response = await fetch("https://api.openai.com/v1/chat/completions", {
           method: "POST",
           headers: {
@@ -123,19 +209,19 @@ Follow these formatting rules strictly:
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            model: "gpt-4",
+            model: "gpt-4o",
             messages: [
               {
                 role: "system",
-                content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nThis is part ${i+1} of ${transcriptionChunks.length} of the transcription.`
+                content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}`
               },
               {
                 role: "user",
-                content: `Please provide a comprehensive summary of the following transcription (part ${i+1} of ${transcriptionChunks.length}), highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription Part ${i+1}:\n${chunk}`
+                content: `Please provide a comprehensive summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
               }
             ],
             temperature: 0.5,
-            max_tokens: 3000  // Increased token limit for longer summaries
+            max_tokens: 8000  // Increased from 3000 to 8000
           })
         });
         
@@ -146,83 +232,13 @@ Follow these formatting rules strictly:
         }
         
         const data = await response.json();
-        chunkSummaries.push(data.choices[0].message.content);
-      }
-      
-      // If we processed multiple chunks, we need to combine them
-      if (chunkSummaries.length > 1) {
-        console.log("Combining chunk summaries into a cohesive final summary");
-        
-        const response = await fetch("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${OPENAI_API_KEY}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            model: "gpt-4",
-            messages: [
-              {
-                role: "system",
-                content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}\n\nYou are consolidating multiple summaries into one comprehensive summary.`
-              },
-              {
-                role: "user",
-                content: `Please integrate these separate summaries into one cohesive, well-structured comprehensive summary. Eliminate redundancies, organize related information together, and ensure the final summary covers all important points from the original transcription. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nHere are the summaries to integrate:\n\n${chunkSummaries.join('\n\n==========\n\n')}`
-              }
-            ],
-            temperature: 0.3,
-            max_tokens: 3000  // Increased for longer combined summaries
-          })
-        });
-        
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error("OpenAI API error during summarization consolidation:", errorText);
-          throw new Error(`OpenAI API error: ${response.status} ${errorText}`);
-        }
-        
-        const data = await response.json();
         fullSummary = data.choices[0].message.content;
-      } else {
-        fullSummary = chunkSummaries[0];
+      } catch (error) {
+        console.error("Error generating single summary:", error);
+        throw error; // Rethrow to be handled by the caller
       }
-    } else {
-      // Process the entire transcription in one go (for shorter transcriptions)
-      const response = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${OPENAI_API_KEY}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          model: "gpt-4",
-          messages: [
-            {
-              role: "system",
-              content: `${systemPrompt}\n\n${formattingInstructions}\n\n${languageInstruction} ${directionInstruction}`
-            },
-            {
-              role: "user",
-              content: `Please provide a comprehensive summary of the following transcription, highlighting the key points, main ideas, and important details. IMPORTANT: Your entire response MUST be in ${language} language only. DO NOT translate to English.\n\nOrganize the summary with clear section headers and bullet points under each section. Use the • symbol for each bullet point. Format consistently like a professional document.\n\nTranscription:\n${transcription}`
-            }
-          ],
-          temperature: 0.5,
-          max_tokens: 3000  // Increased from 2000 to 3000
-        })
-      });
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error("OpenAI API error:", errorText);
-        throw new Error(`OpenAI API error: ${response.status} ${errorText}`);
-      }
-      
-      const data = await response.json();
-      fullSummary = data.choices[0].message.content;
     }
     
-    // We remove the truncation detection and notice logic
     console.log("Summary generated successfully");
     console.log(`Summary language should be: ${language}`);
     console.log(`Summary length: ${fullSummary.length} characters`);

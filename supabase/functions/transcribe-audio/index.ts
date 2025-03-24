@@ -42,7 +42,7 @@ serve(async (req) => {
     });
     
     // Step 2: Generate a summary using OpenAI with the system prompt from database
-    console.log("Starting summary generation");
+    console.log("Starting summary generation with GPT-4o model");
     const summary = await createSummary(transcription, language);
     console.log("Summary completed", { summaryLength: summary.length });
 
@@ -58,7 +58,8 @@ serve(async (req) => {
         isRTL,
         processingDetails: {
           transcriptionLength: transcription.length,
-          summaryLength: summary.length
+          summaryLength: summary.length,
+          model: "gpt-4o"
         }
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
