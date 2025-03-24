@@ -1,4 +1,3 @@
-
 export interface Note {
   id: string;
   title: string;
@@ -11,6 +10,7 @@ export interface Note {
   file_type?: string;
   language?: string;
   is_rtl?: boolean;
+  audio_url?: string; // Added this property to fix TypeScript errors
 }
 
 export interface Group {
