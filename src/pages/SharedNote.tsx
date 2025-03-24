@@ -9,6 +9,7 @@ import SummaryDisplay from '@/components/dashboard/notes/SummaryDisplay';
 import { PlayCircle, ArrowLeft } from 'lucide-react';
 import { useAudioPlayer } from '@/hooks/audio/useAudioPlayer';
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 
 const SharedNote = () => {
   const { token } = useParams<{ token: string }>();
@@ -17,6 +18,7 @@ const SharedNote = () => {
   const [error, setError] = useState<string | null>(null);
   const [noteIsRTL, setNoteIsRTL] = useState(false);
   const { playAudio } = useAudioPlayer();
+  const { toast } = useToast();
 
   useEffect(() => {
     const fetchSharedNote = async () => {
@@ -35,7 +37,7 @@ const SharedNote = () => {
           .from('shared_notes')
           .select('note_id')
           .eq('share_token', token)
-          .maybeSingle(); // Using maybeSingle instead of single to avoid error if not found
+          .maybeSingle();
 
         console.log("Shared data response:", sharedData, "Error:", sharedError);
 
@@ -60,12 +62,17 @@ const SharedNote = () => {
           .from('notes')
           .select('*')
           .eq('id', sharedData.note_id)
-          .maybeSingle(); // Using maybeSingle instead of single
+          .maybeSingle(); 
 
         console.log("Note data response:", noteData, "Error:", noteError);
 
         if (noteError) {
           console.error('Error fetching note data:', noteError);
+          toast({
+            title: "Error loading shared note",
+            description: "There was an issue retrieving the shared note data.",
+            variant: "destructive"
+          });
           setError('Could not load the shared note');
           setLoading(false);
           return;
@@ -89,17 +96,31 @@ const SharedNote = () => {
         setLoading(false);
       } catch (err) {
         console.error('Unexpected error:', err);
+        toast({
+          title: "Error occurred",
+          description: "An unexpected error occurred while loading the shared note.",
+          variant: "destructive"
+        });
         setError('An unexpected error occurred');
         setLoading(false);
       }
     };
 
     fetchSharedNote();
-  }, [token]);
+  }, [token, toast]);
 
   const handlePlayAudio = async () => {
     if (note?.audio_url) {
-      await playAudio(note.audio_url);
+      try {
+        await playAudio(note.audio_url);
+      } catch (err) {
+        console.error('Error playing audio:', err);
+        toast({
+          title: "Audio playback error",
+          description: "Could not play the audio recording.",
+          variant: "destructive"
+        });
+      }
     }
   };
 
