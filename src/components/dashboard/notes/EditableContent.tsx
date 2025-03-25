@@ -12,51 +12,40 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   const contentRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   
-  // Apply initial content properly once on mount
+  // Apply initial content on mount
   useEffect(() => {
     if (contentRef.current) {
-      contentRef.current.innerHTML = initialContent || '<p><br></p>'; // Ensure there's always editable content
+      contentRef.current.innerHTML = initialContent || '<p><br></p>';
     }
   }, [initialContent]);
   
   const handleContentChange = () => {
     if (contentRef.current && onChange) {
-      // We need to preserve the HTML formatting but remove any outer container divs
-      // This prevents all text from becoming bold when editing
-      let content = contentRef.current.innerHTML;
-      
       // Clean the content to remove any unnecessary wrapper divs
       // but preserve actual formatting (bold, italic, etc.)
+      let content = contentRef.current.innerHTML;
       content = cleanContentForSaving(content);
-      
       onChange(content);
     }
   };
 
   // Helper function to clean content before saving
   const cleanContentForSaving = (html: string): string => {
-    // Remove the outer container div if present, but keep inner formatting
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
-    
-    // Return the inner HTML without the root container
     return tempDiv.innerHTML;
   };
 
-  // Generate language attribute for proper rendering
   const langAttribute = isRTL ? 'he' : 'en';
 
   return (
     <div className="relative">
-      {/* The editable content area needs to be position:relative for toolbar positioning */}
-      <div 
-        className="relative"
-        style={{ position: 'relative' }}
-      >
-        {/* Text selection toolbar with container reference for proper positioning */}
+      {/* Container with position: relative for toolbar positioning */}
+      <div className="relative" style={{ position: 'relative' }}>
+        {/* Text selection toolbar */}
         <TextSelectionToolbar containerRef={contentRef} />
         
-        {/* Editable content with proper RTL/LTR handling */}
+        {/* Editable content */}
         <div
           ref={contentRef}
           contentEditable={true}

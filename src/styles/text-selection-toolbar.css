@@ -1,53 +1,36 @@
 
 /* Text selection formatting toolbar styles */
-.text-selection-toolbar {
-  position: absolute; /* Change back to absolute for proper positioning within its container */
+.text-toolbar {
+  position: fixed;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  padding: 6px 8px;
   display: flex;
-  align-items: center;
-  background-color: rgba(45, 45, 45, 0.85);
-  border-radius: 4px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
-  padding: 4px;
-  gap: 4px;
-  z-index: 1000;
-  transition: opacity 0.2s;
-  font-size: 12px;
-  height: 28px;
-  max-width: 200px;
-  pointer-events: auto;
-  animation: fadeIn 0.2s ease-in-out;
-  /* No hardcoded top/left values that could override dynamic positioning */
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(5px) translateX(-50%);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) translateX(-50%);
-  }
+  gap: 6px;
+  z-index: 9999;
+  transform: translateX(-50%);
+  transition: opacity 0.15s ease;
 }
 
 .format-button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
   cursor: pointer;
-  color: white;
+  color: #333;
   background: transparent;
   border: none;
   transition: background-color 0.15s;
 }
 
 .format-button:hover {
-  background-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 .format-button.active {
-  background-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(0, 0, 0, 0.1);
 }
