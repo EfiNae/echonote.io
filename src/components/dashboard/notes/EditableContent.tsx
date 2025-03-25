@@ -1,6 +1,5 @@
 
 import { useState, useRef, useEffect } from "react";
-import { TextSelectionToolbar } from "@/components/ui/text-selection-toolbar";
 
 interface EditableContentProps {
   initialContent: string;
@@ -10,7 +9,6 @@ interface EditableContentProps {
 
 const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   
   // Apply initial content on mount
@@ -40,25 +38,20 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   const langAttribute = isRTL ? 'he' : 'en';
 
   return (
-    <div className="relative" ref={containerRef}>
-      {/* Editable content with toolbar */}
-      <div className="relative">
-        <TextSelectionToolbar editorRef={contentRef} containerRef={containerRef} />
-        
-        <div
-          ref={contentRef}
-          contentEditable={true}
-          suppressContentEditableWarning={true}
-          className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
-            isRTL ? 'editable-rtl' : ''
-          }`}
-          dir="auto"
-          lang={langAttribute}
-          onInput={handleContentChange}
-          onFocus={() => setEditing(true)}
-          onBlur={() => setEditing(false)}
-        />
-      </div>
+    <div className="relative">
+      <div
+        ref={contentRef}
+        contentEditable={true}
+        suppressContentEditableWarning={true}
+        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
+          isRTL ? 'editable-rtl' : ''
+        }`}
+        dir="auto"
+        lang={langAttribute}
+        onInput={handleContentChange}
+        onFocus={() => setEditing(true)}
+        onBlur={() => setEditing(false)}
+      />
     </div>
   );
 };
