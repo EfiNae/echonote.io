@@ -27,7 +27,7 @@ export const TextSelectionToolbar = ({ editorRef, containerRef }: TextSelectionT
     }
 
     // Check if selection is within editor
-    if (!editorRef.current) {
+    if (!editorRef.current || !containerRef.current) {
       setVisible(false);
       return;
     }
@@ -61,11 +61,6 @@ export const TextSelectionToolbar = ({ editorRef, containerRef }: TextSelectionT
     }
     
     // Get container coordinates
-    if (!containerRef.current) {
-      setVisible(false);
-      return;
-    }
-    
     const containerRect = containerRef.current.getBoundingClientRect();
     
     // Calculate position relative to the container
