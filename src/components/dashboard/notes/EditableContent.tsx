@@ -1,3 +1,4 @@
+
 import { useState, useRef, useEffect } from "react";
 import { TextSelectionToolbar } from "@/components/ui/text-selection-toolbar";
 
@@ -47,23 +48,29 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
 
   return (
     <div className="relative">
-      {/* Text selection toolbar with container reference for proper positioning */}
-      <TextSelectionToolbar containerRef={contentRef} />
-      
-      {/* Editable content with proper RTL/LTR handling */}
-      <div
-        ref={contentRef}
-        contentEditable={true}
-        suppressContentEditableWarning={true}
-        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
-          isRTL ? 'editable-rtl' : ''
-        }`}
-        dir="auto"
-        lang={langAttribute}
-        onInput={handleContentChange}
-        onFocus={() => setEditing(true)}
-        onBlur={() => setEditing(false)}
-      />
+      {/* The editable content area needs to be position:relative for toolbar positioning */}
+      <div 
+        className="relative"
+        style={{ position: 'relative' }}
+      >
+        {/* Text selection toolbar with container reference for proper positioning */}
+        <TextSelectionToolbar containerRef={contentRef} />
+        
+        {/* Editable content with proper RTL/LTR handling */}
+        <div
+          ref={contentRef}
+          contentEditable={true}
+          suppressContentEditableWarning={true}
+          className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
+            isRTL ? 'editable-rtl' : ''
+          }`}
+          dir="auto"
+          lang={langAttribute}
+          onInput={handleContentChange}
+          onFocus={() => setEditing(true)}
+          onBlur={() => setEditing(false)}
+        />
+      </div>
     </div>
   );
 };

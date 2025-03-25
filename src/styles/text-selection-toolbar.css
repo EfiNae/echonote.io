@@ -1,33 +1,32 @@
 
 /* Text selection formatting toolbar styles */
 .text-selection-toolbar {
-  position: fixed; /* Change from absolute to fixed for better viewport positioning */
+  position: absolute; /* Change back to absolute for proper positioning within its container */
   display: flex;
   align-items: center;
-  background-color: rgba(45, 45, 45, 0.85); /* Semi-transparent background */
+  background-color: rgba(45, 45, 45, 0.85);
   border-radius: 4px;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2); /* Subtle drop shadow */
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
   padding: 4px;
   gap: 4px;
   z-index: 1000;
-  transition: opacity 0.2s, transform 0.2s;
+  transition: opacity 0.2s;
   font-size: 12px;
   height: 28px;
-  max-width: 200px; /* Ensure it doesn't get too wide */
+  max-width: 200px;
   pointer-events: auto;
   animation: fadeIn 0.2s ease-in-out;
-  /* Remove any transform that might be shifting it to the top */
-  transform: none;
+  /* No hardcoded top/left values that could override dynamic positioning */
 }
 
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(5px); /* Appear from below the text */
+    transform: translateY(5px) translateX(-50%);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) translateX(-50%);
   }
 }
 

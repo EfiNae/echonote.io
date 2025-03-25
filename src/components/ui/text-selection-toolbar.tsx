@@ -1,5 +1,5 @@
 
-import { Bold, Italic, Underline, Link, Code } from "lucide-react";
+import { Bold, Italic, Underline } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
 interface TextSelectionToolbarProps {
@@ -26,6 +26,13 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       return;
     }
 
+    // Ensure we're working with a container that has position: relative
+    if (!containerRef.current) {
+      console.warn('Container reference is missing for toolbar positioning');
+      setVisible(false);
+      return;
+    }
+
     // Check if selection is within our container
     let node = selection.anchorNode;
     let isWithinContainer = false;
@@ -35,7 +42,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
         isWithinContainer = true;
         break;
       }
-      if (containerRef.current && containerRef.current.contains(node)) {
+      if (containerRef.current.contains(node)) {
         isWithinContainer = true;
         break;
       }
@@ -43,6 +50,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     }
 
     if (!isWithinContainer) {
+      console.log('Selection is outside the target container');
       setVisible(false);
       return;
     }
@@ -56,20 +64,34 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       return;
     }
     
-    // Position the toolbar DIRECTLY BELOW the selection (important!)
-    // Add a small offset to the bottom of the selection
-    const offsetY = 10; // 10px below the selection
-    const top = rect.bottom + window.scrollY + offsetY;
-    const left = rect.left + (rect.width / 2) + window.scrollX;
+    // Get container offset for correct positioning
+    const containerRect = containerRef.current.getBoundingClientRect();
     
-    // Log position values for debugging
-    console.log('Selection rect:', { 
-      top: rect.top, 
-      bottom: rect.bottom, 
-      left: rect.left, 
-      width: rect.width,
-      calculatedTop: top,
-      calculatedLeft: left 
+    // Position calculation:
+    // 1. Get the bottom of the selection relative to the viewport
+    // 2. Add a small offset for spacing
+    // 3. Calculate position relative to the container (for absolute positioning)
+    const offsetY = 10; // 10px below the selection
+    
+    // Calculate position relative to container for absolute positioning
+    const top = rect.bottom - containerRect.top + offsetY;
+    const left = rect.left + (rect.width / 2) - containerRect.left;
+    
+    console.log('Selection positioning:', {
+      selection: {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        width: rect.width
+      },
+      container: {
+        top: containerRect.top,
+        left: containerRect.left
+      },
+      calculated: {
+        top: top,
+        left: left
+      }
     });
     
     setPosition({ top, left });
