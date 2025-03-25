@@ -41,7 +41,7 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   return (
     <div className="relative">
       {/* Container with position: relative for toolbar positioning */}
-      <div className="relative" style={{ position: 'relative' }}>
+      <div className="editable-content-container" style={{ position: 'relative' }}>
         {/* Text selection toolbar */}
         <TextSelectionToolbar containerRef={contentRef} />
         

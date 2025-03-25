@@ -1,6 +1,7 @@
 
 import { Bold, Italic, Underline } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { useToast } from "@/hooks/use-toast";
 
 interface TextSelectionToolbarProps {
   containerRef: React.RefObject<HTMLElement>;
@@ -10,6 +11,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
   const [visible, setVisible] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   const updateToolbarPosition = () => {
     const selection = window.getSelection();
@@ -37,7 +39,7 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     let isWithinContainer = false;
     
     while (node) {
-      if (node === containerRef.current || containerRef.current.contains(node)) {
+      if (node === containerRef.current || (node instanceof Node && containerRef.current.contains(node))) {
         isWithinContainer = true;
         break;
       }
@@ -53,9 +55,18 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
     
-    // Calculate position (below the selection, centered)
-    const top = rect.bottom + 10; // 10px below selection
-    const left = rect.left + (rect.width / 2);
+    if (!rect || rect.width === 0) {
+      setVisible(false);
+      return;
+    }
+    
+    // Calculate container's position
+    const containerRect = containerRef.current.getBoundingClientRect();
+    
+    // Position toolbar below the selection and centered horizontally
+    // These calculations are relative to the container
+    const top = rect.bottom - containerRect.top + 10; // 10px below selection
+    const left = rect.left + (rect.width / 2) - containerRect.left;
     
     setPosition({ top, left });
     setVisible(true);
@@ -89,16 +100,15 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     };
   }, [containerRef]);
 
-  const applyBold = () => {
-    document.execCommand("bold", false);
-  };
-
-  const applyItalic = () => {
-    document.execCommand("italic", false);
-  };
-
-  const applyUnderline = () => {
-    document.execCommand("underline", false);
+  const applyFormatting = (command: string) => {
+    document.execCommand(command, false);
+    // Restore selection focus
+    setTimeout(() => {
+      if (containerRef.current) {
+        containerRef.current.focus();
+        updateToolbarPosition();
+      }
+    }, 10);
   };
 
   if (!visible) {
@@ -116,21 +126,21 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     >
       <button 
         className="format-button" 
-        onClick={applyBold}
+        onClick={() => applyFormatting('bold')}
         aria-label="Bold"
       >
         <Bold size={16} />
       </button>
       <button 
         className="format-button" 
-        onClick={applyItalic}
+        onClick={() => applyFormatting('italic')}
         aria-label="Italic"
       >
         <Italic size={16} />
       </button>
       <button 
         className="format-button" 
-        onClick={applyUnderline}
+        onClick={() => applyFormatting('underline')}
         aria-label="Underline"
       >
         <Underline size={16} />

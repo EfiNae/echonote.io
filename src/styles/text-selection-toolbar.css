@@ -1,7 +1,7 @@
 
 /* Text selection formatting toolbar styles */
 .text-toolbar {
-  position: fixed;
+  position: absolute;
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
@@ -11,6 +11,7 @@
   z-index: 9999;
   transform: translateX(-50%);
   transition: opacity 0.15s ease;
+  pointer-events: auto;
 }
 
 .format-button {
