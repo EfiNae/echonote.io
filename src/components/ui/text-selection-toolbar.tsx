@@ -1,58 +1,58 @@
 
 import { Bold, Italic, Underline } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { useToast } from "@/hooks/use-toast";
 
 interface TextSelectionToolbarProps {
+  editorRef: React.RefObject<HTMLElement>;
   containerRef: React.RefObject<HTMLElement>;
 }
 
-export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps) => {
+export const TextSelectionToolbar = ({ editorRef, containerRef }: TextSelectionToolbarProps) => {
   const [visible, setVisible] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const toolbarRef = useRef<HTMLDivElement>(null);
-  const { toast } = useToast();
 
   const updateToolbarPosition = () => {
     const selection = window.getSelection();
     
-    // Hide toolbar if no selection
     if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
       setVisible(false);
       return;
     }
 
-    // Check if there's actual text selected
     const selectedText = selection.toString().trim();
-    if (selectedText === '') {
+    if (!selectedText) {
       setVisible(false);
       return;
     }
 
-    // Check if selection is within our container
-    if (!containerRef.current) {
+    // Check if selection is within editor
+    if (!editorRef.current) {
       setVisible(false);
       return;
     }
 
-    let node = selection.anchorNode;
-    let isWithinContainer = false;
+    // Check if selection is within our editor
+    const range = selection.getRangeAt(0);
+    const selectionNode = range.commonAncestorContainer;
+    
+    let isWithinEditor = false;
+    let node: Node | null = selectionNode;
     
     while (node) {
-      if (node === containerRef.current || (node instanceof Node && containerRef.current.contains(node))) {
-        isWithinContainer = true;
+      if (node === editorRef.current) {
+        isWithinEditor = true;
         break;
       }
       node = node.parentNode;
     }
 
-    if (!isWithinContainer) {
+    if (!isWithinEditor) {
       setVisible(false);
       return;
     }
 
-    // Get selection position
-    const range = selection.getRangeAt(0);
+    // Get selection coordinates
     const rect = range.getBoundingClientRect();
     
     if (!rect || rect.width === 0) {
@@ -60,12 +60,16 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
       return;
     }
     
-    // Calculate container's position
+    // Get container coordinates
+    if (!containerRef.current) {
+      setVisible(false);
+      return;
+    }
+    
     const containerRect = containerRef.current.getBoundingClientRect();
     
-    // Position toolbar below the selection and centered horizontally
-    // These calculations are relative to the container
-    const top = rect.bottom - containerRect.top + 10; // 10px below selection
+    // Calculate position relative to the container
+    const top = rect.bottom - containerRect.top;
     const left = rect.left + (rect.width / 2) - containerRect.left;
     
     setPosition({ top, left });
@@ -73,12 +77,10 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
   };
 
   useEffect(() => {
-    // Set up event listeners
     const handleSelectionChange = () => {
       updateToolbarPosition();
     };
-
-    // Hide toolbar when clicking outside
+    
     const handleClickOutside = (e: MouseEvent) => {
       if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
         setVisible(false);
@@ -88,27 +90,24 @@ export const TextSelectionToolbar = ({ containerRef }: TextSelectionToolbarProps
     document.addEventListener("selectionchange", handleSelectionChange);
     document.addEventListener("mouseup", handleSelectionChange);
     document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("scroll", updateToolbarPosition, { passive: true });
-    window.addEventListener("resize", updateToolbarPosition);
     
     return () => {
       document.removeEventListener("selectionchange", handleSelectionChange);
       document.removeEventListener("mouseup", handleSelectionChange);
       document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("scroll", updateToolbarPosition);
-      window.removeEventListener("resize", updateToolbarPosition);
     };
-  }, [containerRef]);
+  }, [containerRef, editorRef]);
 
-  const applyFormatting = (command: string) => {
-    document.execCommand(command, false);
-    // Restore selection focus
-    setTimeout(() => {
-      if (containerRef.current) {
-        containerRef.current.focus();
-        updateToolbarPosition();
-      }
-    }, 10);
+  const applyFormatting = (format: string) => {
+    document.execCommand(format, false);
+    
+    // Refocus the editor
+    if (editorRef.current) {
+      editorRef.current.focus();
+    }
+    
+    // Update toolbar position after formatting
+    setTimeout(updateToolbarPosition, 10);
   };
 
   if (!visible) {

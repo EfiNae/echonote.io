@@ -10,6 +10,7 @@ interface EditableContentProps {
 
 const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
   
   // Apply initial content on mount
@@ -39,13 +40,11 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
   const langAttribute = isRTL ? 'he' : 'en';
 
   return (
-    <div className="relative">
-      {/* Container with position: relative for toolbar positioning */}
-      <div className="editable-content-container" style={{ position: 'relative' }}>
-        {/* Text selection toolbar */}
-        <TextSelectionToolbar containerRef={contentRef} />
+    <div className="relative" ref={containerRef}>
+      {/* Editable content with toolbar */}
+      <div className="relative">
+        <TextSelectionToolbar editorRef={contentRef} containerRef={containerRef} />
         
-        {/* Editable content */}
         <div
           ref={contentRef}
           contentEditable={true}
