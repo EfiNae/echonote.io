@@ -2,7 +2,6 @@
 [functions]
 [functions.transcribe-audio]
 verify_jwt = false
-timeout_seconds = 60
 
 [functions.get-recording]
 verify_jwt = false
