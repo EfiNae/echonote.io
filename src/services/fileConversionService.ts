@@ -35,6 +35,11 @@ export const convertAudioFile = async (file: File): Promise<{
       throw new Error(`Conversion service error: ${error.message}`);
     }
 
+    if (!data.success) {
+      console.error('Conversion service returned error:', data.error);
+      throw new Error(data.error || 'Unknown error from conversion service');
+    }
+
     console.log('Conversion service response:', data);
 
     return {

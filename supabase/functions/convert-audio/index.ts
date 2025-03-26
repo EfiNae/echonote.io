@@ -103,7 +103,17 @@ serve(async (req) => {
         if (!response.ok) {
           const errorText = await response.text();
           console.error('CloudConvert API error:', errorText);
-          throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
+          
+          // Check for specific error types
+          if (response.status === 403) {
+            // API key permission issue
+            throw new Error(`CloudConvert API key has insufficient permissions. Please check that your API key has the necessary scopes: import/upload, export/url, and convert. Error: ${errorText}`);
+          } else if (response.status === 401) {
+            // Authentication failure
+            throw new Error(`CloudConvert API authentication failed. Please verify your API key is valid. Error: ${errorText}`);
+          } else {
+            throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
+          }
         }
         
         const responseData = await response.json();
@@ -292,14 +302,26 @@ serve(async (req) => {
   } catch (error: any) {
     console.error('Error in convert-audio function:', error);
     
+    // Provide more helpful error message for common issues
+    let errorMessage = error.message || 'Unknown error';
+    let statusCode = 500;
+    
+    if (errorMessage.includes('CloudConvert API key has insufficient permissions')) {
+      statusCode = 403;
+      errorMessage = 'Your CloudConvert API key does not have the required permissions. Please visit https://app.cloudconvert.com/api/v2/keys and create a new API key with all necessary scopes (import/upload, export/url, convert).';
+    } else if (errorMessage.includes('CloudConvert API authentication failed')) {
+      statusCode = 401;
+      errorMessage = 'Your CloudConvert API key is invalid. Please check or regenerate it at https://app.cloudconvert.com/api/v2/keys.';
+    }
+    
     return new Response(
       JSON.stringify({ 
         success: false, 
-        error: error.message || 'Unknown error',
+        error: errorMessage,
         timestamp: new Date().toISOString()
       }),
       { 
-        status: 500, 
+        status: statusCode, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       }
     );
