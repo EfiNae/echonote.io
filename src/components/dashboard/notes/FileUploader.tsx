@@ -31,7 +31,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [conversionProgress, setConversionProgress] = useState(0);
-  const [isConverting, setIsConverting] = useState(false);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -66,6 +65,8 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     }
 
     setIsUploading(true);
+    setConversionProgress(0);
+    
     try {
       toast({
         title: "Processing file",
@@ -76,8 +77,8 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       if (selectedFile.size > 25 * 1024 * 1024 || 
           (!selectedFile.type.startsWith('audio/') && !selectedFile.type.startsWith('video/'))) {
         
-        setIsConverting(true);
         setProcessingStatus("Preparing file for conversion...");
+        setConversionProgress(5);
         
         // Step 1: Initialize conversion job
         const conversionResult = await convertAudioFile(selectedFile);
@@ -151,7 +152,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         // Step 6: Create note in the database
         await createNote(profile, transcription, summary, 'audio/mpeg');
         
-        setIsConverting(false);
         setConversionProgress(100);
         
         toast({
@@ -165,10 +165,15 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         location.reload();
       } else {
         // For smaller files, just use the standard processing
+        setProcessingStatus("Transcribing audio...");
+        setConversionProgress(50);
+        
         const { transcription, summary } = await handleFileTranscription(selectedFile, profile);
         
         // Create note in the database
         await createNote(profile, transcription, summary, selectedFile.type);
+        
+        setConversionProgress(100);
         
         toast({
           title: "File processed successfully!",
@@ -189,7 +194,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       });
     } finally {
       setIsUploading(false);
-      setIsConverting(false);
       setSelectedFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -220,6 +224,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
             isDisabled={isProcessing || isRecording || isUploading}
             isUploading={isUploading}
             processingMessage={processingStatus}
+            progress={isUploading ? conversionProgress : undefined}
             text="Select File"
           />
           
@@ -235,18 +240,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-          </div>
-        )}
-        
-        {isConverting && (
-          <div className="mt-4">
-            <div className="w-full bg-gray-200 rounded-full h-2.5">
-              <div 
-                className="bg-indigo-600 h-2.5 rounded-full" 
-                style={{ width: `${conversionProgress}%` }}
-              ></div>
-            </div>
-            <p className="text-xs text-gray-500 mt-1">{processingStatus}</p>
           </div>
         )}
       </div>

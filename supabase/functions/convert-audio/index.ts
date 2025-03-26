@@ -74,7 +74,7 @@ serve(async (req) => {
       };
       
       try {
-        // Create API request to CloudConvert
+        // Create API request to CloudConvert with JWT token as Bearer token
         const response = await fetch('https://api.cloudconvert.com/v2/jobs', {
           method: 'POST',
           headers: {
@@ -171,7 +171,7 @@ serve(async (req) => {
           tag: `echonote-${jobId}`
         };
         
-        // Create the job
+        // Create the job with JWT token as Bearer token
         const createResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
           method: 'POST',
           headers: {
