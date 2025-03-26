@@ -58,6 +58,12 @@ const processSingleAudioFile = async (
 
   if (error) {
     console.error('Transcription service error:', error);
+    
+    // Specific error handling for file size/format issues
+    if (error.message && error.message.includes('non-2xx status code')) {
+      throw new Error('File size or format error: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 25MB) or convert to MP3.');
+    }
+    
     throw error;
   }
 
@@ -125,6 +131,12 @@ const processLargeAudioFile = async (
 
     if (error) {
       console.error('Convert audio service error:', error);
+      
+      // More descriptive error for edge function failures
+      if (error.message && error.message.includes('non-2xx status code')) {
+        throw new Error('Server processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 25MB) or convert to a more efficient format like MP3.');
+      }
+      
       throw error;
     }
 
@@ -155,9 +167,14 @@ const processLargeAudioFile = async (
     };
   } catch (error: any) {
     console.error('Error in large file processing:', error);
+    
+    // Provide more helpful error messages for common issues
     if (error.message && error.message.includes('non-2xx status code')) {
       throw new Error('Server processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 25MB) or convert to a more efficient format like MP3.');
+    } else if (error.message && error.message.includes('Failed to fetch')) {
+      throw new Error('Network error: Unable to reach the transcription service. Please check your internet connection and try again.');
     }
+    
     throw error;
   }
 };

@@ -1,8 +1,8 @@
-
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "../transcribe-audio/whisperService.ts";
 import { createSummary } from "../transcribe-audio/summaryService.ts";
 import { detectRTLText, detectHebrewText } from "../transcribe-audio/services/languageDetector.ts";
+import { base64ToUint8Array } from "../transcribe-audio/services/audioProcessor.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -56,44 +56,56 @@ serve(async (req) => {
     // Smart chunking based on the provided strategy
     const numChunks = chunkingStrategy?.numChunks || 2; // Default to 2 chunks if not specified
     
-    // Create chunks with proper audio file format preserved
-    // We'll split the base64 string into roughly equal parts based on numChunks
-    const chunkSize = Math.ceil(audioData.length / numChunks);
-    console.log(`Splitting audio data into ${numChunks} chunks with approximate size of ${(chunkSize * 0.75 / 1024 / 1024).toFixed(2)}MB each`);
+    // We'll use a more robust approach for chunking the audio data
+    // Instead of trying to directly split the base64 data (which breaks the audio format),
+    // we'll decode the entire base64 string first, then split the binary data into chunks
     
-    // Process first chunk to get audio format and start transcription
-    let firstChunkData = audioData.slice(0, chunkSize);
+    // Convert base64 to binary data
+    console.log(`Decoding base64 data (${estimatedSizeMB}MB) to binary`);
+    const binaryData = base64ToUint8Array(audioData);
     
-    console.log("Processing first chunk to start transcription");
-    let { text: fullTranscription, language } = await transcribeWithWhisper(firstChunkData, fileType);
+    // Now we can safely chunk the binary data
+    const chunkSize = Math.ceil(binaryData.length / numChunks);
+    console.log(`Splitting binary data (${(binaryData.length / 1024 / 1024).toFixed(2)}MB) into ${numChunks} chunks of ~${(chunkSize / 1024 / 1024).toFixed(2)}MB each`);
     
-    // Process remaining chunks if there are any
-    if (numChunks > 1) {
-      console.log(`Processing remaining ${numChunks - 1} chunks`);
+    // Process each chunk
+    let fullTranscription = '';
+    let language = 'en'; // Default language
+    
+    for (let i = 0; i < numChunks; i++) {
+      console.log(`Processing chunk ${i+1}/${numChunks}`);
+      const start = i * chunkSize;
+      const end = Math.min(start + chunkSize, binaryData.length);
       
-      for (let i = 1; i < numChunks; i++) {
-        console.log(`Processing chunk ${i+1}/${numChunks}`);
-        const start = i * chunkSize;
-        const end = Math.min(start + chunkSize, audioData.length);
+      // Skip if we've reached the end of the data
+      if (start >= binaryData.length) {
+        console.log(`Skipping empty chunk ${i+1}`);
+        continue;
+      }
+      
+      // Extract this chunk's binary data
+      const chunkBinary = binaryData.slice(start, end);
+      
+      // Convert back to base64 for processing
+      const chunkBase64 = btoa(String.fromCharCode(...new Uint8Array(chunkBinary)));
+      
+      try {
+        // Process this chunk
+        console.log(`Transcribing chunk ${i+1} (${(chunkBinary.length / 1024 / 1024).toFixed(2)}MB)`);
+        const chunkResult = await transcribeWithWhisper(chunkBase64, fileType);
         
-        // Don't process empty chunks
-        if (start >= audioData.length) {
-          console.log(`Skipping empty chunk ${i+1}`);
-          continue;
+        // Keep track of the language from the first chunk
+        if (i === 0) {
+          language = chunkResult.language;
         }
         
-        try {
-          const chunkData = audioData.slice(start, end);
-          // Since we're splitting the base64 string directly, we're not preserving the audio file format
-          // We'll use the same processing with the understanding this may not always work
-          // A proper solution would require client-side chunking or a dedicated audio processing library
-          const { text: chunkTranscription } = await transcribeWithWhisper(chunkData, fileType);
-          fullTranscription += " " + chunkTranscription;
-        } catch (chunkError) {
-          console.error(`Error processing chunk ${i+1}:`, chunkError);
-          // Continue with other chunks even if one fails
-          console.log("Continuing with partial transcription");
-        }
+        // Append this chunk's transcription
+        fullTranscription += (i > 0 ? ' ' : '') + chunkResult.text;
+        console.log(`Chunk ${i+1} transcription complete: ${chunkResult.text.length} chars`);
+      } catch (chunkError) {
+        console.error(`Error processing chunk ${i+1}:`, chunkError);
+        // Continue with other chunks even if one fails
+        console.log("Continuing with partial transcription");
       }
     }
     
@@ -146,7 +158,7 @@ ${fullTranscription.substring(0, 1000)}...`;
           model: "gpt-4o-mini"
         }
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     );
 
   } catch (error) {

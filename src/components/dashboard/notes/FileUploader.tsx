@@ -179,14 +179,14 @@ const FileUploader: React.FC<FileUploaderProps> = ({
             <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
               <p className="font-medium mb-1">Error processing file:</p>
               <p>{errorMessage}</p>
-              <p className="mt-2 text-xs text-gray-600">
+              <div className="mt-2 text-xs text-gray-600">
                 Tips:
                 <ul className="list-disc ml-5 mt-1">
                   <li>Try with a smaller audio file (under 25MB)</li>
                   <li>Try converting to MP3 format which is more efficient</li>
                   <li>For longer recordings, consider splitting the file</li>
                 </ul>
-              </p>
+              </div>
             </div>
           </div>
         )}
