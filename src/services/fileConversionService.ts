@@ -2,6 +2,51 @@
 import { supabase } from '@/integrations/supabase/client';
 
 /**
+ * Checks the CloudConvert API key configuration
+ * @returns An object containing the check status and any errors
+ */
+export const checkCloudConvertKey = async (): Promise<{
+  success: boolean;
+  accountInfo?: any;
+  error?: string;
+}> => {
+  try {
+    console.log('Checking CloudConvert API key configuration');
+    
+    const { data, error } = await supabase.functions.invoke('check-cloudconvert-key');
+    
+    if (error) {
+      console.error('Error calling check-cloudconvert-key function:', error);
+      return {
+        success: false,
+        error: `CloudConvert key check failed: ${error.message}`
+      };
+    }
+    
+    if (!data.success) {
+      console.error('CloudConvert key check returned error:', data.error);
+      return {
+        success: false,
+        error: data.error
+      };
+    }
+    
+    console.log('CloudConvert API key validated successfully:', data);
+    
+    return {
+      success: true,
+      accountInfo: data.accountInfo
+    };
+  } catch (error: any) {
+    console.error('Error checking CloudConvert key:', error);
+    return {
+      success: false,
+      error: error.message || 'Unknown error occurred during CloudConvert API key check'
+    };
+  }
+};
+
+/**
  * Converts a file using CloudConvert via Supabase Edge Functions
  * @param file The file to convert
  * @returns An object containing the conversion status and download URL
@@ -35,9 +80,9 @@ export const convertAudioFile = async (file: File): Promise<{
       throw new Error(`Conversion service error: ${error.message}`);
     }
 
-    if (!data.success) {
-      console.error('Conversion service returned error:', data.error);
-      throw new Error(data.error || 'Unknown error from conversion service');
+    if (!data || !data.success) {
+      console.error('Conversion service returned error:', data?.error || 'Unknown error');
+      throw new Error(data?.error || 'Unknown error from conversion service');
     }
 
     console.log('Conversion service response:', data);

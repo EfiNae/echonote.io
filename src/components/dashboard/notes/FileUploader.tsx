@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
@@ -7,7 +7,8 @@ import {
   convertAudioFile, 
   uploadToCloudConvert, 
   checkJobStatus, 
-  downloadConvertedFile 
+  downloadConvertedFile,
+  checkCloudConvertKey 
 } from '@/services/fileConversionService';
 import { createNote } from '@/services/noteService';
 import { handleFileTranscription } from '@/services/fileUploadService';
@@ -27,10 +28,38 @@ const FileUploader: React.FC<FileUploaderProps> = ({
 }) => {
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
+  const [isCheckingApiKey, setIsCheckingApiKey] = useState(false);
+  const [apiKeyValid, setApiKeyValid] = useState<boolean | null>(null);
   const [processingStatus, setProcessingStatus] = useState<string>("Processing your file...");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [conversionProgress, setConversionProgress] = useState(0);
+  const [errorDetails, setErrorDetails] = useState<string | null>(null);
+
+  // Check CloudConvert API key on component mount
+  useEffect(() => {
+    const verifyApiKey = async () => {
+      setIsCheckingApiKey(true);
+      try {
+        const result = await checkCloudConvertKey();
+        setApiKeyValid(result.success);
+        
+        if (!result.success) {
+          setErrorDetails(result.error || "CloudConvert API key validation failed");
+          console.error("CloudConvert API key validation failed:", result.error);
+        } else {
+          console.log("CloudConvert API key validated successfully:", result.accountInfo);
+        }
+      } catch (error) {
+        console.error("Error checking CloudConvert API key:", error);
+        setApiKeyValid(false);
+      } finally {
+        setIsCheckingApiKey(false);
+      }
+    };
+    
+    verifyApiKey();
+  }, []);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -64,8 +93,18 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       return;
     }
 
+    if (apiKeyValid === false) {
+      toast({
+        variant: "destructive",
+        title: "CloudConvert API key invalid",
+        description: "Please check your CloudConvert API key in Supabase Edge Function Secrets",
+      });
+      return;
+    }
+
     setIsUploading(true);
     setConversionProgress(0);
+    setErrorDetails(null);
     
     try {
       toast({
@@ -186,6 +225,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       location.reload();
     } catch (error: any) {
       console.error('Error processing file:', error);
+      setErrorDetails(error.message || "An unknown error occurred");
       toast({
         variant: "destructive",
         title: "Error processing file",
@@ -208,19 +248,35 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           Upload an audio file to transcribe and summarize.
         </p>
         
+        {isCheckingApiKey ? (
+          <div className="text-sm text-amber-600 mb-4">
+            Checking CloudConvert API key configuration...
+          </div>
+        ) : apiKeyValid === false ? (
+          <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
+            <h4 className="text-red-700 font-medium">CloudConvert API Key Error</h4>
+            <p className="text-sm text-red-600 mt-1">
+              {errorDetails || "The CloudConvert API key is not valid or has insufficient permissions."}
+            </p>
+            <p className="text-xs text-red-500 mt-2">
+              Please check your Supabase Edge Function Secret for CLOUDCONVERT_API_KEY or contact the administrator.
+            </p>
+          </div>
+        ) : null}
+        
         <input
           type="file"
           ref={fileInputRef}
           onChange={handleFileChange}
           accept="audio/*,video/*"
           className="hidden"
-          disabled={isProcessing || isRecording || isUploading}
+          disabled={isProcessing || isRecording || isUploading || apiKeyValid === false}
         />
         
         <div className="flex flex-col sm:flex-row gap-3">
           <FileUploaderButton
             onClick={handleButtonClick}
-            isDisabled={isProcessing || isRecording || isUploading}
+            isDisabled={isProcessing || isRecording || isUploading || apiKeyValid === false}
             isUploading={isUploading}
             processingMessage={processingStatus}
             progress={isUploading ? conversionProgress : undefined}
@@ -229,7 +285,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           
           <button
             onClick={handleUpload}
-            disabled={!selectedFile || isProcessing || isRecording || isUploading}
+            disabled={!selectedFile || isProcessing || isRecording || isUploading || apiKeyValid === false}
             className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-700 transition-colors"
           >
             {isUploading ? "Processing..." : "Upload & Process"}
@@ -239,6 +295,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+          </div>
+        )}
+        
+        {errorDetails && !isUploading && (
+          <div className="mt-3 text-sm text-red-600 bg-red-50 p-2 rounded">
+            <strong>Error Details:</strong> {errorDetails}
           </div>
         )}
       </div>

@@ -25,13 +25,20 @@ serve(async (req) => {
   try {
     console.log('convert-audio function invoked');
     
-    // Verify CloudConvert API key is available
+    // Verify CloudConvert API key is available and log partial key for debugging
     const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
     if (!CLOUDCONVERT_API_KEY) {
       console.error('CLOUDCONVERT_API_KEY is not set in environment variables');
       throw new Error('CloudConvert API key is not configured');
     } else {
-      console.log('CloudConvert API key is available');
+      // Log first 10 chars of API key for debugging (safe part of JWT)
+      const keyPreview = CLOUDCONVERT_API_KEY.substring(0, 10) + '...';
+      console.log(`CloudConvert API key is available: ${keyPreview}`);
+      
+      // Check if it's a JWT token (should start with "eyJ")
+      if (!CLOUDCONVERT_API_KEY.startsWith('eyJ')) {
+        console.warn('WARNING: CloudConvert API key does not appear to be a valid JWT token');
+      }
     }
     
     // Parse request body
@@ -87,9 +94,13 @@ serve(async (req) => {
       
       try {
         console.log('Sending job configuration to CloudConvert API');
+        console.log('Job configuration:', JSON.stringify(job));
         
         // Create API request to CloudConvert with JWT token as Bearer token
-        const response = await fetch('https://api.cloudconvert.com/v2/jobs', {
+        const url = 'https://api.cloudconvert.com/v2/jobs';
+        console.log(`Making request to: ${url}`);
+        
+        const response = await fetch(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -103,20 +114,34 @@ serve(async (req) => {
         if (!response.ok) {
           const errorText = await response.text();
           console.error('CloudConvert API error:', errorText);
+          console.error('Full response object:', {
+            status: response.status,
+            statusText: response.statusText,
+            headers: Object.fromEntries(response.headers.entries())
+          });
           
           // Check for specific error types
           if (response.status === 403) {
             // API key permission issue
-            throw new Error(`CloudConvert API key has insufficient permissions. Please check that your API key has the necessary scopes: import/upload, export/url, and convert. Error: ${errorText}`);
+            throw new Error(`CloudConvert API key has insufficient permissions. Error: ${errorText}`);
           } else if (response.status === 401) {
             // Authentication failure
-            throw new Error(`CloudConvert API authentication failed. Please verify your API key is valid. Error: ${errorText}`);
+            throw new Error(`CloudConvert API authentication failed. Error: ${errorText}`);
           } else {
             throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
           }
         }
         
-        const responseData = await response.json();
+        // Parse response data
+        let responseData;
+        try {
+          responseData = await response.json();
+          console.log('CloudConvert response parsed successfully');
+        } catch (parseError) {
+          console.error('Error parsing CloudConvert response:', parseError);
+          throw new Error('Invalid response format from CloudConvert API');
+        }
+        
         console.log('CloudConvert job created successfully', {
           jobId: responseData.data.id,
           tasks: Object.keys(responseData.data.tasks || {}).length
