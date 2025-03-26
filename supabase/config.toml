@@ -83,11 +83,10 @@ gcp_jwt_path = "supabase/gcloud.json"
 
 [functions.convert-audio]
 verify_jwt = false
-imports = ["xhr"]
 
 [functions.check-job-status]
 verify_jwt = false
-imports = ["xhr"]
 
 [functions.transcribe-audio]
 verify_jwt = false
+
