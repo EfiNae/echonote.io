@@ -1,5 +1,5 @@
 
-import { Upload } from 'lucide-react';
+import { Upload, Loader } from 'lucide-react';
 
 interface FileUploaderButtonProps {
   isDisabled: boolean;
@@ -23,7 +23,11 @@ const FileUploaderButton = ({
       className="w-full p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
     >
       <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center mr-4">
-        <Upload size={20} className="text-indigo-600" />
+        {isUploading ? (
+          <Loader size={20} className="text-indigo-600 animate-spin" />
+        ) : (
+          <Upload size={20} className="text-indigo-600" />
+        )}
       </div>
       <div className="text-left">
         <h4 className="font-medium text-gray-900">{text}</h4>

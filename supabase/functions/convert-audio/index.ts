@@ -1,16 +1,15 @@
 
 // Import XHR polyfill for Deno
-import "https://deno.land/x/xhr@0.1.0/mod.ts"
-import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
+import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
-// CloudConvert API configuration
-const CLOUDCONVERT_API_URL = 'https://api.cloudconvert.com/v2';
 const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
 
 // Create a Supabase client with the service role key for storage access
@@ -35,71 +34,229 @@ serve(async (req) => {
       console.log('Request body successfully parsed', {
         filePath: body?.filePath,
         fileType: body?.fileType,
-        fileName: body?.fileName,
-        fileSize: body?.fileSize
+        fileSize: body?.fileSize,
+        processingMode: body?.processingMode || 'client'
       });
     } catch (err) {
       console.error('Error parsing request body:', err);
       throw new Error('Invalid request body format');
     }
     
-    const { filePath, fileName, fileType, fileSize } = body || {};
+    const { filePath, fileName, fileType, fileSize, processingMode = 'client' } = body || {};
     
-    if (!filePath) {
-      console.error('No file path provided in request');
-      throw new Error('No file path provided');
-    }
-
-    try {
-      // Download the file from Supabase storage
-      console.log('Downloading file from Supabase storage', { bucket: 'temp_audio', path: filePath });
-      const { data: fileData, error: downloadError } = await supabaseAdmin
-        .storage
-        .from('temp_audio')
-        .download(filePath);
+    // Client-side processing (direct upload to CloudConvert from browser)
+    if (processingMode === 'client') {
+      console.log('Using client-side direct upload mode');
+      
+      // Generate a unique job ID
+      const jobId = crypto.randomUUID();
+      console.log('Generated unique job ID', { jobId });
+      
+      // Build the job configuration
+      const job = {
+        tasks: {
+          'import-1': {
+            operation: 'import/upload'
+          },
+          'task-1': {
+            operation: 'convert',
+            input: 'import-1',
+            output_format: 'mp3',
+            engine: 'ffmpeg',
+            preset: 'mp3'
+          },
+          'export-1': {
+            operation: 'export/url',
+            input: 'task-1'
+          }
+        },
+        tag: `echonote-${jobId}`
+      };
+      
+      try {
+        // Create API request to CloudConvert
+        const response = await fetch('https://api.cloudconvert.com/v2/jobs', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
+          },
+          body: JSON.stringify(job)
+        });
         
-      if (downloadError) {
-        console.error('Error downloading file from storage:', downloadError);
-        throw new Error(`Failed to download file from storage: ${downloadError.message}`);
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('CloudConvert API error:', errorText);
+          throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
+        }
+        
+        const responseData = await response.json();
+        console.log('CloudConvert job created successfully', {
+          jobId: responseData.data.id,
+          tasks: Object.keys(responseData.data.tasks).length
+        });
+        
+        // Get the upload task
+        const uploadTask = responseData.data.tasks.find(task => task.operation === 'import/upload');
+        
+        if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+          throw new Error('Upload task not found in CloudConvert response');
+        }
+        
+        // Return the upload information to the client
+        return new Response(
+          JSON.stringify({
+            success: true,
+            uploadUrl: uploadTask.result.form.url,
+            uploadParameters: uploadTask.result.form.parameters,
+            jobId: responseData.data.id
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (error) {
+        console.error('Error creating CloudConvert job:', error);
+        throw new Error(`Failed to create CloudConvert job: ${error.message}`);
       }
+    }
+    // Server-side processing (using Supabase storage)
+    else if (processingMode === 'storage' && filePath) {
+      console.log('Using server-side storage processing mode with proper API approach', { filePath });
       
-      if (!fileData) {
-        console.error('No file data received from storage');
-        throw new Error('Could not retrieve file data from storage');
+      try {
+        // Download the file from Supabase storage
+        console.log('Downloading file from Supabase storage', { bucket: 'temp_audio', path: filePath });
+        const { data: fileData, error: downloadError } = await supabaseAdmin
+          .storage
+          .from('temp_audio')
+          .download(filePath);
+          
+        if (downloadError) {
+          console.error('Error downloading file from storage:', downloadError);
+          throw new Error(`Failed to download file from storage: ${downloadError.message}`);
+        }
+        
+        if (!fileData) {
+          console.error('No file data received from storage');
+          throw new Error('Could not retrieve file data from storage');
+        }
+        
+        console.log('File downloaded successfully from storage', { 
+          fileSize: fileData.size,
+          contentType: fileData.type
+        });
+        
+        // Create API request to CloudConvert
+        // Generate a unique job ID
+        const jobId = crypto.randomUUID();
+        console.log('Generated unique job ID', { jobId });
+        
+        // Build the job configuration for direct API integration
+        const job = {
+          tasks: {
+            'import-1': {
+              operation: 'import/upload'
+            },
+            'task-1': {
+              operation: 'convert',
+              input: 'import-1',
+              output_format: 'mp3',
+              engine: 'ffmpeg',
+              preset: 'mp3'
+            },
+            'export-1': {
+              operation: 'export/url',
+              input: 'task-1'
+            }
+          },
+          tag: `echonote-${jobId}`
+        };
+        
+        // Create the job
+        const createResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
+          },
+          body: JSON.stringify(job)
+        });
+        
+        if (!createResponse.ok) {
+          const errorText = await createResponse.text();
+          console.error('CloudConvert API error:', errorText);
+          throw new Error(`CloudConvert API error: ${createResponse.status} ${errorText}`);
+        }
+        
+        const jobData = await createResponse.json();
+        console.log('CloudConvert job created successfully', {
+          jobId: jobData.data.id,
+          tasks: Object.keys(jobData.data.tasks || {}).length
+        });
+        
+        // Get the upload task
+        const uploadTask = jobData.data.tasks.find(task => task.operation === 'import/upload');
+        
+        if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+          throw new Error('Upload task not found in CloudConvert response');
+        }
+        
+        // Upload the file to CloudConvert
+        const uploadUrl = uploadTask.result.form.url;
+        const formData = new FormData();
+        
+        // Add all parameters from the form
+        for (const [key, value] of Object.entries(uploadTask.result.form.parameters)) {
+          formData.append(key, value as string);
+        }
+        
+        // Add the file
+        formData.append('file', new Blob([await fileData.arrayBuffer()]), fileName || 'audio.ogg');
+        
+        // Upload the file
+        const uploadResponse = await fetch(uploadUrl, {
+          method: 'POST',
+          body: formData
+        });
+        
+        if (!uploadResponse.ok) {
+          const errorText = await uploadResponse.text();
+          console.error('Error uploading file to CloudConvert:', errorText);
+          throw new Error(`Failed to upload file to CloudConvert: ${uploadResponse.status} ${errorText}`);
+        }
+        
+        console.log('File uploaded successfully to CloudConvert');
+        
+        // Clean up the temporary file from storage
+        try {
+          const { error: deleteError } = await supabaseAdmin
+            .storage
+            .from('temp_audio')
+            .remove([filePath]);
+          
+          if (deleteError) {
+            console.warn('Warning: Could not delete temporary file:', deleteError);
+          } else {
+            console.log('Temporary file deleted successfully');
+          }
+        } catch (cleanupError) {
+          console.warn('Warning: Error during file cleanup:', cleanupError);
+        }
+        
+        // Return the job ID for status checking
+        return new Response(
+          JSON.stringify({
+            success: true,
+            message: "File conversion initiated",
+            jobId: jobData.data.id
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (error: any) {
+        console.error('Error in file processing:', error);
+        throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
       }
-      
-      console.log('File downloaded successfully from storage', { 
-        fileSize: fileData.size,
-        contentType: fileData.type
-      });
-      
-      // Create a CloudConvert job for the file
-      const jobResult = await createCloudConvertJob(fileData, fileName, fileType);
-      
-      console.log('CloudConvert job created successfully', { 
-        jobId: jobResult.id,
-        uploadUrl: jobResult.uploadUrl,
-        status: jobResult.status
-      });
-      
-      // Upload the file to CloudConvert
-      await uploadFileToCloudConvert(jobResult.uploadUrl, fileData);
-      
-      console.log('File uploaded to CloudConvert successfully');
-      
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: "File conversion initiated",
-          jobId: jobResult.id,
-          status: jobResult.status
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-      
-    } catch (error: any) {
-      console.error('Error in file conversion:', error);
-      throw new Error(`File conversion failed: ${error.message || 'Unknown error'}`);
+    } else {
+      throw new Error('Invalid processing mode or missing file path');
     }
     
   } catch (error: any) {
@@ -118,109 +275,3 @@ serve(async (req) => {
     );
   }
 });
-
-/**
- * Create a job in CloudConvert to convert the file
- */
-async function createCloudConvertJob(fileData: Blob, fileName: string, fileType: string) {
-  console.log('Creating CloudConvert job', { fileName, fileType });
-  
-  // Determine the input and output formats
-  const inputFormat = fileType.split('/')[1] || 'mp4';
-  
-  // Configure the job
-  const jobData = {
-    tasks: {
-      'import-file': {
-        operation: 'import/upload'
-      },
-      'convert-file': {
-        operation: 'convert',
-        input: 'import-file',
-        output_format: 'mp3',
-        engine: 'ffmpeg',
-        audio_codec: 'mp3',
-        audio_bitrate: 128
-      },
-      'export-file': {
-        operation: 'export/url',
-        input: 'convert-file'
-      }
-    }
-  };
-  
-  try {
-    // Make the API request with proper JWT Bearer token authentication
-    const response = await fetch(`${CLOUDCONVERT_API_URL}/jobs`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(jobData)
-    });
-    
-    if (!response.ok) {
-      const errorData = await response.json();
-      console.error('CloudConvert API error:', errorData);
-      throw new Error(`CloudConvert API error: ${response.status} - ${JSON.stringify(errorData)}`);
-    }
-    
-    const data = await response.json();
-    console.log('CloudConvert job response:', data);
-    
-    // Extract the needed information
-    const importTask = data.data.tasks.find((task: any) => task.name === 'import-file');
-    
-    if (!importTask || !importTask.result || !importTask.result.form) {
-      throw new Error('Invalid response from CloudConvert API');
-    }
-    
-    return {
-      id: data.data.id,
-      uploadUrl: importTask.result.form.url,
-      parameters: importTask.result.form.parameters,
-      status: data.data.status
-    };
-    
-  } catch (error) {
-    console.error('Error creating CloudConvert job:', error);
-    throw error;
-  }
-}
-
-/**
- * Upload a file to CloudConvert using the provided upload URL
- */
-async function uploadFileToCloudConvert(uploadUrl: string, fileData: Blob) {
-  console.log('Uploading file to CloudConvert', { uploadUrl });
-  
-  try {
-    const formData = new FormData();
-    formData.append('file', fileData);
-    
-    const response = await fetch(uploadUrl, {
-      method: 'POST',
-      body: formData
-    });
-    
-    if (!response.ok) {
-      let errorText = await response.text();
-      try {
-        // Try to parse as JSON for more detailed error
-        errorText = JSON.stringify(JSON.parse(errorText));
-      } catch (e) {
-        // If not JSON, use as is
-      }
-      
-      console.error('CloudConvert upload error:', errorText);
-      throw new Error(`CloudConvert upload error: ${response.status} - ${errorText}`);
-    }
-    
-    return await response.json();
-    
-  } catch (error) {
-    console.error('Error uploading to CloudConvert:', error);
-    throw error;
-  }
-}
