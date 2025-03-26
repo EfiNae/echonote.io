@@ -6,13 +6,15 @@ interface FileUploaderButtonProps {
   onClick: () => void;
   text?: string;
   isUploading?: boolean;
+  processingMessage?: string;
 }
 
 const FileUploaderButton = ({ 
   isDisabled, 
   onClick, 
   text = "Upload File", 
-  isUploading = false 
+  isUploading = false,
+  processingMessage = "Processing your file..."
 }: FileUploaderButtonProps) => {
   return (
     <button 
@@ -26,7 +28,7 @@ const FileUploaderButton = ({
       <div className="text-left">
         <h4 className="font-medium text-gray-900">{text}</h4>
         <p className="text-sm text-gray-500">
-          {isUploading ? "Processing your file..." : "Upload audio or video file (up to 100MB)"}
+          {isUploading ? processingMessage : "Upload audio or video file (up to 100MB)"}
         </p>
       </div>
     </button>
