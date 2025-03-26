@@ -65,7 +65,7 @@ const processFileDirectly = async (file: File): Promise<{ processedBase64: strin
 };
 
 /**
- * Process files using server-side function, involving CloudConvert if needed
+ * Process files using server-side function, involving CloudConvert with signed URLs
  */
 const processFileServerSide = async (
   file: File,
@@ -102,7 +102,7 @@ const processFileServerSide = async (
     console.log('File uploaded to temporary storage, invoking convert-audio function');
     if (statusCallback) statusCallback('Converting audio file format...');
     
-    // Call server-side conversion function
+    // Call server-side conversion function using signed URL approach
     const { data, error } = await supabase.functions.invoke('convert-audio', {
       body: {
         filePath: `uploads/${uniqueFileName}`,
@@ -118,8 +118,8 @@ const processFileServerSide = async (
       throw new Error(`Server conversion failed: ${error?.message || 'No data returned'}`);
     }
     
-    // If the server returned job ID instead of base64 data, we need to poll for completion
-    if (data.jobId && !data.base64Data) {
+    // If the server returned job ID, we need to poll for completion
+    if (data.jobId) {
       console.log('Server returned job ID, polling for completion:', data.jobId);
       if (statusCallback) statusCallback('Audio conversion in progress, please wait...');
       
@@ -136,14 +136,8 @@ const processFileServerSide = async (
       };
     }
     
-    console.log('File conversion completed successfully', {
-      dataSize: data.base64Data ? `${data.base64Data.length} chars` : 'unknown'
-    });
-    
-    return {
-      processedBase64: data.base64Data,
-      processMimeType: 'audio/mpeg' // Server always returns MP3
-    };
+    console.error('Invalid response from convert-audio function:', data);
+    throw new Error('Invalid response from conversion service');
   } catch (error: any) {
     console.error('Server-side processing error:', error);
     throw error;

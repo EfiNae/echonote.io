@@ -2,14 +2,15 @@
 // Import XHR polyfill for Deno
 import "https://deno.land/x/xhr@0.1.0/mod.ts"
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
+import * as hmac from "https://deno.land/std@0.208.0/crypto/hmac.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// CloudConvert API key for checking job status
-const CLOUDCONVERT_API_KEY = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIxIiwianRpIjoiMGRkN2QwN2Y0ZTdhMDRlNDE1OTg5MTVkYjNlZjNlMzk2NmQ2YTVmZDZkOWVjMWFhZDc0YWRlYmYwM2MwMGU5ZjRkYzJkNDAzZWRmOGFlZDYiLCJpYXQiOjE3NDMwMDMyNzQuNzQ3NDEsIm5iZiI6MTc0MzAwMzI3NC43NDc0MTMsImV4cCI6NDg5ODY3Njg3NC43NDMxODIsInN1YiI6IjY2ODgxOTU1Iiwic2NvcGVzIjpbInVzZXIud3JpdGUiLCJ1c2VyLnJlYWQiLCJ0YXNrLnJlYWQiLCJ0YXNrLndyaXRlIiwid2ViaG9vay53cml0ZSIsIndlYmhvb2sucmVhZCIsInByZXNldC5yZWFkIiwicHJlc2V0LndyaXRlIl19.eIPKLI6SaHsqN-QHpgYELUbpUGQX_ZpuqA7-_cTwxH_GwPwWaCOV3TDN_Uao2SzbdnGYTWqnqXILZmFyGD_B9-ujEzVOXDZpzZ41o-8xTeBDdAq9mTGzlSSWK0T87hADe9vWjHcAWFpbZ8MUxIGm8jD9nxQnUOGzw5b5lWbBX_NZvRwDWi4Fv4gCQTKR02M2Jmz3Iwx1J_hbihKTR7e_TxTTJaQHkJzKlvOnHYGhK3_5YE6gOnAbPUJBwY-G2eAniIRzE-UOQmqNZ-9PxoBvOzH_t19pYY7AkIOG4v6wXTMOPXHkKlXDzYUHMqTAKqT63qPMz-8m1KhUqxiKTcYjX4wuYg03XjnO9ePnbmqKfNd_7_-rDZaK6FGxcYjd7uzg5XXtUtTeDfcfK5H0AE2qYOdBGBVsIv0T7k1Zn4wJi8ZTwVn_UtLYFj8wxP9uIK7bNqoiDqGLYZmcFy9CDSKr2wj00l1BXJ-TP-6kR2OqGgEAzubRa2fM-WdWN5-OGzMdppyN1XzMzB04pPaAu3FoRYvWHoqd8G6ycNn86L8o6_5eAgjkQNbfChY_VnBYAPHRiMr87ib_0uFiPLXK_cODxWHF7-5c_Vm36smbpDKSWg8eYG4bXrGkh-QzRWTp2Q-g2A0v0H3IZZdF0C60dNpDDp0phYpyvbPe5hqeRlLEkUM";
+// CloudConvert signing secret for checking job status
+const CLOUDCONVERT_SIGNING_SECRET = "8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6";
 
 // Enhanced logging for troubleshooting
 function logDebug(message: string, data?: any) {
@@ -19,6 +20,22 @@ function logDebug(message: string, data?: any) {
     ...(data && { data })
   };
   console.log(JSON.stringify(logEntry));
+}
+
+// Generate signature using HMAC SHA256
+async function generateSignature(jobJson: string) {
+  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
+  const message = new TextEncoder().encode(jobJson);
+  
+  const hmacSignature = await hmac.create("SHA-256", key, message);
+  const signature = new Uint8Array(hmacSignature);
+  
+  // Convert to hex string
+  const signatureHex = Array.from(signature)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+  
+  return signatureHex;
 }
 
 serve(async (req) => {
@@ -66,16 +83,33 @@ serve(async (req) => {
       }
     }
     
-    // If we have a job ID, check with CloudConvert API
+    // If we have a job ID, check with CloudConvert using signed URL approach
     if (jobId) {
       try {
-        logDebug("Checking job status with CloudConvert API", { jobId });
+        logDebug("Checking job status with CloudConvert", { jobId });
         
-        const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobId}`, {
-          headers: {
-            'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
-          }
-        });
+        // Create a job definition to check status
+        const jobDefinition = {
+          operation: "jobs/show",
+          job_id: jobId
+        };
+        
+        // Stringify the job definition with no whitespace
+        const jobJson = JSON.stringify(jobDefinition);
+        
+        // Generate the signature
+        const signature = await generateSignature(jobJson);
+        
+        // URL encode the job definition
+        const encodedJob = encodeURIComponent(jobJson);
+        
+        // Create the signed URL with the signature
+        const signedUrl = `https://api.cloudconvert.com/v2/jobs/${jobId}?s=${signature}`;
+        
+        logDebug('CloudConvert signed status URL generated', { url: signedUrl });
+        
+        // Fetch the job status
+        const statusResponse = await fetch(signedUrl);
         
         if (!statusResponse.ok) {
           const errorText = await statusResponse.text();

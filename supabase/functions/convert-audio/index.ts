@@ -5,6 +5,8 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 // Use the native crypto module instead of the specific imports
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { encodeBase64 } from "https://deno.land/std@0.208.0/encoding/base64.ts";
+import * as hmac from "https://deno.land/std@0.208.0/crypto/hmac.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,8 +19,8 @@ const supabaseAdmin = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 );
 
-// CloudConvert API key - we'll use this directly for API access
-const CLOUDCONVERT_API_KEY = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIxIiwianRpIjoiMGRkN2QwN2Y0ZTdhMDRlNDE1OTg5MTVkYjNlZjNlMzk2NmQ2YTVmZDZkOWVjMWFhZDc0YWRlYmYwM2MwMGU5ZjRkYzJkNDAzZWRmOGFlZDYiLCJpYXQiOjE3NDMwMDMyNzQuNzQ3NDEsIm5iZiI6MTc0MzAwMzI3NC43NDc0MTMsImV4cCI6NDg5ODY3Njg3NC43NDMxODIsInN1YiI6IjY2ODgxOTU1Iiwic2NvcGVzIjpbInVzZXIud3JpdGUiLCJ1c2VyLnJlYWQiLCJ0YXNrLnJlYWQiLCJ0YXNrLndyaXRlIiwid2ViaG9vay53cml0ZSIsIndlYmhvb2sucmVhZCIsInByZXNldC5yZWFkIiwicHJlc2V0LndyaXRlIl19.eIPKLI6SaHsqN-QHpgYELUbpUGQX_ZpuqA7-_cTwxH_GwPwWaCOV3TDN_Uao2SzbdnGYTWqnqXILZmFyGD_B9-ujEzVOXDZpzZ41o-8xTeBDdAq9mTGzlSSWK0T87hADe9vWjHcAWFpbZ8MUxIGm8jD9nxQnUOGzw5b5lWbBX_NZvRwDWi4Fv4gCQTKR02M2Jmz3Iwx1J_hbihKTR7e_TxTTJaQHkJzKlvOnHYGhK3_5YE6gOnAbPUJBwY-G2eAniIRzE-UOQmqNZ-9PxoBvOzH_t19pYY7AkIOG4v6wXTMOPXHkKlXDzYUHMqTAKqT63qPMz-8m1KhUqxiKTcYjX4wuYg03XjnO9ePnbmqKfNd_7_-rDZaK6FGxcYjd7uzg5XXtUtTeDfcfK5H0AE2qYOdBGBVsIv0T7k1Zn4wJi8ZTwVn_UtLYFj8wxP9uIK7bNqoiDqGLYZmcFy9CDSKr2wj00l1BXJ-TP-6kR2OqGgEAzubRa2fM-WdWN5-OGzMdppyN1XzMzB04pPaAu3FoRYvWHoqd8G6ycNn86L8o6_5eAgjkQNbfChY_VnBYAPHRiMr87ib_0uFiPLXK_cODxWHF7-5c_Vm36smbpDKSWg8eYG4bXrGkh-QzRWTp2Q-g2A0v0H3IZZdF0C60dNpDDp0phYpyvbPe5hqeRlLEkUM"; 
+// CloudConvert signing secret - we'll use this for generating signed URLs
+const CLOUDCONVERT_SIGNING_SECRET = "8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6";
 
 // Enhanced logging for troubleshooting
 function logDebug(message: string, data?: any) {
@@ -30,6 +32,41 @@ function logDebug(message: string, data?: any) {
   console.log(JSON.stringify(logEntry));
 }
 
+// Generate signature using HMAC SHA256
+async function generateSignature(jobJson: string) {
+  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
+  const message = new TextEncoder().encode(jobJson);
+  
+  const hmacSignature = await hmac.create("SHA-256", key, message);
+  const signature = new Uint8Array(hmacSignature);
+  
+  // Convert to hex string
+  const signatureHex = Array.from(signature)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+  
+  logDebug('Created signature for CloudConvert job', { signatureHex });
+  return signatureHex;
+}
+
+// Create a signed CloudConvert URL
+async function createSignedCloudConvertUrl(jobDefinition: any) {
+  // Stringify the job definition with no whitespace
+  const jobJson = JSON.stringify(jobDefinition);
+  
+  // Generate the signature
+  const signature = await generateSignature(jobJson);
+  
+  // URL encode the job definition
+  const encodedJob = encodeURIComponent(jobJson);
+  
+  // Create the signed URL with the signature
+  const signedUrl = `https://cloudconvert.com/convert?job=${encodedJob}&s=${signature}`;
+  
+  logDebug('CloudConvert signed URL generated', { url: signedUrl.substring(0, 100) + '...' });
+  return signedUrl;
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -38,6 +75,7 @@ serve(async (req) => {
 
   try {
     logDebug('convert-audio function invoked');
+    logDebug('Using signing secret', { secret: CLOUDCONVERT_SIGNING_SECRET.substring(0, 5) + '...' });
     
     // Parse request body
     let body;
@@ -62,7 +100,7 @@ serve(async (req) => {
     
     // Server-side processing mode - get file from storage
     if (processingMode === 'storage' && filePath) {
-      logDebug('Using server-side storage processing mode with CloudConvert API', { filePath });
+      logDebug('Using server-side storage processing mode with Signed URL approach', { filePath });
       
       try {
         // Step 1: Verify the file exists in storage
@@ -104,8 +142,8 @@ serve(async (req) => {
         const fileUrl = signedUrlData.signedUrl;
         logDebug('Generated signed URL for file', { url: fileUrl });
         
-        // Step 3: Create a job in CloudConvert using their API - now we're using direct API calls
-        const cloudConvertImportJob = {
+        // Step 3: Create a job definition for CloudConvert
+        const jobDefinition = {
           tasks: {
             'import-1': {
               operation: 'import/url',
@@ -129,143 +167,59 @@ serve(async (req) => {
           }
         };
         
-        logDebug('Creating job in CloudConvert', { job: cloudConvertImportJob });
+        // Step 4: Create a signed CloudConvert URL
+        const signedCloudConvertUrl = await createSignedCloudConvertUrl(jobDefinition);
         
-        // Create the job
-        const jobResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(cloudConvertImportJob)
-        });
+        // Step 5: Fetch the CloudConvert form page to initiate the job
+        logDebug('Fetching CloudConvert form page from signed URL');
         
-        if (!jobResponse.ok) {
-          const errorText = await jobResponse.text();
-          logDebug('Error creating job in CloudConvert', { 
-            status: jobResponse.status, 
-            error: errorText 
-          });
-          throw new Error(`Failed to create job in CloudConvert: ${jobResponse.status} ${errorText}`);
-        }
-        
-        const jobData = await jobResponse.json();
-        logDebug('Job created successfully in CloudConvert', { jobId: jobData.data.id });
-        
-        // Step 4: Poll the job status until it's complete
-        const maxAttempts = 60;
-        let attempts = 0;
-        let convertedFileUrl = null;
-        let isJobComplete = false;
-        
-        while (!isJobComplete && attempts < maxAttempts) {
-          attempts++;
-          await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second between checks
-          
-          const statusResponse = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobData.data.id}`, {
-            headers: {
-              'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
-            }
-          });
-          
-          if (!statusResponse.ok) {
-            logDebug('Error checking job status', { 
-              status: statusResponse.status, 
-              attempt: attempts 
-            });
-            continue;
-          }
-          
-          const statusData = await statusResponse.json();
-          logDebug('Job status', { 
-            status: statusData.data.status,
-            attempt: attempts
-          });
-          
-          if (statusData.data.status === 'finished') {
-            isJobComplete = true;
-            
-            // Find the export task
-            const exportTask = Object.values(statusData.data.tasks).find((task: any) => 
-              task.operation === 'export/url' && task.status === 'finished'
-            ) as any;
-            
-            if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
-              convertedFileUrl = exportTask.result.files[0].url;
-              logDebug('Found download URL in job result', { url: convertedFileUrl });
-            } else {
-              logDebug('No download URL found in finished job');
-            }
-          } else if (statusData.data.status === 'error') {
-            const errorTask = Object.values(statusData.data.tasks).find((task: any) => task.status === 'error') as any;
-            const errorMessage = errorTask ? errorTask.message : 'Unknown error';
-            logDebug('Job failed with error', { error: errorMessage });
-            throw new Error(`CloudConvert job failed: ${errorMessage}`);
-          }
-        }
-        
-        if (!convertedFileUrl) {
-          logDebug('Max attempts reached or job completed but no download URL found');
-          throw new Error('Could not find download URL after maximum attempts');
-        }
-        
-        // Step 5: Download the converted file
-        logDebug('Downloading converted file', { url: convertedFileUrl });
-        const convertedFileResponse = await fetch(convertedFileUrl);
-        
-        if (!convertedFileResponse.ok) {
-          logDebug('Error downloading converted file', { 
-            status: convertedFileResponse.status,
-            statusText: convertedFileResponse.statusText
-          });
-          throw new Error(`Failed to download converted file: ${convertedFileResponse.status} ${convertedFileResponse.statusText}`);
-        }
-        
-        // Step 6: Get the file as ArrayBuffer and convert to base64
-        const fileBuffer = await convertedFileResponse.arrayBuffer();
-        const base64Data = base64Encode(new Uint8Array(fileBuffer));
-        
-        logDebug('File conversion and download complete', { 
-          base64Length: base64Data.length,
-          estimatedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
-        });
-        
-        // Step 7: Clean up the temporary file from storage
         try {
-          const { error: deleteError } = await supabaseAdmin
-            .storage
-            .from('temp_audio')
-            .remove([filePath]);
+          const formResponse = await fetch(signedCloudConvertUrl);
           
-          if (deleteError) {
-            console.warn('Warning: Could not delete temporary file:', deleteError);
+          if (!formResponse.ok) {
+            logDebug('Error fetching from signed URL', { 
+              status: formResponse.status, 
+              statusText: formResponse.statusText 
+            });
+            throw new Error(`Failed to fetch from signed URL: ${formResponse.status} ${formResponse.statusText}`);
           }
-        } catch (cleanupError) {
-          console.warn('Warning: Error during file cleanup:', cleanupError);
+          
+          // Step 6: Extract the job ID from the response URL
+          const responseUrl = formResponse.url;
+          const jobIdMatch = responseUrl.match(/\/jobs\/([a-zA-Z0-9-]+)/);
+          
+          if (!jobIdMatch || !jobIdMatch[1]) {
+            logDebug('Could not extract job ID from response URL', { responseUrl });
+            throw new Error('Could not extract job ID from CloudConvert response');
+          }
+          
+          const cloudConvertJobId = jobIdMatch[1];
+          logDebug('Extracted CloudConvert job ID', { cloudConvertJobId });
+          
+          // Return the job ID
+          return new Response(
+            JSON.stringify({
+              success: true,
+              message: "CloudConvert job created successfully",
+              jobId: cloudConvertJobId,
+              internalJobId: jobId
+            }),
+            { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        } catch (fetchError) {
+          logDebug('Error fetching CloudConvert form', { error: fetchError });
+          throw new Error(`Failed to initiate CloudConvert job: ${fetchError.message}`);
         }
-        
-        // Return the base64 data
-        return new Response(
-          JSON.stringify({
-            success: true,
-            message: "CloudConvert processing complete",
-            base64Data: base64Data,
-            jobId: jobId
-          }),
-          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
-        
       } catch (storageError: any) {
         logDebug('Error in storage processing mode', { error: storageError.message });
         throw new Error(`Storage processing failed: ${storageError.message}`);
       }
     } else {
-      // Client-side mode - direct upload to CloudConvert
+      // Client-side mode - generate a signed URL for direct upload
       logDebug('Using client-side direct upload mode');
       
-      // Create a CloudConvert API client-side upload job
-      const clientSideJob = {
+      // Create a job definition for CloudConvert with direct file upload
+      const jobDefinition = {
         tasks: {
           'import-1': {
             operation: 'import/upload'
@@ -287,53 +241,15 @@ serve(async (req) => {
         }
       };
       
-      logDebug('Creating client-side upload job in CloudConvert');
-      
-      // Create the job
-      const jobResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(clientSideJob)
-      });
-      
-      if (!jobResponse.ok) {
-        const errorText = await jobResponse.text();
-        logDebug('Error creating client-side job in CloudConvert', { 
-          status: jobResponse.status, 
-          error: errorText 
-        });
-        throw new Error(`Failed to create client-side job in CloudConvert: ${jobResponse.status} ${errorText}`);
-      }
-      
-      const jobData = await jobResponse.json();
-      logDebug('Client-side job created successfully', { jobId: jobData.data.id });
-      
-      // Find the upload task
-      const uploadTask = Object.values(jobData.data.tasks).find((task: any) => 
-        task.operation === 'import/upload' && task.status === 'waiting'
-      ) as any;
-      
-      if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
-        logDebug('No upload form found in job result');
-        throw new Error('Could not find upload form in CloudConvert job');
-      }
-      
-      const uploadForm = uploadTask.result.form;
-      
-      logDebug('Got upload form from CloudConvert', { 
-        url: uploadForm.url,
-        parameters: Object.keys(uploadForm.parameters)
-      });
+      // Create a signed CloudConvert URL
+      const signedCloudConvertUrl = await createSignedCloudConvertUrl(jobDefinition);
       
       return new Response(
         JSON.stringify({
           success: true,
-          message: "CloudConvert client-side job created successfully",
-          uploadForm: uploadForm,
-          jobId: jobData.data.id
+          message: "CloudConvert signed URL created successfully",
+          signedUrl: signedCloudConvertUrl,
+          internalJobId: jobId
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );

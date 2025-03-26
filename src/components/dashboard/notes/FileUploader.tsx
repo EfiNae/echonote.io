@@ -79,7 +79,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       });
 
       // Process the file for transcription
-      const { transcription, summary } = await handleFileTranscription(
+      const { transcription, summary, language, isRTL } = await handleFileTranscription(
         selectedFile, 
         profile,
         (statusMessage) => {
@@ -87,8 +87,10 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         }
       );
       
+      setProgress("Creating note...");
+      
       // Create note in the database
-      await createNote(profile, transcription, summary, selectedFile.type);
+      await createNote(profile, transcription, summary, selectedFile.type, language, isRTL);
       
       toast({
         title: "File processed successfully!",

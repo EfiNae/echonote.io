@@ -23,11 +23,13 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Step 1: Convert the file to an optimized format using CloudConvert
+      // Step 1: Convert the file to an optimized format using CloudConvert with signed URLs
       console.log('Converting file to optimized format for transcription');
+      if (statusCallback) statusCallback('Converting file format...');
+      
       const { processedBase64, processMimeType } = await convertAudioFile(file, statusCallback);
       
-      console.log('File conversion completed, sending for transcription', {
+      console.log('File conversion completed successfully', {
         outputFormat: processMimeType,
         dataLength: processedBase64.length
       });
