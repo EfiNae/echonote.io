@@ -3,8 +3,8 @@ import { UserProfile } from '@/types/notes';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
 
-// Maximum file size allowed for upload (25MB)
-export const MAX_FILE_SIZE = 25 * 1024 * 1024;
+// Maximum file size allowed for upload (30MB)
+export const MAX_FILE_SIZE = 30 * 1024 * 1024;
 
 export const handleFileTranscription = async (
   file: File,
@@ -61,7 +61,7 @@ export const handleFileTranscription = async (
       
       // Check if it's a specific error we can handle
       if (error.message && error.message.includes('Failed to send a request to the Edge Function')) {
-        throw new Error(`File processing failed: The file may be too large for processing. Please try a smaller file (under 20MB) or convert to a more efficient format.`);
+        throw new Error(`File processing failed: The file may be too large for processing. Please try a smaller file (under 25MB) or convert to a more efficient format.`);
       }
       
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);

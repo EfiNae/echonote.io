@@ -9,8 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Chunk size in characters (approximately 6MB of base64 data)
-const CHUNK_SIZE = 6 * 1024 * 1024; 
+// Chunk size in characters (approximately 8MB of base64 data)
+const CHUNK_SIZE = 8 * 1024 * 1024; 
 
 serve(async (req) => {
   // Handle CORS preflight requests

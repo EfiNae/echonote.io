@@ -3,7 +3,7 @@ import React, { useState, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { handleFileTranscription } from '@/services/fileUploadService';
+import { handleFileTranscription, MAX_FILE_SIZE } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 import ErrorMessage from '@/components/shared/ErrorMessage';
 
@@ -25,6 +25,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Calculate max file size in MB for display
+  const maxFileSizeMB = MAX_FILE_SIZE / (1024 * 1024);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -64,11 +67,11 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     const fileSizeMB = selectedFile.size / (1024 * 1024);
     console.log(`File size: ${fileSizeMB.toFixed(2)}MB - ${selectedFile.name}`);
     
-    if (fileSizeMB > 25) {
+    if (fileSizeMB > maxFileSizeMB) {
       toast({
         variant: "destructive",
         title: "File too large",
-        description: "Please upload an audio file smaller than 25MB",
+        description: `Please upload an audio file smaller than ${maxFileSizeMB}MB`,
         duration: 8000,
       });
       return;
@@ -81,7 +84,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       toast({
         title: "Processing file",
         description: "Your file is being transcribed. This may take a few minutes for large files...",
-        duration: 10000,
+        duration: 15000,
       });
 
       // Process the file for transcription
@@ -108,7 +111,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         variant: "destructive",
         title: "Error processing file",
         description: error.message || "An unknown error occurred",
-        duration: 10000,
+        duration: 15000,
       });
     } finally {
       setIsUploading(false);
@@ -125,7 +128,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file (max 25MB) to transcribe and summarize. For larger files, try using a file compression tool first.
+          Upload an audio file (max {maxFileSizeMB}MB) to transcribe and summarize. For larger files, try using a file compression tool first.
         </p>
         
         <input
@@ -168,7 +171,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
               <p className="mt-2 text-xs text-gray-600">
                 Tips:
                 <ul className="list-disc list-inside mt-1">
-                  <li>Try with a smaller audio file (under 20MB)</li>
+                  <li>Try with a smaller audio file (under 25MB)</li>
                   <li>Try converting to MP3 format which is more efficient</li>
                   <li>For longer recordings, consider splitting the file</li>
                 </ul>

@@ -1,5 +1,6 @@
 
 import { Upload } from 'lucide-react';
+import { MAX_FILE_SIZE } from '@/services/fileUploadService';
 
 interface FileUploaderButtonProps {
   isDisabled: boolean;
@@ -14,6 +15,9 @@ const FileUploaderButton = ({
   text = "Upload File", 
   isUploading = false 
 }: FileUploaderButtonProps) => {
+  // Convert max file size to MB for display
+  const maxFileSizeMB = MAX_FILE_SIZE / (1024 * 1024);
+  
   return (
     <button 
       onClick={onClick}
@@ -26,7 +30,7 @@ const FileUploaderButton = ({
       <div className="text-left">
         <h4 className="font-medium text-gray-900">{text}</h4>
         <p className="text-sm text-gray-500">
-          {isUploading ? "Processing your file..." : "Upload audio or video file (under 25MB)"}
+          {isUploading ? "Processing your file..." : `Upload audio or video file (under ${maxFileSizeMB}MB)`}
         </p>
       </div>
     </button>

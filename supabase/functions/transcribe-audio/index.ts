@@ -9,8 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Max size that we can process without chunking (6MB)
-const MAX_DIRECT_PROCESS_SIZE = 6 * 1024 * 1024;
+// Max size that we can process without chunking (8MB)
+const MAX_DIRECT_PROCESS_SIZE = 8 * 1024 * 1024;
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -46,7 +46,7 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({
           error: "File too large for direct processing",
-          message: "Please use the convert-audio function for files larger than 6MB"
+          message: "Please use the convert-audio function for files larger than 8MB"
         }),
         { 
           status: 413, // Payload Too Large
@@ -125,7 +125,7 @@ ${transcription.substring(0, 500)}...`;
         transcription,
         summary,
         language: finalLanguage,
-        is_rtl: isRTL,
+        isRTL: isRTL,
         processingDetails: {
           transcriptionLength: transcription.length,
           summaryLength: summary.length,

@@ -2,8 +2,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
-// Maximum size per chunk in bytes (8MB)
-const MAX_CHUNK_SIZE = 8 * 1024 * 1024;
+// Maximum size per chunk in bytes (10MB)
+const MAX_CHUNK_SIZE = 10 * 1024 * 1024;
 
 export const transcribeAudio = async (
   audioData: string,
@@ -136,7 +136,7 @@ const processLargeAudioFile = async (
   } catch (error: any) {
     console.error('Error in large file processing:', error);
     if (error.message && error.message.includes('non-2xx status code')) {
-      throw new Error('Server processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 20MB) or convert to a more efficient format like MP3.');
+      throw new Error('Server processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 25MB) or convert to a more efficient format like MP3.');
     }
     throw error;
   }
