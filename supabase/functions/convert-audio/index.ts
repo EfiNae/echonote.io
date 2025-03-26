@@ -80,7 +80,7 @@ serve(async (req) => {
             engine: 'ffmpeg',
             preset: 'mp3',
             audio_codec: 'mp3',
-            audio_bitrate: '128k', // Added for compression
+            audio_bitrate: 128, // Changed from '128k' to 128 (number) to fix INVALID_OPTION error
             audio_channels: 1, // Mono for smaller file size
             audio_normalize: true // Normalize audio levels
           },
@@ -215,7 +215,7 @@ serve(async (req) => {
               engine: 'ffmpeg',
               preset: 'mp3',
               audio_codec: 'mp3',
-              audio_bitrate: '128k', // Added for compression
+              audio_bitrate: 128, // Changed from '128k' to 128 (number) to fix INVALID_OPTION error
               audio_channels: 1, // Mono for smaller file size
               audio_normalize: true // Normalize audio levels
             },

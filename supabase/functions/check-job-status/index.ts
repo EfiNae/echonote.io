@@ -1,6 +1,5 @@
 
-// Import XHR polyfill for Deno
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
+// Import dependencies
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
 
 const corsHeaders = {
@@ -17,14 +16,13 @@ serve(async (req) => {
   try {
     console.log('check-job-status function invoked');
     
-    // Verify CloudConvert API key is available
+    // Check if CloudConvert API key is available
     const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
     if (!CLOUDCONVERT_API_KEY) {
       console.error('CLOUDCONVERT_API_KEY is not set in environment variables');
       throw new Error('CloudConvert API key is not configured');
-    } else {
-      console.log('CloudConvert API key is available');
     }
+    console.log('CloudConvert API key is available');
     
     // Parse request body
     let body;
@@ -42,13 +40,12 @@ serve(async (req) => {
       throw new Error('Job ID is required');
     }
     
-    console.log(`Checking status for job: ${jobId}`);
+    console.log('Checking status for job:', { jobId });
     
-    // Check the status of the job with CloudConvert using API v2
+    // Make API request to CloudConvert
     const response = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobId}`, {
       method: 'GET',
       headers: {
-        'Content-Type': 'application/json',
         'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
       }
     });
@@ -57,68 +54,77 @@ serve(async (req) => {
     
     if (!response.ok) {
       const errorText = await response.text();
-      console.error(`CloudConvert API error (${response.status}):`, errorText);
+      console.error('CloudConvert API error:', errorText);
       throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
     }
     
-    const jobData = await response.json();
+    const data = await response.json();
+    
     console.log('Job status retrieved:', {
-      jobId,
-      status: jobData.data?.status,
-      taskCount: jobData.data?.tasks?.length || 0
+      jobId: data.data.id,
+      status: data.data.status,
+      taskCount: data.data.tasks?.length || 0
     });
     
-    // Check if the job is completed and we have the export task
-    let downloadUrl = null;
-    let jobComplete = jobData.data?.status === 'finished';
+    // Check if the job is complete
+    // Job status can be "processing", "finished", "error"
+    const isComplete = data.data.status === 'finished';
+    const isError = data.data.status === 'error';
     
-    if (jobComplete) {
-      // Find the export task
-      const exportTask = jobData.data.tasks.find(task => 
-        task.operation === 'export/url' && task.status === 'finished'
-      );
-      
+    console.log('Task status details:');
+    for (const task of data.data.tasks || []) {
+      console.log(`Task ${task.id}: ${task.operation}, status: ${task.status}`);
+    }
+    
+    // If the job is finished, get the download URL
+    let downloadUrl = null;
+    if (isComplete) {
+      const exportTask = data.data.tasks.find(task => task.operation === 'export/url');
       if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
         downloadUrl = exportTask.result.files[0].url;
-        console.log('Found download URL:', downloadUrl);
-      } else {
-        console.log('Export task not found or not finished yet');
-        jobComplete = false;
       }
     }
     
-    // Log detailed tasks status for debugging
-    if (jobData.data?.tasks) {
-      console.log('Task status details:');
-      jobData.data.tasks.forEach((task: any, index: number) => {
-        console.log(`Task ${index + 1}: ${task.operation}, status: ${task.status}`);
-      });
+    // If there's an error or if the job is complete but no download URL is found
+    if (isError || (isComplete && !downloadUrl)) {
+      // Check for specific error information in tasks
+      const errorDetails = data.data.tasks
+        .filter(task => task.status === 'error' && task.errors && task.errors.length > 0)
+        .map(task => ({
+          operation: task.operation,
+          errors: task.errors.map(err => `${err.code}: ${err.message}`).join(', ')
+        }));
+      
+      if (errorDetails.length > 0) {
+        console.error('Task errors detected:', errorDetails);
+      }
     }
     
     return new Response(
       JSON.stringify({
-        success: true,
-        status: jobData.data?.status,
-        complete: jobComplete,
-        downloadUrl,
-        jobData: jobData.data
+        status: data.data.status,
+        complete: isComplete,
+        downloadUrl: downloadUrl,
+        error: isError ? true : false,
+        errorDetails: isError ? data.data.tasks
+          .filter(task => task.status === 'error' && task.errors && task.errors.length > 0)
+          .map(task => ({
+            operation: task.operation,
+            errors: task.errors.map(err => `${err.code}: ${err.message}`).join(', ')
+          })) : null
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
-    
   } catch (error: any) {
-    console.error('Error checking job status:', error);
+    console.error('Error in check-job-status function:', error);
     
     return new Response(
-      JSON.stringify({ 
-        success: false, 
+      JSON.stringify({
+        success: false,
         error: error.message || 'Unknown error',
         timestamp: new Date().toISOString()
       }),
-      { 
-        status: 500, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      }
+      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
 });

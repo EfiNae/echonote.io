@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -169,7 +170,8 @@ export const checkJobStatus = async (jobId: string): Promise<{
   status?: string;
   complete?: boolean;
   downloadUrl?: string;
-  error?: string;
+  error?: boolean;
+  errorDetails?: Array<{operation: string, errors: string}>;
 }> => {
   try {
     console.log('Checking job status', { jobId });
@@ -187,20 +189,24 @@ export const checkJobStatus = async (jobId: string): Promise<{
     console.log('Job status response:', {
       status: data.status,
       complete: data.complete,
-      hasDownloadUrl: !!data.downloadUrl
+      hasDownloadUrl: !!data.downloadUrl,
+      error: data.error,
+      hasErrorDetails: !!data.errorDetails && data.errorDetails.length > 0
     });
 
     return {
       success: true,
       status: data.status,
       complete: data.complete,
-      downloadUrl: data.downloadUrl
+      downloadUrl: data.downloadUrl,
+      error: data.error,
+      errorDetails: data.errorDetails
     };
   } catch (error: any) {
     console.error('Error checking job status:', error);
     return {
       success: false,
-      error: error.message || 'Unknown error checking job status'
+      error: true
     };
   }
 };

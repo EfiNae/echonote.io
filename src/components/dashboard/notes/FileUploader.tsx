@@ -37,6 +37,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   const [keyInfo, setKeyInfo] = useState<any>(null);
   const [errorStatusCode, setErrorStatusCode] = useState<number | null>(null);
+  const [jobErrorDetails, setJobErrorDetails] = useState<Array<{operation: string, errors: string}> | null>(null);
 
   // Check CloudConvert API key on component mount
   useEffect(() => {
@@ -109,6 +110,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     setIsUploading(true);
     setConversionProgress(0);
     setErrorDetails(null);
+    setJobErrorDetails(null);
     
     try {
       toast({
@@ -170,6 +172,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         
         const statusResult = await checkJobStatus(jobId);
         console.log("Job status check attempt", attempts + 1, ":", statusResult);
+        
+        if (statusResult.error && statusResult.errorDetails) {
+          setJobErrorDetails(statusResult.errorDetails);
+          console.error("Job encountered errors:", statusResult.errorDetails);
+          throw new Error(`Conversion error: ${statusResult.errorDetails.map(e => e.errors).join(', ')}`);
+        }
         
         if (statusResult.success && statusResult.complete && statusResult.downloadUrl) {
           isComplete = true;
@@ -315,6 +323,19 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {errorDetails && !isUploading && (
           <div className="mt-3 text-sm text-red-600 bg-red-50 p-2 rounded">
             <strong>Error Details:</strong> {errorDetails}
+          </div>
+        )}
+        
+        {jobErrorDetails && (
+          <div className="mt-3 text-sm text-red-600 bg-red-50 p-2 rounded">
+            <strong>Conversion Errors:</strong>
+            <ul className="list-disc pl-5 mt-1">
+              {jobErrorDetails.map((detail, index) => (
+                <li key={index}>
+                  <strong>{detail.operation}:</strong> {detail.errors}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
