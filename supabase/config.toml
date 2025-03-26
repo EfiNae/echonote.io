@@ -12,8 +12,5 @@ verify_jwt = false
 [functions.check-prompts]
 verify_jwt = false
 
-[functions.convert-audio]
-verify_jwt = false
-
-[functions.check-job-status]
+[functions.process-audio]
 verify_jwt = false
