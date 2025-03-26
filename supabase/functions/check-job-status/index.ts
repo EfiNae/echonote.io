@@ -36,65 +36,105 @@ serve(async (req) => {
     logDebug('Checking CloudConvert job status', { jobId });
     
     // Check the job status on CloudConvert
-    const jobStatusUrl = `https://cloudconvert.com/jobs/${jobId}`;
-    const response = await fetch(jobStatusUrl);
+    const jobStatusUrl = `https://api.cloudconvert.com/v2/jobs/${jobId}`;
     
-    if (!response.ok) {
-      logDebug('Error fetching job status', { 
-        status: response.status, 
-        statusText: response.statusText 
-      });
+    try {
+      const response = await fetch(jobStatusUrl);
+      
+      if (!response.ok) {
+        logDebug('Error fetching job status API', { 
+          status: response.status, 
+          statusText: response.statusText 
+        });
+        
+        // If API check fails, try to check the status page
+        const jobStatusPageUrl = `https://cloudconvert.com/jobs/${jobId}`;
+        const pageResponse = await fetch(jobStatusPageUrl);
+        
+        if (!pageResponse.ok) {
+          throw new Error(`Failed to fetch job status: ${pageResponse.status} ${pageResponse.statusText}`);
+        }
+        
+        // Parse the HTML response to extract job status
+        const htmlContent = await pageResponse.text();
+        
+        // Check if the job is completed
+        const isCompleted = htmlContent.includes('alert-success') || 
+                         htmlContent.includes('The conversion has been completed');
+        
+        // Check if the job failed
+        const isFailed = htmlContent.includes('alert-danger') || 
+                      htmlContent.includes('failed');
+        
+        // Extract the download URL if the job is completed
+        let downloadUrl = null;
+        if (isCompleted) {
+          const downloadUrlMatch = htmlContent.match(/href="(https:\/\/storage\.cloudconvert\.com\/[^"]+)"/);
+          if (downloadUrlMatch && downloadUrlMatch[1]) {
+            downloadUrl = downloadUrlMatch[1];
+            logDebug('Found download URL in HTML response', { downloadUrl });
+          }
+        }
+        
+        // Determine job status
+        let status;
+        if (isCompleted && downloadUrl) {
+          status = 'completed';
+        } else if (isFailed) {
+          status = 'failed';
+        } else {
+          status = 'processing';
+        }
+        
+        logDebug('Job status determined from page', { status, jobId });
+        
+        return new Response(
+          JSON.stringify({
+            status,
+            downloadUrl,
+            jobId
+          }),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+      
+      // Parse the API response
+      const responseData = await response.json();
+      logDebug('CloudConvert API response', responseData);
+      
+      // Extract the relevant data
+      const status = responseData.data.status;
+      let downloadUrl = null;
+      
+      // If completed, try to get the download URL
+      if (status === 'finished') {
+        // Find export task
+        const exportTask = responseData.data.tasks.find(task => task.operation === 'export/url');
+        if (exportTask && exportTask.result && exportTask.result.files) {
+          downloadUrl = exportTask.result.files[0].url;
+        }
+      }
+      
+      return new Response(
+        JSON.stringify({
+          status: status === 'finished' ? 'completed' : status,
+          downloadUrl,
+          jobId
+        }),
+        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    } catch (fetchError) {
+      logDebug('Error fetching job status', { error: fetchError });
       
       return new Response(
         JSON.stringify({
           status: 'error',
-          error: `Failed to fetch job status: ${response.status} ${response.statusText}`
+          error: `Failed to check job status: ${fetchError.message}`,
+          jobId
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
-    
-    // Parse the HTML response to extract job status and download URL
-    const htmlContent = await response.text();
-    
-    // Check if the job is completed
-    const isCompleted = htmlContent.includes('alert-success') || 
-                       htmlContent.includes('The conversion has been completed');
-    
-    // Check if the job failed
-    const isFailed = htmlContent.includes('alert-danger') || 
-                    htmlContent.includes('failed');
-    
-    // Extract the download URL if the job is completed
-    let downloadUrl = null;
-    if (isCompleted) {
-      const downloadUrlMatch = htmlContent.match(/href="(https:\/\/storage\.cloudconvert\.com\/[^"]+)"/);
-      if (downloadUrlMatch && downloadUrlMatch[1]) {
-        downloadUrl = downloadUrlMatch[1];
-        logDebug('Found download URL in HTML response', { downloadUrl });
-      }
-    }
-    
-    // Determine job status
-    let status;
-    if (isCompleted && downloadUrl) {
-      status = 'completed';
-    } else if (isFailed) {
-      status = 'failed';
-    } else {
-      status = 'processing';
-    }
-    
-    logDebug('Job status determined', { status, jobId });
-    
-    return new Response(
-      JSON.stringify({
-        status,
-        downloadUrl,
-        jobId
-      }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
   } catch (error: any) {
     logDebug('Error checking job status', { error: error.message, stack: error.stack });
     
