@@ -60,7 +60,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     try {
       toast({
         title: "Processing file",
-        description: "Your file is being transcribed. This may take a moment...",
+        description: "Your file is being converted and transcribed. This may take a moment...",
       });
 
       // Process the file for transcription
@@ -97,9 +97,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
+        <h3 className="text-lg font-medium mb-2">Upload Audio or Video File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file to transcribe and summarize.
+          Upload an audio or video file to convert, transcribe and summarize.
         </p>
         
         <input

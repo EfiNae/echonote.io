@@ -1,6 +1,7 @@
 
 import { UserProfile } from '@/types/notes';
 import { transcribeAudio } from './transcriptionService';
+import { convertAudioFile } from './fileConversionService';
 import { createNote } from './noteService';
 
 export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
@@ -21,22 +22,17 @@ export const handleFileTranscription = async (
   
   if (isAudioFile || isVideoFile) {
     try {
-      // Convert the file to base64
-      const fileReader = new FileReader();
-      const base64Promise = new Promise<string>((resolve, reject) => {
-        fileReader.onload = () => {
-          const base64 = fileReader.result as string;
-          const base64Data = base64.split(',')[1];
-          resolve(base64Data);
-        };
-        fileReader.onerror = reject;
+      // Step 1: Convert the file to an optimized format using CloudConvert
+      console.log('Converting file to optimized format for transcription');
+      const { processedBase64, processMimeType } = await convertAudioFile(file);
+      
+      console.log('File conversion completed, sending for transcription', {
+        outputFormat: processMimeType,
+        dataLength: processedBase64.length
       });
       
-      fileReader.readAsDataURL(file);
-      const base64Data = await base64Promise;
-      
-      // Transcribe the audio using OpenAI Whisper API
-      return await transcribeAudio(base64Data, profile, file.type, file.type);
+      // Step 2: Transcribe the optimized audio using OpenAI Whisper API
+      return await transcribeAudio(processedBase64, profile, processMimeType, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);

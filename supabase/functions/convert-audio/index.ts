@@ -17,10 +17,10 @@ const supabaseAdmin = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 );
 
-// Hardcode the signing secret with the exact value provided by the user
+// The CloudConvert signing secret provided by the user
 const CLOUDCONVERT_SIGNING_SECRET = "8JVKeKr38vfXj9qWRAGq8dmc4XiFiIO6"; 
 
-// Add enhanced logging for troubleshooting
+// Enhanced logging for troubleshooting
 function logDebug(message: string, data?: any) {
   const logEntry = {
     timestamp: new Date().toISOString(),
@@ -62,7 +62,7 @@ serve(async (req) => {
     const jobId = crypto.randomUUID();
     logDebug('Generated unique job ID', { jobId });
 
-    // Create the CloudConvert job parameters
+    // Create the CloudConvert job parameters optimized for speech audio
     const jobParameters = {
       tasks: {
         "import-1": {
@@ -73,9 +73,9 @@ serve(async (req) => {
           input: "import-1",
           output_format: "mp3",
           audio_codec: "mp3",
-          audio_bitrate: 64,        // Reduced to 64kbps
+          audio_bitrate: 64,        // Reduced to 64kbps - good enough for speech
           audio_channels: 1,         // Convert to mono
-          audio_frequency: 22050,    // Lower sample rate
+          audio_frequency: 22050,    // Lower sample rate - sufficient for speech
           normalize: true            // Normalize audio levels
         },
         "export-1": {
@@ -85,8 +85,8 @@ serve(async (req) => {
       }
     };
 
-    // Current timestamp (expiration time)
-    const timestamp = Math.floor(Date.now() / 1000) + 3600; // 1 hour validity
+    // Current timestamp for URL expiration (1 hour validity)
+    const timestamp = Math.floor(Date.now() / 1000) + 3600;
     
     // Server-side processing mode - get file from storage
     if (processingMode === 'storage' && filePath) {
@@ -299,9 +299,7 @@ serve(async (req) => {
         }
         
         if (!convertedFileUrl) {
-          logDebug('Max attempts reached without finding download URL', {
-            htmlExcerpt: resultPageHtml ? resultPageHtml.substring(0, 500) : 'No result page HTML'
-          });
+          logDebug('Max attempts reached without finding download URL');
           throw new Error('Could not find download URL after maximum attempts');
         }
         
