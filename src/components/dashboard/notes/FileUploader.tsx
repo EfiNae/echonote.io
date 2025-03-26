@@ -35,6 +35,8 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [conversionProgress, setConversionProgress] = useState(0);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
+  const [keyInfo, setKeyInfo] = useState<any>(null);
+  const [errorStatusCode, setErrorStatusCode] = useState<number | null>(null);
 
   // Check CloudConvert API key on component mount
   useEffect(() => {
@@ -46,7 +48,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         
         if (!result.success) {
           setErrorDetails(result.error || "CloudConvert API key validation failed");
-          console.error("CloudConvert API key validation failed:", result.error);
+          setKeyInfo(result.keyInfo || null);
+          setErrorStatusCode(result.statusCode || null);
+          console.error("CloudConvert API key validation failed:", result);
         } else {
           console.log("CloudConvert API key validated successfully:", result.accountInfo);
         }
@@ -258,8 +262,18 @@ const FileUploader: React.FC<FileUploaderProps> = ({
             <p className="text-sm text-red-600 mt-1">
               {errorDetails || "The CloudConvert API key is not valid or has insufficient permissions."}
             </p>
+            
+            {keyInfo && (
+              <div className="text-xs text-red-500 mt-2 p-2 bg-red-100 rounded">
+                <p><strong>Key Format:</strong> {keyInfo.format}</p>
+                <p><strong>Key Length:</strong> {keyInfo.length} characters</p>
+                <p><strong>Key Preview:</strong> {keyInfo.preview}</p>
+                {errorStatusCode && <p><strong>Status Code:</strong> {errorStatusCode}</p>}
+              </div>
+            )}
+            
             <p className="text-xs text-red-500 mt-2">
-              Please check your Supabase Edge Function Secret for CLOUDCONVERT_API_KEY or contact the administrator.
+              Please check your Supabase Edge Function Secret for CLOUDCONVERT_API_KEY. The key should be a valid JWT token starting with "eyJ".
             </p>
           </div>
         ) : null}

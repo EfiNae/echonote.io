@@ -23,16 +23,30 @@ serve(async (req) => {
       throw new Error('CloudConvert API key is not configured');
     }
     
-    // Log first 10 chars of API key for debugging (safe part of JWT)
-    const keyPreview = CLOUDCONVERT_API_KEY.substring(0, 10) + '...';
-    console.log(`CloudConvert API key present: ${keyPreview}`);
+    // Log first and last 10 chars of API key for debugging (safe parts of JWT)
+    const keyLength = CLOUDCONVERT_API_KEY.length;
+    const keyPreview = `${CLOUDCONVERT_API_KEY.substring(0, 10)}...${CLOUDCONVERT_API_KEY.substring(keyLength - 10)}`;
+    console.log(`CloudConvert API key present (${keyLength} chars): ${keyPreview}`);
     
     // Check if it's a JWT token (should start with "eyJ")
     if (!CLOUDCONVERT_API_KEY.startsWith('eyJ')) {
       console.warn('WARNING: CloudConvert API key does not appear to be a valid JWT token');
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: "API key does not appear to be a valid JWT token. It should start with 'eyJ'",
+          keyInfo: {
+            format: "INCORRECT",
+            length: keyLength,
+            preview: keyPreview
+          }
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
     
     // Make a simple API call to test the key (fetching account information)
+    console.log('Sending request to CloudConvert API to verify key');
     const response = await fetch('https://api.cloudconvert.com/v2/users/me', {
       method: 'GET',
       headers: {
@@ -46,13 +60,37 @@ serve(async (req) => {
       const errorText = await response.text();
       console.error('CloudConvert API error:', errorText);
       
-      if (response.status === 403) {
-        throw new Error('CloudConvert API key has insufficient permissions');
-      } else if (response.status === 401) {
-        throw new Error('CloudConvert API authentication failed');
-      } else {
-        throw new Error(`CloudConvert API error: ${response.status} ${errorText}`);
+      let errorMessage = `CloudConvert API error: ${response.status}`;
+      try {
+        // Try to parse the error message if it's JSON
+        const errorJson = JSON.parse(errorText);
+        if (errorJson.message) {
+          errorMessage = `CloudConvert API error: ${errorJson.message}`;
+        }
+      } catch (e) {
+        // If parsing fails, use the raw error text (truncated if too long)
+        errorMessage = `CloudConvert API error: ${errorText.substring(0, 100)}${errorText.length > 100 ? '...' : ''}`;
       }
+      
+      if (response.status === 403) {
+        errorMessage = 'CloudConvert API key has insufficient permissions';
+      } else if (response.status === 401) {
+        errorMessage = 'CloudConvert API authentication failed - invalid API key';
+      }
+      
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: errorMessage,
+          statusCode: response.status,
+          keyInfo: {
+            format: "JWT",
+            length: keyLength,
+            preview: keyPreview
+          }
+        }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
     
     const accountData = await response.json();

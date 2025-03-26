@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 
 /**
@@ -9,6 +8,8 @@ export const checkCloudConvertKey = async (): Promise<{
   success: boolean;
   accountInfo?: any;
   error?: string;
+  keyInfo?: any;
+  statusCode?: number;
 }> => {
   try {
     console.log('Checking CloudConvert API key configuration');
@@ -19,7 +20,8 @@ export const checkCloudConvertKey = async (): Promise<{
       console.error('Error calling check-cloudconvert-key function:', error);
       return {
         success: false,
-        error: `CloudConvert key check failed: ${error.message}`
+        error: `CloudConvert key check failed: ${error.message}`,
+        statusCode: error.status
       };
     }
     
@@ -27,7 +29,9 @@ export const checkCloudConvertKey = async (): Promise<{
       console.error('CloudConvert key check returned error:', data.error);
       return {
         success: false,
-        error: data.error
+        error: data.error,
+        keyInfo: data.keyInfo,
+        statusCode: data.statusCode
       };
     }
     
