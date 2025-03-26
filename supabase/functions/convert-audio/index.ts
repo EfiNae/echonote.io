@@ -6,7 +6,6 @@ import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
 import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
 import { encodeBase64 } from "https://deno.land/std@0.208.0/encoding/base64.ts";
-import * as hmac from "https://deno.land/std@0.208.0/crypto/hmac.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -32,16 +31,27 @@ function logDebug(message: string, data?: any) {
   console.log(JSON.stringify(logEntry));
 }
 
-// Generate signature using HMAC SHA256
+// Generate signature using native Deno crypto instead of the hmac module
 async function generateSignature(jobJson: string) {
-  const key = new TextEncoder().encode(CLOUDCONVERT_SIGNING_SECRET);
-  const message = new TextEncoder().encode(jobJson);
+  const encoder = new TextEncoder();
+  const key = encoder.encode(CLOUDCONVERT_SIGNING_SECRET);
+  const message = encoder.encode(jobJson);
   
-  const hmacSignature = await hmac.create("SHA-256", key, message);
-  const signature = new Uint8Array(hmacSignature);
+  // Use the native crypto.subtle.sign instead of the hmac module
+  const signature = await crypto.subtle.sign(
+    { name: "HMAC", hash: "SHA-256" }, 
+    await crypto.subtle.importKey(
+      "raw", 
+      key,
+      { name: "HMAC", hash: "SHA-256" },
+      false, 
+      ["sign"]
+    ),
+    message
+  );
   
   // Convert to hex string
-  const signatureHex = Array.from(signature)
+  const signatureHex = Array.from(new Uint8Array(signature))
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
   
