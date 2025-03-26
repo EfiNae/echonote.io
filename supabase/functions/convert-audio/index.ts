@@ -1,3 +1,4 @@
+
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "../transcribe-audio/whisperService.ts";
 import { createSummary } from "../transcribe-audio/summaryService.ts";
@@ -158,7 +159,7 @@ ${fullTranscription.substring(0, 1000)}...`;
           model: "gpt-4o-mini"
         }
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
   } catch (error) {
