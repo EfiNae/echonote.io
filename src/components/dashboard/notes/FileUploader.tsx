@@ -28,6 +28,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
 
   // Calculate max file size in MB for display
   const maxFileSizeMB = MAX_FILE_SIZE / (1024 * 1024);
+  
+  // Max size before chunking is needed (23MB)
+  const maxDirectProcessSizeMB = 23;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -81,9 +84,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     setErrorMessage(null);
     
     try {
+      // Determine if this file will be chunked
+      const willBeChunked = fileSizeMB > maxDirectProcessSizeMB;
+      
       toast({
         title: "Processing file",
-        description: `Your file (${fileSizeMB.toFixed(2)}MB) is being transcribed. ${fileSizeMB > 23 ? "Since this is a large file, it will be processed in chunks. " : ""}This may take a few minutes...`,
+        description: `Your file (${fileSizeMB.toFixed(2)}MB) is being transcribed. ${willBeChunked ? "Since this is a large file, it will be processed in chunks. " : ""}This may take a few minutes...`,
         duration: 15000,
       });
 
@@ -128,7 +134,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file (max {maxFileSizeMB}MB) to transcribe and summarize. Files over 23MB will be processed in chunks.
+          Upload an audio file (max {maxFileSizeMB}MB) to transcribe and summarize. Files over {maxDirectProcessSizeMB}MB will be processed in chunks.
         </p>
         
         <input
@@ -160,8 +166,10 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-            {selectedFile.size > 23 * 1024 * 1024 && (
-              <span className="block text-amber-600 font-medium">This file will be processed in chunks because it's larger than 23MB.</span>
+            {selectedFile.size > maxDirectProcessSizeMB * 1024 * 1024 && (
+              <span className="block text-amber-600 font-medium mt-1">
+                This file will be processed in chunks because it's larger than {maxDirectProcessSizeMB}MB.
+              </span>
             )}
           </div>
         )}
@@ -173,7 +181,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
               <p>{errorMessage}</p>
               <p className="mt-2 text-xs text-gray-600">
                 Tips:
-                <ul className="list-disc list-inside mt-1">
+                <ul className="list-disc ml-5 mt-1">
                   <li>Try with a smaller audio file (under 25MB)</li>
                   <li>Try converting to MP3 format which is more efficient</li>
                   <li>For longer recordings, consider splitting the file</li>

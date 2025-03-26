@@ -5,8 +5,8 @@ import { UserProfile } from '@/types/notes';
 // Whisper API recommended max size is 25MB, set our threshold to 23MB for safety
 const MAX_DIRECT_PROCESS_SIZE = 23 * 1024 * 1024;
 
-// For chunks, we'll target approximately 20MB per chunk for optimal processing
-const TARGET_CHUNK_SIZE = 20 * 1024 * 1024;
+// For chunking strategy - we'll use a maximum of 2 chunks for files under 50MB
+const MAX_FILE_SIZE_FOR_TWO_CHUNKS = 50 * 1024 * 1024;
 
 export const transcribeAudio = async (
   audioData: string,
@@ -100,14 +100,16 @@ const processLargeAudioFile = async (
   try {
     // Determine optimal number of chunks based on file size
     const estimatedBytes = audioData.length * 0.75;
-    const numChunks = Math.min(Math.ceil(estimatedBytes / TARGET_CHUNK_SIZE), 2);
     
-    // For files < 50MB, we'll use at most 2 chunks
-    // For larger files, we might need more but we're limiting to 2 as per requirements
+    // Smart chunking strategy:
+    // - For files between 23MB and 50MB, use 2 chunks
+    // - For files over 50MB, limit to 2 chunks (this is a simplification; in a production app, 
+    //   you might want to reject files over a certain size or use a more sophisticated strategy)
+    let numChunks = 2; // Default to 2 chunks for large files
     
-    console.log(`Smart chunking strategy: Splitting into ${numChunks} chunk(s)`);
+    console.log(`Smart chunking strategy: Using ${numChunks} chunks for file size ${(estimatedBytes / 1024 / 1024).toFixed(2)}MB`);
     
-    // Call the conversion edge function with the smart chunking strategy
+    // Call the convert-audio edge function with the smart chunking strategy
     const { data, error } = await supabase.functions.invoke('convert-audio', {
       body: {
         audioData: audioData,
