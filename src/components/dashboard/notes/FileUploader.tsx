@@ -5,7 +5,6 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
-import { supabase } from '@/integrations/supabase/client';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -23,7 +22,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -58,39 +56,18 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       return;
     }
 
-    // Check if user is authenticated
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) {
-      toast({
-        variant: "destructive",
-        title: "Authentication required",
-        description: "Please log in to upload files",
-      });
-      return;
-    }
-
     setIsUploading(true);
-    setProgress("Starting file processing...");
-    
     try {
       toast({
         title: "Processing file",
-        description: "Your file is being processed. This may take a few minutes...",
+        description: "Your file is being transcribed. This may take a moment...",
       });
 
       // Process the file for transcription
-      const { transcription, summary, language, isRTL } = await handleFileTranscription(
-        selectedFile, 
-        profile,
-        (statusMessage) => {
-          setProgress(statusMessage);
-        }
-      );
-      
-      setProgress("Creating note...");
+      const { transcription, summary } = await handleFileTranscription(selectedFile, profile);
       
       // Create note in the database
-      await createNote(profile, transcription, summary, selectedFile.type, language, isRTL);
+      await createNote(profile, transcription, summary, selectedFile.type);
       
       toast({
         title: "File processed successfully!",
@@ -110,7 +87,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       });
     } finally {
       setIsUploading(false);
-      setProgress(null);
       setSelectedFile(null);
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
@@ -121,9 +97,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-lg font-medium mb-2">Upload Audio or Video File</h3>
+        <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio or video file to convert, transcribe and summarize.
+          Upload an audio file to transcribe and summarize.
         </p>
         
         <input
@@ -155,18 +131,6 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-          </div>
-        )}
-        
-        {progress && (
-          <div className="mt-3 text-sm text-indigo-600">
-            <div className="flex items-center">
-              <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-              {progress}
-            </div>
           </div>
         )}
       </div>
