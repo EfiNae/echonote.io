@@ -26,7 +26,7 @@ const FileUploaderButton = ({
       <div className="text-left">
         <h4 className="font-medium text-gray-900">{text}</h4>
         <p className="text-sm text-gray-500">
-          {isUploading ? "Processing your file..." : "Upload audio or video file (up to 100MB)"}
+          {isUploading ? "Processing your file..." : "Upload audio or video file (under 25MB)"}
         </p>
       </div>
     </button>

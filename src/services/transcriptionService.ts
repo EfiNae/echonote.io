@@ -91,45 +91,53 @@ const processLargeAudioFile = async (
 ): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
   console.log('Processing large audio file using convert-audio function');
   
-  // Call the conversion edge function to break down and process the large file
-  const { data, error } = await supabase.functions.invoke('convert-audio', {
-    body: {
-      audioData: audioData,
-      fileType: mimeType,
-      originalMimeType: originalMimeType,
-      estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-      userContext: profile.user_context || ''
-    }
-  });
+  try {
+    // Call the conversion edge function to break down and process the large file
+    const { data, error } = await supabase.functions.invoke('convert-audio', {
+      body: {
+        audioData: audioData,
+        fileType: mimeType,
+        originalMimeType: originalMimeType,
+        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
+        userContext: profile.user_context || ''
+      }
+    });
 
-  if (error) {
-    console.error('Convert audio service error:', error);
+    if (error) {
+      console.error('Convert audio service error:', error);
+      throw error;
+    }
+
+    if (!data?.transcription) {
+      console.error('Invalid response from convert audio service:', data);
+      throw new Error('No transcription received from service');
+    }
+
+    // Allow for missing summary in case of errors, but provide a fallback message
+    if (!data?.summary) {
+      console.warn('No summary received from service, creating a fallback message');
+      data.summary = 'Summary generation failed for large file. Please try again or manually review the transcription.';
+    }
+
+    console.log('Large file transcription complete', {
+      transcriptionLength: data.transcription.length,
+      summaryLength: data.summary.length,
+      language: data.language || 'en',
+      isRTL: data.isRTL || false,
+      timestamp: new Date().toISOString()
+    });
+
+    return {
+      transcription: data.transcription,
+      summary: data.summary,
+      language: data.language || 'en',
+      isRTL: data.isRTL || false
+    };
+  } catch (error: any) {
+    console.error('Error in large file processing:', error);
+    if (error.message && error.message.includes('non-2xx status code')) {
+      throw new Error('Server processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file (under 20MB) or convert to a more efficient format like MP3.');
+    }
     throw error;
   }
-
-  if (!data?.transcription) {
-    console.error('Invalid response from convert audio service:', data);
-    throw new Error('No transcription received from service');
-  }
-
-  // Allow for missing summary in case of errors, but provide a fallback message
-  if (!data?.summary) {
-    console.warn('No summary received from service, creating a fallback message');
-    data.summary = 'Summary generation failed for large file. Please try again or manually review the transcription.';
-  }
-
-  console.log('Large file transcription complete', {
-    transcriptionLength: data.transcription.length,
-    summaryLength: data.summary.length,
-    language: data.language || 'en',
-    isRTL: data.isRTL || false,
-    timestamp: new Date().toISOString()
-  });
-
-  return {
-    transcription: data.transcription,
-    summary: data.summary,
-    language: data.language || 'en',
-    isRTL: data.isRTL || false
-  };
 };

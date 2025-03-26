@@ -69,6 +69,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         variant: "destructive",
         title: "File too large",
         description: "Please upload an audio file smaller than 25MB",
+        duration: 8000,
       });
       return;
     }
@@ -79,7 +80,8 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     try {
       toast({
         title: "Processing file",
-        description: "Your file is being transcribed. This may take a moment...",
+        description: "Your file is being transcribed. This may take a few minutes for large files...",
+        duration: 10000,
       });
 
       // Process the file for transcription
@@ -106,6 +108,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         variant: "destructive",
         title: "Error processing file",
         description: error.message || "An unknown error occurred",
+        duration: 10000,
       });
     } finally {
       setIsUploading(false);
@@ -122,7 +125,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file (max 25MB) to transcribe and summarize.
+          Upload an audio file (max 25MB) to transcribe and summarize. For larger files, try using a file compression tool first.
         </p>
         
         <input
@@ -163,7 +166,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({
               <p className="font-medium mb-1">Error processing file:</p>
               <p>{errorMessage}</p>
               <p className="mt-2 text-xs text-gray-600">
-                Tip: Try with a smaller audio file or a different format.
+                Tips:
+                <ul className="list-disc list-inside mt-1">
+                  <li>Try with a smaller audio file (under 20MB)</li>
+                  <li>Try converting to MP3 format which is more efficient</li>
+                  <li>For longer recordings, consider splitting the file</li>
+                </ul>
               </p>
             </div>
           </div>

@@ -20,9 +20,22 @@ serve(async (req) => {
 
   try {
     console.log("Convert audio function called");
-    const requestBody = await req.json();
     
-    const { audioData, fileType, originalMimeType, userContext } = requestBody;
+    // Parse the request body
+    let requestBody;
+    try {
+      requestBody = await req.json();
+      console.log("Request body parsed successfully", {
+        hasAudioData: !!requestBody?.audioData,
+        fileType: requestBody?.fileType,
+        dataLength: requestBody?.audioData?.length || 0
+      });
+    } catch (err) {
+      console.error('Error parsing request body:', err);
+      throw new Error('Invalid request body format');
+    }
+    
+    const { audioData, fileType, originalMimeType, userContext } = requestBody || {};
     
     if (!audioData) {
       throw new Error('Missing audio data');
@@ -109,7 +122,7 @@ ${fullTranscription.substring(0, 1000)}...`;
         transcription: fullTranscription,
         summary,
         language: finalLanguage,
-        is_rtl: isRTL,
+        isRTL: isRTL,
         processingDetails: {
           chunkCount: chunks.length,
           transcriptionLength: fullTranscription.length,

@@ -44,8 +44,18 @@ export const handleFileTranscription = async (
       fileReader.readAsDataURL(file);
       const base64Data = await base64Promise;
       
-      // Transcribe the audio using OpenAI Whisper API
-      return await transcribeAudio(base64Data, profile, file.type, file.type);
+      try {
+        // Transcribe the audio using OpenAI Whisper API
+        return await transcribeAudio(base64Data, profile, file.type, file.type);
+      } catch (transcriptionError: any) {
+        console.error('Transcription error:', transcriptionError);
+        
+        if (transcriptionError.message.includes('non-2xx status code')) {
+          throw new Error(`File processing failed: The audio file may be too large or in an unsupported format. Please try with a smaller file or convert it to MP3.`);
+        }
+        
+        throw new Error(`Transcription failed: ${transcriptionError.message || 'Unknown error'}`);
+      }
     } catch (error: any) {
       console.error('Error in file processing:', error);
       

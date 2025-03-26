@@ -144,7 +144,7 @@ function toast({ ...props }: Toast) {
   const id = genId()
 
   // For destructive (error) toasts, increase the duration
-  const duration = props.variant === "destructive" ? 15000 : undefined;
+  const duration = props.variant === "destructive" ? 15000 : props.duration || 5000;
 
   const update = (props: ToasterToast) =>
     dispatch({
