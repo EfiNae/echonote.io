@@ -45,7 +45,7 @@ export const handleFileTranscription = async (
       const base64Data = await base64Promise;
       
       try {
-        // Transcribe the audio using OpenAI Whisper API
+        // Transcribe the audio using our transcription service which will handle chunking if needed
         return await transcribeAudio(base64Data, profile, file.type, file.type);
       } catch (transcriptionError: any) {
         console.error('Transcription error:', transcriptionError);

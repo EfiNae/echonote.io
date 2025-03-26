@@ -83,7 +83,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     try {
       toast({
         title: "Processing file",
-        description: "Your file is being transcribed. This may take a few minutes for large files...",
+        description: `Your file (${fileSizeMB.toFixed(2)}MB) is being transcribed. ${fileSizeMB > 23 ? "Since this is a large file, it will be processed in chunks. " : ""}This may take a few minutes...`,
         duration: 15000,
       });
 
@@ -128,7 +128,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file (max {maxFileSizeMB}MB) to transcribe and summarize. For larger files, try using a file compression tool first.
+          Upload an audio file (max {maxFileSizeMB}MB) to transcribe and summarize. Files over 23MB will be processed in chunks.
         </p>
         
         <input
@@ -160,6 +160,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+            {selectedFile.size > 23 * 1024 * 1024 && (
+              <span className="block text-amber-600 font-medium">This file will be processed in chunks because it's larger than 23MB.</span>
+            )}
           </div>
         )}
         

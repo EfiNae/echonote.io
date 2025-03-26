@@ -2,8 +2,11 @@
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
-// Maximum size per chunk in bytes (10MB)
-const MAX_CHUNK_SIZE = 10 * 1024 * 1024;
+// Whisper API recommended max size is 25MB, set our threshold to 23MB for safety
+const MAX_DIRECT_PROCESS_SIZE = 23 * 1024 * 1024;
+
+// For chunks, we'll target approximately 20MB per chunk for optimal processing
+const TARGET_CHUNK_SIZE = 20 * 1024 * 1024;
 
 export const transcribeAudio = async (
   audioData: string,
@@ -19,9 +22,12 @@ export const transcribeAudio = async (
   });
 
   try {
+    // Calculate estimated file size in bytes (base64 encoded data is ~4/3 the size of binary)
+    const estimatedBytes = audioData.length * 0.75;
+
     // Check if file is too large and needs chunking
-    if (audioData.length * 0.75 > MAX_CHUNK_SIZE) {
-      console.log('Audio file is large, processing in chunks');
+    if (estimatedBytes > MAX_DIRECT_PROCESS_SIZE) {
+      console.log(`Audio file is large (${(estimatedBytes / 1024 / 1024).toFixed(2)}MB), processing with smart chunking`);
       return await processLargeAudioFile(audioData, profile, mimeType, originalMimeType);
     }
 
@@ -89,17 +95,29 @@ const processLargeAudioFile = async (
   mimeType: string,
   originalMimeType: string
 ): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
-  console.log('Processing large audio file using convert-audio function');
+  console.log('Processing large audio file using smart chunking strategy');
   
   try {
-    // Call the conversion edge function to break down and process the large file
+    // Determine optimal number of chunks based on file size
+    const estimatedBytes = audioData.length * 0.75;
+    const numChunks = Math.min(Math.ceil(estimatedBytes / TARGET_CHUNK_SIZE), 2);
+    
+    // For files < 50MB, we'll use at most 2 chunks
+    // For larger files, we might need more but we're limiting to 2 as per requirements
+    
+    console.log(`Smart chunking strategy: Splitting into ${numChunks} chunk(s)`);
+    
+    // Call the conversion edge function with the smart chunking strategy
     const { data, error } = await supabase.functions.invoke('convert-audio', {
       body: {
         audioData: audioData,
         fileType: mimeType,
         originalMimeType: originalMimeType,
-        estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
-        userContext: profile.user_context || ''
+        estimatedSize: `${(estimatedBytes / 1024 / 1024).toFixed(2)}MB`,
+        userContext: profile.user_context || '',
+        chunkingStrategy: {
+          numChunks: numChunks
+        }
       }
     });
 
