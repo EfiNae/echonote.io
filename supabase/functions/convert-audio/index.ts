@@ -10,8 +10,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
-
 // Create a Supabase client with the service role key for storage access
 const supabaseAdmin = createClient(
   Deno.env.get('SUPABASE_URL') ?? '',
@@ -27,12 +25,22 @@ serve(async (req) => {
   try {
     console.log('convert-audio function invoked');
     
+    // Verify CloudConvert API key is available
+    const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
+    if (!CLOUDCONVERT_API_KEY) {
+      console.error('CLOUDCONVERT_API_KEY is not set in environment variables');
+      throw new Error('CloudConvert API key is not configured');
+    } else {
+      console.log('CloudConvert API key is available');
+    }
+    
     // Parse request body
     let body;
     try {
       body = await req.json();
       console.log('Request body successfully parsed', {
         filePath: body?.filePath,
+        fileName: body?.fileName,
         fileType: body?.fileType,
         fileSize: body?.fileSize,
         processingMode: body?.processingMode || 'client'
@@ -63,7 +71,11 @@ serve(async (req) => {
             input: 'import-1',
             output_format: 'mp3',
             engine: 'ffmpeg',
-            preset: 'mp3'
+            preset: 'mp3',
+            audio_codec: 'mp3',
+            audio_bitrate: '128k', // Added for compression
+            audio_channels: 1, // Mono for smaller file size
+            audio_normalize: true // Normalize audio levels
           },
           'export-1': {
             operation: 'export/url',
@@ -74,6 +86,8 @@ serve(async (req) => {
       };
       
       try {
+        console.log('Sending job configuration to CloudConvert API');
+        
         // Create API request to CloudConvert with JWT token as Bearer token
         const response = await fetch('https://api.cloudconvert.com/v2/jobs', {
           method: 'POST',
@@ -84,6 +98,8 @@ serve(async (req) => {
           body: JSON.stringify(job)
         });
         
+        console.log('CloudConvert API response status:', response.status);
+        
         if (!response.ok) {
           const errorText = await response.text();
           console.error('CloudConvert API error:', errorText);
@@ -93,13 +109,14 @@ serve(async (req) => {
         const responseData = await response.json();
         console.log('CloudConvert job created successfully', {
           jobId: responseData.data.id,
-          tasks: Object.keys(responseData.data.tasks).length
+          tasks: Object.keys(responseData.data.tasks || {}).length
         });
         
         // Get the upload task
         const uploadTask = responseData.data.tasks.find(task => task.operation === 'import/upload');
         
         if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+          console.error('Upload task not found in response:', responseData);
           throw new Error('Upload task not found in CloudConvert response');
         }
         
@@ -120,7 +137,7 @@ serve(async (req) => {
     }
     // Server-side processing (using Supabase storage)
     else if (processingMode === 'storage' && filePath) {
-      console.log('Using server-side storage processing mode with proper API approach', { filePath });
+      console.log('Using server-side storage processing mode', { filePath });
       
       try {
         // Download the file from Supabase storage
@@ -161,7 +178,11 @@ serve(async (req) => {
               input: 'import-1',
               output_format: 'mp3',
               engine: 'ffmpeg',
-              preset: 'mp3'
+              preset: 'mp3',
+              audio_codec: 'mp3',
+              audio_bitrate: '128k', // Added for compression
+              audio_channels: 1, // Mono for smaller file size
+              audio_normalize: true // Normalize audio levels
             },
             'export-1': {
               operation: 'export/url',
@@ -170,6 +191,8 @@ serve(async (req) => {
           },
           tag: `echonote-${jobId}`
         };
+        
+        console.log('Sending job configuration to CloudConvert API');
         
         // Create the job with JWT token as Bearer token
         const createResponse = await fetch('https://api.cloudconvert.com/v2/jobs', {
@@ -181,6 +204,8 @@ serve(async (req) => {
           body: JSON.stringify(job)
         });
         
+        console.log('CloudConvert API response status:', createResponse.status);
+        
         if (!createResponse.ok) {
           const errorText = await createResponse.text();
           console.error('CloudConvert API error:', errorText);
@@ -190,13 +215,14 @@ serve(async (req) => {
         const jobData = await createResponse.json();
         console.log('CloudConvert job created successfully', {
           jobId: jobData.data.id,
-          tasks: Object.keys(jobData.data.tasks || {}).length
+          tasks: jobData.data.tasks?.length || 0
         });
         
         // Get the upload task
         const uploadTask = jobData.data.tasks.find(task => task.operation === 'import/upload');
         
         if (!uploadTask || !uploadTask.result || !uploadTask.result.form) {
+          console.error('Upload task not found in response:', jobData);
           throw new Error('Upload task not found in CloudConvert response');
         }
         
@@ -212,11 +238,15 @@ serve(async (req) => {
         // Add the file
         formData.append('file', new Blob([await fileData.arrayBuffer()]), fileName || 'audio.ogg');
         
+        console.log('Uploading file to CloudConvert');
+        
         // Upload the file
         const uploadResponse = await fetch(uploadUrl, {
           method: 'POST',
           body: formData
         });
+        
+        console.log('CloudConvert upload response status:', uploadResponse.status);
         
         if (!uploadResponse.ok) {
           const errorText = await uploadResponse.text();

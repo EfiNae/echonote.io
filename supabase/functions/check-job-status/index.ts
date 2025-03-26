@@ -8,8 +8,6 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
-
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -19,12 +17,32 @@ serve(async (req) => {
   try {
     console.log('check-job-status function invoked');
     
+    // Verify CloudConvert API key is available
+    const CLOUDCONVERT_API_KEY = Deno.env.get('CLOUDCONVERT_API_KEY');
+    if (!CLOUDCONVERT_API_KEY) {
+      console.error('CLOUDCONVERT_API_KEY is not set in environment variables');
+      throw new Error('CloudConvert API key is not configured');
+    } else {
+      console.log('CloudConvert API key is available');
+    }
+    
     // Parse request body
-    const { jobId } = await req.json();
+    let body;
+    try {
+      body = await req.json();
+      console.log('Request body successfully parsed:', body);
+    } catch (err) {
+      console.error('Error parsing request body:', err);
+      throw new Error('Invalid request body format');
+    }
+    
+    const { jobId } = body || {};
     
     if (!jobId) {
       throw new Error('Job ID is required');
     }
+    
+    console.log(`Checking status for job: ${jobId}`);
     
     // Check the status of the job with CloudConvert using API v2
     const response = await fetch(`https://api.cloudconvert.com/v2/jobs/${jobId}`, {
@@ -34,6 +52,8 @@ serve(async (req) => {
         'Authorization': `Bearer ${CLOUDCONVERT_API_KEY}`
       }
     });
+    
+    console.log('CloudConvert API response status:', response.status);
     
     if (!response.ok) {
       const errorText = await response.text();
@@ -65,6 +85,14 @@ serve(async (req) => {
         console.log('Export task not found or not finished yet');
         jobComplete = false;
       }
+    }
+    
+    // Log detailed tasks status for debugging
+    if (jobData.data?.tasks) {
+      console.log('Task status details:');
+      jobData.data.tasks.forEach((task: any, index: number) => {
+        console.log(`Task ${index + 1}: ${task.operation}, status: ${task.status}`);
+      });
     }
     
     return new Response(

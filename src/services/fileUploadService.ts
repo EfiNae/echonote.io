@@ -15,34 +15,27 @@ export const handleFileTranscription = async (
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
   });
 
-  // Determine if we need to process the file
-  const isAudioFile = file.type.startsWith('audio/');
-  const isVideoFile = file.type.startsWith('video/');
-  
-  if (isAudioFile || isVideoFile) {
-    try {
-      // Convert the file to base64
-      const fileReader = new FileReader();
-      const base64Promise = new Promise<string>((resolve, reject) => {
-        fileReader.onload = () => {
-          const base64 = fileReader.result as string;
-          const base64Data = base64.split(',')[1];
-          resolve(base64Data);
-        };
-        fileReader.onerror = reject;
-      });
-      
-      fileReader.readAsDataURL(file);
-      const base64Data = await base64Promise;
-      
-      // Transcribe the audio using OpenAI Whisper API
-      return await transcribeAudio(base64Data, profile, file.type, file.type);
-    } catch (error: any) {
-      console.error('Error in file processing:', error);
-      throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
-    }
-  } else {
-    throw new Error(`Unsupported file type: ${file.type}. Please upload an audio or video file.`);
+  // Process all files as audio files since they've been converted by CloudConvert
+  try {
+    // Convert the file to base64
+    const fileReader = new FileReader();
+    const base64Promise = new Promise<string>((resolve, reject) => {
+      fileReader.onload = () => {
+        const base64 = fileReader.result as string;
+        const base64Data = base64.split(',')[1];
+        resolve(base64Data);
+      };
+      fileReader.onerror = reject;
+    });
+    
+    fileReader.readAsDataURL(file);
+    const base64Data = await base64Promise;
+    
+    // Transcribe the audio using OpenAI Whisper API
+    return await transcribeAudio(base64Data, profile, file.type, file.type);
+  } catch (error: any) {
+    console.error('Error in file processing:', error);
+    throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
   }
 };
 

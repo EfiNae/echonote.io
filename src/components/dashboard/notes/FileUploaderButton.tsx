@@ -45,7 +45,10 @@ const FileUploaderButton = ({
                 style={{ width: `${progress}%` }}
               ></div>
             </div>
-            <p className="text-xs text-right mt-0.5 text-gray-500">{progress}%</p>
+            <div className="flex justify-between mt-0.5">
+              <p className="text-xs text-gray-500">Converting...</p>
+              <p className="text-xs text-right mt-0.5 text-gray-500">{progress}%</p>
+            </div>
           </div>
         )}
       </div>

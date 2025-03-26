@@ -3,7 +3,6 @@ import React, { useState, useRef } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
-import { handleFileTranscription } from '@/services/fileUploadService';
 import { 
   convertAudioFile, 
   uploadToCloudConvert, 
@@ -11,6 +10,7 @@ import {
   downloadConvertedFile 
 } from '@/services/fileConversionService';
 import { createNote } from '@/services/noteService';
+import { handleFileTranscription } from '@/services/fileUploadService';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -73,118 +73,117 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         description: "Your file is being processed. This may take a moment...",
       });
 
-      // For large files or unsupported formats, use the CloudConvert service
-      if (selectedFile.size > 25 * 1024 * 1024 || 
-          (!selectedFile.type.startsWith('audio/') && !selectedFile.type.startsWith('video/'))) {
-        
-        setProcessingStatus("Preparing file for conversion...");
-        setConversionProgress(5);
-        
-        // Step 1: Initialize conversion job
-        const conversionResult = await convertAudioFile(selectedFile);
-        
-        if (!conversionResult.success || !conversionResult.jobId || !conversionResult.uploadUrl) {
-          throw new Error(`Failed to initialize conversion: ${conversionResult.error || 'Unknown error'}`);
-        }
-        
-        setProcessingStatus("Uploading file to conversion service...");
-        setConversionProgress(10);
-        
-        // Step 2: Upload the file to CloudConvert
-        const uploadResult = await uploadToCloudConvert(
-          selectedFile, 
-          conversionResult.uploadUrl, 
-          conversionResult.uploadParameters || {}
-        );
-        
-        if (!uploadResult.success) {
-          throw new Error(`Failed to upload file: ${uploadResult.error || 'Unknown error'}`);
-        }
-        
-        setProcessingStatus("Converting file to supported format...");
-        setConversionProgress(30);
-        
-        // Step 3: Poll for job completion
-        const jobId = conversionResult.jobId;
-        let isComplete = false;
-        let downloadUrl = '';
-        let attempts = 0;
-        
-        while (!isComplete && attempts < 30) { // Timeout after 30 attempts (5 minutes)
-          await new Promise(resolve => setTimeout(resolve, 10000)); // Wait 10 seconds between checks
-          
-          const statusResult = await checkJobStatus(jobId);
-          
-          if (statusResult.success && statusResult.complete && statusResult.downloadUrl) {
-            isComplete = true;
-            downloadUrl = statusResult.downloadUrl;
-            break;
-          }
-          
-          attempts++;
-          setConversionProgress(30 + Math.min(attempts * 2, 60)); // Progress from 30% to 90%
-          setProcessingStatus(`Converting file (attempt ${attempts})...`);
-        }
-        
-        if (!isComplete || !downloadUrl) {
-          throw new Error('File conversion timed out. Please try again or use a smaller file.');
-        }
-        
-        setProcessingStatus("Downloading converted file...");
-        setConversionProgress(90);
-        
-        // Step 4: Download the converted file
-        const downloadResult = await downloadConvertedFile(
-          downloadUrl, 
-          `converted-${selectedFile.name.split('.')[0]}.mp3`
-        );
-        
-        if (!downloadResult.success || !downloadResult.file) {
-          throw new Error(`Failed to download converted file: ${downloadResult.error || 'Unknown error'}`);
-        }
-        
-        setProcessingStatus("Transcribing audio...");
-        setConversionProgress(95);
-        
-        // Step 5: Process the downloaded file
-        const { transcription, summary } = await handleFileTranscription(downloadResult.file, profile);
-        
-        // Step 6: Create note in the database
-        await createNote(profile, transcription, summary, 'audio/mpeg');
-        
-        setConversionProgress(100);
-        
-        toast({
-          title: "File processed successfully!",
-          description: "Your file has been converted, transcribed and saved.",
-        });
-        
-        // Close the dialog
-        onClose();
-        // Reload the notes list
-        location.reload();
-      } else {
-        // For smaller files, just use the standard processing
-        setProcessingStatus("Transcribing audio...");
-        setConversionProgress(50);
-        
-        const { transcription, summary } = await handleFileTranscription(selectedFile, profile);
-        
-        // Create note in the database
-        await createNote(profile, transcription, summary, selectedFile.type);
-        
-        setConversionProgress(100);
-        
-        toast({
-          title: "File processed successfully!",
-          description: "Your file has been transcribed and saved.",
-        });
-        
-        // Close the dialog
-        onClose();
-        // Reload the notes list
-        location.reload();
+      // Always use CloudConvert for all files regardless of size or type
+      console.log("Starting CloudConvert process for file:", {
+        fileName: selectedFile.name,
+        fileSize: `${(selectedFile.size / 1024 / 1024).toFixed(2)}MB`,
+        fileType: selectedFile.type
+      });
+      
+      setProcessingStatus("Preparing file for conversion...");
+      setConversionProgress(5);
+      
+      // Step 1: Initialize conversion job
+      const conversionResult = await convertAudioFile(selectedFile);
+      
+      if (!conversionResult.success || !conversionResult.jobId || !conversionResult.uploadUrl) {
+        console.error("Conversion initialization failed:", conversionResult);
+        throw new Error(`Failed to initialize conversion: ${conversionResult.error || 'Unknown error'}`);
       }
+      
+      console.log("Conversion job initialized:", {
+        jobId: conversionResult.jobId,
+        hasUploadUrl: !!conversionResult.uploadUrl
+      });
+      
+      setProcessingStatus("Uploading file to conversion service...");
+      setConversionProgress(10);
+      
+      // Step 2: Upload the file to CloudConvert
+      const uploadResult = await uploadToCloudConvert(
+        selectedFile, 
+        conversionResult.uploadUrl, 
+        conversionResult.uploadParameters || {}
+      );
+      
+      if (!uploadResult.success) {
+        console.error("File upload to CloudConvert failed:", uploadResult);
+        throw new Error(`Failed to upload file: ${uploadResult.error || 'Unknown error'}`);
+      }
+      
+      console.log("File uploaded successfully to CloudConvert");
+      
+      setProcessingStatus("Converting file to MP3 format...");
+      setConversionProgress(30);
+      
+      // Step 3: Poll for job completion
+      const jobId = conversionResult.jobId;
+      let isComplete = false;
+      let downloadUrl = '';
+      let attempts = 0;
+      
+      while (!isComplete && attempts < 30) { // Timeout after 30 attempts (5 minutes)
+        await new Promise(resolve => setTimeout(resolve, 10000)); // Wait 10 seconds between checks
+        
+        const statusResult = await checkJobStatus(jobId);
+        console.log("Job status check attempt", attempts + 1, ":", statusResult);
+        
+        if (statusResult.success && statusResult.complete && statusResult.downloadUrl) {
+          isComplete = true;
+          downloadUrl = statusResult.downloadUrl;
+          break;
+        }
+        
+        attempts++;
+        setConversionProgress(30 + Math.min(attempts * 2, 60)); // Progress from 30% to 90%
+        setProcessingStatus(`Converting file (attempt ${attempts})...`);
+      }
+      
+      if (!isComplete || !downloadUrl) {
+        console.error("File conversion timed out after", attempts, "attempts");
+        throw new Error('File conversion timed out. Please try again or use a smaller file.');
+      }
+      
+      setProcessingStatus("Downloading converted file...");
+      setConversionProgress(90);
+      
+      // Step 4: Download the converted file
+      const downloadResult = await downloadConvertedFile(
+        downloadUrl, 
+        `converted-${selectedFile.name.split('.')[0]}.mp3`
+      );
+      
+      if (!downloadResult.success || !downloadResult.file) {
+        console.error("File download failed:", downloadResult);
+        throw new Error(`Failed to download converted file: ${downloadResult.error || 'Unknown error'}`);
+      }
+      
+      console.log("File downloaded successfully:", {
+        fileName: downloadResult.file.name,
+        fileSize: `${(downloadResult.file.size / 1024 / 1024).toFixed(2)}MB`,
+        fileType: downloadResult.file.type
+      });
+      
+      setProcessingStatus("Transcribing audio...");
+      setConversionProgress(95);
+      
+      // Step 5: Process the downloaded file
+      const { transcription, summary, language, isRTL } = await handleFileTranscription(downloadResult.file, profile);
+      
+      // Step 6: Create note in the database
+      await createNote(profile, transcription, summary, 'audio/mpeg', language, isRTL);
+      
+      setConversionProgress(100);
+      
+      toast({
+        title: "File processed successfully!",
+        description: "Your file has been converted, transcribed and saved.",
+      });
+      
+      // Close the dialog
+      onClose();
+      // Reload the notes list
+      location.reload();
     } catch (error: any) {
       console.error('Error processing file:', error);
       toast({
