@@ -9,6 +9,9 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
+// Max size that we can process without chunking (6MB)
+const MAX_DIRECT_PROCESS_SIZE = 6 * 1024 * 1024;
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -25,14 +28,32 @@ serve(async (req) => {
       throw new Error('Missing audio data');
     }
 
+    // Calculate estimated size
+    const estimatedSizeMB = (audioData.length * 0.75 / 1024 / 1024).toFixed(2);
+    const estimatedBytes = audioData.length * 0.75;
+
     // Log file information
     console.log("Processing audio file:", {
       fileType: fileType,
       originalType: originalMimeType,
       dataLength: audioData.length,
-      estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
+      estimatedSizeMB: estimatedSizeMB,
       hasUserContext: !!userContext
     });
+
+    // Check file size - if too large, return an error suggesting the convert-audio function
+    if (estimatedBytes > MAX_DIRECT_PROCESS_SIZE) {
+      return new Response(
+        JSON.stringify({
+          error: "File too large for direct processing",
+          message: "Please use the convert-audio function for files larger than 6MB"
+        }),
+        { 
+          status: 413, // Payload Too Large
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
+    }
 
     // Step 1: Transcribe audio using Whisper API
     console.log("Starting transcription with Whisper API");

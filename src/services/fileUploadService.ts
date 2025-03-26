@@ -3,7 +3,8 @@ import { UserProfile } from '@/types/notes';
 import { transcribeAudio } from './transcriptionService';
 import { createNote } from './noteService';
 
-export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
+// Maximum file size allowed for upload (25MB)
+export const MAX_FILE_SIZE = 25 * 1024 * 1024;
 
 export const handleFileTranscription = async (
   file: File,
@@ -14,6 +15,11 @@ export const handleFileTranscription = async (
     fileType: file.type,
     fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
   });
+
+  // Check file size
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error(`File too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Maximum allowed size is ${MAX_FILE_SIZE / 1024 / 1024}MB.`);
+  }
 
   // Determine if we need to process the file
   const isAudioFile = file.type.startsWith('audio/');
@@ -29,7 +35,10 @@ export const handleFileTranscription = async (
           const base64Data = base64.split(',')[1];
           resolve(base64Data);
         };
-        fileReader.onerror = reject;
+        fileReader.onerror = (error) => {
+          console.error('Error reading file:', error);
+          reject(new Error('Failed to read file'));
+        };
       });
       
       fileReader.readAsDataURL(file);
@@ -39,6 +48,12 @@ export const handleFileTranscription = async (
       return await transcribeAudio(base64Data, profile, file.type, file.type);
     } catch (error: any) {
       console.error('Error in file processing:', error);
+      
+      // Check if it's a specific error we can handle
+      if (error.message && error.message.includes('Failed to send a request to the Edge Function')) {
+        throw new Error(`File processing failed: The file may be too large for processing. Please try a smaller file (under 20MB) or convert to a more efficient format.`);
+      }
+      
       throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
     }
   } else {

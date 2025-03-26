@@ -5,6 +5,7 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import ErrorMessage from '@/components/shared/ErrorMessage';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -22,12 +23,15 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   const { toast } = useToast();
   const [isUploading, setIsUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
       setSelectedFile(files[0]);
+      // Reset any previous error
+      setErrorMessage(null);
     }
   };
 
@@ -56,7 +60,22 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       return;
     }
 
+    // Check file size
+    const fileSizeMB = selectedFile.size / (1024 * 1024);
+    console.log(`File size: ${fileSizeMB.toFixed(2)}MB - ${selectedFile.name}`);
+    
+    if (fileSizeMB > 25) {
+      toast({
+        variant: "destructive",
+        title: "File too large",
+        description: "Please upload an audio file smaller than 25MB",
+      });
+      return;
+    }
+
     setIsUploading(true);
+    setErrorMessage(null);
+    
     try {
       toast({
         title: "Processing file",
@@ -80,6 +99,9 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       location.reload();
     } catch (error: any) {
       console.error('Error processing file:', error);
+      
+      setErrorMessage(error.message || "An unknown error occurred");
+      
       toast({
         variant: "destructive",
         title: "Error processing file",
@@ -87,9 +109,10 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       });
     } finally {
       setIsUploading(false);
-      setSelectedFile(null);
-      if (fileInputRef.current) {
+      // Don't reset selected file on error so user can see what file had the issue
+      if (!errorMessage && fileInputRef.current) {
         fileInputRef.current.value = '';
+        setSelectedFile(null);
       }
     }
   };
@@ -99,7 +122,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
         <p className="text-sm text-gray-500 mb-4">
-          Upload an audio file to transcribe and summarize.
+          Upload an audio file (max 25MB) to transcribe and summarize.
         </p>
         
         <input
@@ -131,6 +154,18 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         {selectedFile && (
           <div className="mt-2 text-sm text-gray-600">
             Selected: {selectedFile.name} ({(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+          </div>
+        )}
+        
+        {errorMessage && (
+          <div className="mt-4">
+            <div className="p-3 bg-red-50 border border-red-200 rounded-md text-red-700 text-sm">
+              <p className="font-medium mb-1">Error processing file:</p>
+              <p>{errorMessage}</p>
+              <p className="mt-2 text-xs text-gray-600">
+                Tip: Try with a smaller audio file or a different format.
+              </p>
+            </div>
           </div>
         )}
       </div>
