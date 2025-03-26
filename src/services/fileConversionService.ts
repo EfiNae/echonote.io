@@ -72,6 +72,12 @@ const processFileServerSide = async (file: File): Promise<{ processedBase64: str
   const uniqueFileName = `${fileId}.${fileExtension}`;
   
   try {
+    // Check if user is authenticated
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      throw new Error('User not authenticated. Please log in to upload files.');
+    }
+
     // Use Supabase storage as temporary storage
     console.log('Uploading file to temporary storage');
     const { error: uploadError } = await supabase

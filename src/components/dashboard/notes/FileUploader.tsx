@@ -5,6 +5,7 @@ import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import { supabase } from '@/integrations/supabase/client';
 
 interface FileUploaderProps {
   profile: UserProfile | null;
@@ -52,6 +53,17 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         variant: "destructive",
         title: "Profile not loaded",
         description: "Please wait for your profile to load or try refreshing",
+      });
+      return;
+    }
+
+    // Check if user is authenticated
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      toast({
+        variant: "destructive",
+        title: "Authentication required",
+        description: "Please log in to upload files",
       });
       return;
     }
