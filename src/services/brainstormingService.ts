@@ -7,6 +7,7 @@ export interface BrainstormingChat {
   title: string;
   note_ids: string[];
   created_at: string;
+  project_id: string | null;
 }
 
 export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> => {
@@ -28,7 +29,7 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
   return data as BrainstormingChat[];
 };
 
-export const createBrainstormingChat = async (title: string = 'Untitled'): Promise<BrainstormingChat> => {
+export const createBrainstormingChat = async (title: string = 'Untitled', projectId: string | null = null): Promise<BrainstormingChat> => {
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
     throw new Error('Not authenticated');
@@ -39,7 +40,8 @@ export const createBrainstormingChat = async (title: string = 'Untitled'): Promi
     .insert([{ 
       title, 
       user_id: session.session.user.id,
-      note_ids: [] 
+      note_ids: [],
+      project_id: projectId
     }])
     .select()
     .single();
@@ -105,6 +107,12 @@ export const deleteBrainstormingChat = async (id: string): Promise<void> => {
     console.error('Error deleting brainstorming chat:', error);
     throw error;
   }
+};
+
+export const archiveBrainstormingChat = async (id: string): Promise<void> => {
+  // For future implementation when we add an archived column
+  // Currently just using delete
+  await deleteBrainstormingChat(id);
 };
 
 export const fetchChatNotes = async (noteIds: string[]): Promise<Note[]> => {

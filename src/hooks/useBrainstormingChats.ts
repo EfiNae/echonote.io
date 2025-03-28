@@ -6,6 +6,7 @@ import {
   createBrainstormingChat, 
   updateBrainstormingChat, 
   deleteBrainstormingChat,
+  archiveBrainstormingChat,
   addNotesToBrainstormingChat,
   fetchChatNotes,
   BrainstormingChat
@@ -21,7 +22,8 @@ export const useBrainstormingChats = () => {
   });
 
   const createChatMutation = useMutation({
-    mutationFn: createBrainstormingChat,
+    mutationFn: ({ title = 'Untitled', projectId = null }: { title?: string, projectId?: string | null }) => 
+      createBrainstormingChat(title, projectId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
       toast({
@@ -78,6 +80,25 @@ export const useBrainstormingChats = () => {
     },
   });
 
+  const archiveChatMutation = useMutation({
+    mutationFn: archiveBrainstormingChat,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      toast({
+        title: 'Success',
+        description: 'Chat archived successfully.',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: 'Failed to archive chat.',
+        variant: 'destructive',
+      });
+      console.error('Error archiving chat:', error);
+    },
+  });
+
   const addNotesMutation = useMutation({
     mutationFn: ({ chatId, noteIds }: { chatId: string; noteIds: string[] }) =>
       addNotesToBrainstormingChat(chatId, noteIds),
@@ -111,8 +132,10 @@ export const useBrainstormingChats = () => {
     isCreating: createChatMutation.isPending,
     updateChat: updateChatMutation.mutate,
     isUpdating: updateChatMutation.isPending,
-    deleteChat: deleteChatMutation.mutate,
+    deleteChat: deleteChatMutation.mutateAsync, // Changed to mutateAsync to handle post-deletion state
     isDeleting: deleteChatMutation.isPending,
+    archiveChat: archiveChatMutation.mutateAsync,
+    isArchiving: archiveChatMutation.isPending,
     addNotesToChat: addNotesMutation.mutateAsync,
     isAddingNotes: addNotesMutation.isPending,
     fetchNotesForChat,
