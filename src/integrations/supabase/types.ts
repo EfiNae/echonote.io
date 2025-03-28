@@ -9,6 +9,30 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      brainstorming_chats: {
+        Row: {
+          created_at: string
+          id: string
+          note_ids: string[] | null
+          title: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note_ids?: string[] | null
+          title?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note_ids?: string[] | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       note_groups: {
         Row: {
           color: string

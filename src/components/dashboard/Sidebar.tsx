@@ -1,6 +1,6 @@
 
-import { Link } from 'react-router-dom';
-import { Home, Edit, Bookmark, Settings, Plus } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Home, Edit, Bookmark, Settings, Plus, MessageSquare } from 'lucide-react';
 import { Group } from '@/types/notes';
 
 interface SidebarProps {
@@ -15,6 +15,8 @@ interface SidebarProps {
 }
 
 const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarProps) => {
+  const location = useLocation();
+  
   return (
     <div className="w-64 bg-white flex flex-col shadow-sm">
       <div className="p-6">
@@ -32,16 +34,26 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
           <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2">MAIN</h2>
           <ul className="space-y-1">
             <li>
-              <button className="flex items-center w-full p-2 rounded-lg bg-indigo-50 text-indigo-600 font-medium">
+              <Link 
+                to="/" 
+                className={`flex items-center w-full p-2 rounded-lg ${
+                  location.pathname === '/' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                } transition-all`}
+              >
                 <Home className="mr-3" size={18} />
                 <span>Dashboard</span>
-              </button>
+              </Link>
             </li>
             <li>
-              <button className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all">
-                <Edit className="mr-3" size={18} />
+              <Link 
+                to="/brainstorming" 
+                className={`flex items-center w-full p-2 rounded-lg ${
+                  location.pathname === '/brainstorming' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                } transition-all`}
+              >
+                <MessageSquare className="mr-3" size={18} />
                 <span>Brainstorming</span>
-              </button>
+              </Link>
             </li>
             <li>
               <button className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all">
@@ -52,7 +64,9 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
             <li>
               <Link 
                 to="/settings"
-                className="flex items-center w-full p-2 rounded-lg text-gray-700 hover:bg-gray-100 transition-all"
+                className={`flex items-center w-full p-2 rounded-lg ${
+                  location.pathname === '/settings' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                } transition-all`}
               >
                 <Settings className="mr-3" size={18} />
                 <span>Settings</span>
