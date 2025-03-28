@@ -1,5 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
+import { Note } from '@/types/notes';
 
 export interface BrainstormingChat {
   id: string;
@@ -27,7 +28,7 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
   return data as BrainstormingChat[];
 };
 
-export const createBrainstormingChat = async (title: string = 'New Brainstorm'): Promise<BrainstormingChat> => {
+export const createBrainstormingChat = async (title: string = 'Untitled'): Promise<BrainstormingChat> => {
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
     throw new Error('Not authenticated');
@@ -37,7 +38,8 @@ export const createBrainstormingChat = async (title: string = 'New Brainstorm'):
     .from('brainstorming_chats')
     .insert([{ 
       title, 
-      user_id: session.session.user.id 
+      user_id: session.session.user.id,
+      note_ids: [] 
     }])
     .select()
     .single();
@@ -62,6 +64,37 @@ export const updateBrainstormingChat = async (id: string, updates: Partial<Omit<
   }
 };
 
+export const addNotesToBrainstormingChat = async (chatId: string, noteIds: string[]): Promise<BrainstormingChat> => {
+  const { data: chat, error: fetchError } = await supabase
+    .from('brainstorming_chats')
+    .select('note_ids')
+    .eq('id', chatId)
+    .single();
+  
+  if (fetchError) {
+    console.error('Error fetching chat:', fetchError);
+    throw fetchError;
+  }
+  
+  // Combine existing note IDs with new ones, removing duplicates
+  const existingNoteIds = chat.note_ids || [];
+  const updatedNoteIds = [...new Set([...existingNoteIds, ...noteIds])];
+  
+  const { data, error } = await supabase
+    .from('brainstorming_chats')
+    .update({ note_ids: updatedNoteIds })
+    .eq('id', chatId)
+    .select()
+    .single();
+    
+  if (error) {
+    console.error('Error adding notes to chat:', error);
+    throw error;
+  }
+  
+  return data as BrainstormingChat;
+};
+
 export const deleteBrainstormingChat = async (id: string): Promise<void> => {
   const { error } = await supabase
     .from('brainstorming_chats')
@@ -72,4 +105,22 @@ export const deleteBrainstormingChat = async (id: string): Promise<void> => {
     console.error('Error deleting brainstorming chat:', error);
     throw error;
   }
+};
+
+export const fetchChatNotes = async (noteIds: string[]): Promise<Note[]> => {
+  if (!noteIds || noteIds.length === 0) {
+    return [];
+  }
+  
+  const { data, error } = await supabase
+    .from('notes')
+    .select('*')
+    .in('id', noteIds);
+    
+  if (error) {
+    console.error('Error fetching notes for chat:', error);
+    throw error;
+  }
+  
+  return data as Note[];
 };

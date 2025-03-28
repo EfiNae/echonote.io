@@ -6,8 +6,11 @@ import {
   createBrainstormingChat, 
   updateBrainstormingChat, 
   deleteBrainstormingChat,
+  addNotesToBrainstormingChat,
+  fetchChatNotes,
   BrainstormingChat
 } from '@/services/brainstormingService';
+import { Note } from '@/types/notes';
 
 export const useBrainstormingChats = () => {
   const queryClient = useQueryClient();
@@ -75,18 +78,43 @@ export const useBrainstormingChats = () => {
     },
   });
 
+  const addNotesMutation = useMutation({
+    mutationFn: ({ chatId, noteIds }: { chatId: string; noteIds: string[] }) =>
+      addNotesToBrainstormingChat(chatId, noteIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      toast({
+        title: 'Success',
+        description: 'Notes attached successfully.',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: 'Failed to attach notes.',
+        variant: 'destructive',
+      });
+      console.error('Error attaching notes:', error);
+    },
+  });
+
+  const fetchNotesForChat = async (noteIds: string[]): Promise<Note[]> => {
+    if (!noteIds || noteIds.length === 0) return [];
+    return await fetchChatNotes(noteIds);
+  };
+
   return {
     chats,
     isLoading,
     error,
-    createChat: async (title: string) => {
-      const result = await createChatMutation.mutateAsync(title);
-      return result;
-    },
+    createChat: createChatMutation.mutateAsync,
     isCreating: createChatMutation.isPending,
     updateChat: updateChatMutation.mutate,
     isUpdating: updateChatMutation.isPending,
     deleteChat: deleteChatMutation.mutate,
     isDeleting: deleteChatMutation.isPending,
+    addNotesToChat: addNotesMutation.mutateAsync,
+    isAddingNotes: addNotesMutation.isPending,
+    fetchNotesForChat,
   };
 };
