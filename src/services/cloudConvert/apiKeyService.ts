@@ -1,17 +1,12 @@
 
 import { supabase } from '@/integrations/supabase/client';
+import { ApiKeyCheckResult } from './types';
 
 /**
  * Checks the CloudConvert API key configuration
  * @returns An object containing the check status and any errors
  */
-export const checkCloudConvertKey = async (): Promise<{
-  success: boolean;
-  accountInfo?: any;
-  error?: string;
-  keyInfo?: any;
-  statusCode?: number;
-}> => {
+export const checkCloudConvertKey = async (): Promise<ApiKeyCheckResult> => {
   try {
     console.log('Checking CloudConvert API key configuration');
     

@@ -1,19 +1,13 @@
 
 import { supabase } from '@/integrations/supabase/client';
+import { JobStatusResult, DownloadResult } from './types';
 
 /**
  * Checks the status of a CloudConvert job
  * @param jobId The ID of the job to check
  * @returns An object containing the job status and download URL if available
  */
-export const checkJobStatus = async (jobId: string): Promise<{
-  success: boolean;
-  status?: string;
-  complete?: boolean;
-  downloadUrl?: string;
-  error?: boolean;
-  errorDetails?: Array<{operation: string, errors: string}>;
-}> => {
+export const checkJobStatus = async (jobId: string): Promise<JobStatusResult> => {
   try {
     console.log('Checking job status', { jobId });
 
@@ -58,11 +52,7 @@ export const checkJobStatus = async (jobId: string): Promise<{
  * @param fileName The name to give the downloaded file
  * @returns An object containing the download status and file
  */
-export const downloadConvertedFile = async (url: string, fileName: string = 'converted.mp3'): Promise<{
-  success: boolean;
-  file?: File;
-  error?: string;
-}> => {
+export const downloadConvertedFile = async (url: string, fileName: string = 'converted.mp3'): Promise<DownloadResult> => {
   try {
     console.log('Downloading converted file', { url: url.substring(0, 50) + '...' });
 

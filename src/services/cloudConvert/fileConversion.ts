@@ -1,18 +1,13 @@
 
 import { supabase } from '@/integrations/supabase/client';
+import { AudioConversionResult, FileUploadResult } from './types';
 
 /**
  * Converts a file using CloudConvert via Supabase Edge Functions
  * @param file The file to convert
  * @returns An object containing the conversion status and download URL
  */
-export const convertAudioFile = async (file: File): Promise<{ 
-  success: boolean; 
-  jobId?: string; 
-  uploadUrl?: string; 
-  uploadParameters?: Record<string, string>;
-  error?: string;
-}> => {
+export const convertAudioFile = async (file: File): Promise<AudioConversionResult> => {
   try {
     console.log('Starting file conversion process', {
       fileName: file.name,
@@ -68,7 +63,7 @@ export const uploadToCloudConvert = async (
   file: File,
   uploadUrl: string,
   uploadParameters: Record<string, string>
-): Promise<{ success: boolean; error?: string }> => {
+): Promise<FileUploadResult> => {
   try {
     console.log('Uploading file to CloudConvert', {
       fileName: file.name,
