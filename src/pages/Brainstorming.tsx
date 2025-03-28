@@ -60,7 +60,8 @@ const Brainstorming = () => {
   const handleCreateChat = async () => {
     setIsCreating(true);
     try {
-      const newChat = await createChat("New Brainstorm");
+      // Fix: Pass an object of type CreateChatParams instead of a string
+      const newChat = await createChat({ title: "New Brainstorm" });
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
       }
