@@ -14,7 +14,6 @@ export type Database = {
           created_at: string
           id: string
           note_ids: string[] | null
-          project_id: string | null
           title: string
           user_id: string
         }
@@ -22,7 +21,6 @@ export type Database = {
           created_at?: string
           id?: string
           note_ids?: string[] | null
-          project_id?: string | null
           title?: string
           user_id: string
         }
@@ -30,36 +28,6 @@ export type Database = {
           created_at?: string
           id?: string
           note_ids?: string[] | null
-          project_id?: string | null
-          title?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "brainstorming_chats_project_id_fkey"
-            columns: ["project_id"]
-            isOneToOne: false
-            referencedRelation: "brainstorming_projects"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      brainstorming_projects: {
-        Row: {
-          created_at: string
-          id: string
-          title: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          title?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
           title?: string
           user_id?: string
         }
