@@ -42,8 +42,10 @@ const Brainstorming = () => {
     setIsCreating(true);
     try {
       const newChat = await createChat("New Brainstorm");
+      if (newChat && newChat.id) {
+        setSelectedChat(newChat.id);
+      }
       setIsCreating(false);
-      setSelectedChat(newChat.id);
     } catch (error) {
       setIsCreating(false);
       console.error('Error creating chat:', error);
@@ -105,30 +107,13 @@ const Brainstorming = () => {
         </div>
         
         <div className="flex-1 overflow-y-auto">
-          {isLoading ? (
-            <div className="flex justify-center items-center h-32">
-              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-            </div>
-          ) : filteredChats.length > 0 ? (
-            <div className="space-y-1 p-2">
-              {filteredChats.map((chat) => (
-                <div
-                  key={chat.id}
-                  onClick={() => handleSelectChat(chat)}
-                  className={`p-2 rounded-lg cursor-pointer flex items-center gap-2 ${
-                    selectedChat === chat.id ? 'bg-primary/10 text-primary' : 'hover:bg-gray-100'
-                  }`}
-                >
-                  <MessageSquare className="h-4 w-4 shrink-0" />
-                  <div className="truncate">{chat.title}</div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 px-4 text-gray-500">
-              {searchQuery ? 'No matching chats found' : 'No chats yet. Create your first chat!'}
-            </div>
-          )}
+          <BrainstormingList 
+            chats={filteredChats}
+            isLoading={isLoading}
+            onSelect={handleSelectChat}
+            onDelete={deleteChat}
+            selectedChatId={selectedChat}
+          />
         </div>
       </div>
       

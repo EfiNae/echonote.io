@@ -17,7 +17,7 @@ export const useBrainstormingChats = () => {
     queryFn: fetchBrainstormingChats,
   });
 
-  const createChat = useMutation({
+  const createChatMutation = useMutation({
     mutationFn: createBrainstormingChat,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
@@ -79,8 +79,11 @@ export const useBrainstormingChats = () => {
     chats,
     isLoading,
     error,
-    createChat: createChat.mutate,
-    isCreating: createChat.isPending,
+    createChat: async (title: string) => {
+      const result = await createChatMutation.mutateAsync(title);
+      return result;
+    },
+    isCreating: createChatMutation.isPending,
     updateChat: updateChat.mutate,
     isUpdating: updateChat.isPending,
     deleteChat: deleteChat.mutate,
