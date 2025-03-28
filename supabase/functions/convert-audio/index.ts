@@ -16,19 +16,6 @@ const supabaseAdmin = createClient(
   Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
 );
 
-// Helper function to format file size
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B';
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(2) + ' KB';
-  return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
-}
-
-// Helper function to extract file extension from file name
-function getFileExtension(fileName: string): string {
-  const parts = fileName.split('.');
-  return parts.length > 1 ? `.${parts.pop()}` : 'unknown';
-}
-
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -65,12 +52,6 @@ serve(async (req) => {
         fileSize: body?.fileSize,
         processingMode: body?.processingMode || 'client'
       });
-
-      // Log original file format
-      const fileFormat = body?.fileName ? getFileExtension(body.fileName) : 'unknown';
-      const fileSizeFormatted = formatFileSize(body?.fileSize || 0);
-      
-      console.log(`Original file details: format=${fileFormat}, size=${fileSizeFormatted}, type=${body?.fileType || 'unknown'}`);
     } catch (err) {
       console.error('Error parsing request body:', err);
       throw new Error('Invalid request body format');
@@ -99,7 +80,7 @@ serve(async (req) => {
             engine: 'ffmpeg',
             preset: 'mp3',
             audio_codec: 'mp3',
-            audio_bitrate: 128, // 128 kbps bitrate
+            audio_bitrate: 128, // Changed from '128k' to 128 (number) to fix INVALID_OPTION error
             audio_channels: 1, // Mono for smaller file size
             audio_normalize: true // Normalize audio levels
           },
@@ -110,15 +91,6 @@ serve(async (req) => {
         },
         tag: `echonote-${jobId}`
       };
-      
-      // Log the conversion settings
-      console.log('Audio conversion settings:', {
-        outputFormat: 'mp3',
-        engine: 'ffmpeg',
-        bitrate: '128 kbps',
-        channels: 'mono',
-        normalize: true
-      });
       
       try {
         console.log('Sending job configuration to CloudConvert API');
@@ -183,17 +155,6 @@ serve(async (req) => {
           throw new Error('Upload task not found in CloudConvert response');
         }
         
-        // Log details for Whisper preparation
-        console.log('File will be prepared for Whisper transcription', {
-          originalFormat: fileFormat,
-          originalSize: fileSizeFormatted,
-          targetFormat: 'MP3',
-          targetBitrate: '128 kbps',
-          compressionStatus: 'Will be compressed during conversion',
-          estimatedSizeReduction: 'Approximately 60-80% smaller than original'
-        });
-        console.log(`Prepared file will be ready for Whisper upload after CloudConvert job completion. JobID: ${responseData.data.id}`);
-        
         // Return the upload information to the client
         return new Response(
           JSON.stringify({
@@ -231,15 +192,9 @@ serve(async (req) => {
           throw new Error('Could not retrieve file data from storage');
         }
         
-        const fileFormat = getFileExtension(fileName || filePath);
-        const originalSize = fileData.size;
-        const originalSizeFormatted = formatFileSize(originalSize);
-        
         console.log('File downloaded successfully from storage', { 
           fileSize: fileData.size,
-          fileSizeFormatted: originalSizeFormatted,
-          contentType: fileData.type,
-          format: fileFormat
+          contentType: fileData.type
         });
         
         // Create API request to CloudConvert
@@ -271,16 +226,6 @@ serve(async (req) => {
           },
           tag: `echonote-${jobId}`
         };
-        
-        // Log the conversion settings
-        console.log('Audio conversion settings:', {
-          outputFormat: 'mp3',
-          engine: 'ffmpeg',
-          bitrate: '128 kbps',
-          channels: 'mono',
-          normalize: true,
-          originalSize: originalSizeFormatted
-        });
         
         console.log('Sending job configuration to CloudConvert API');
         
@@ -345,17 +290,6 @@ serve(async (req) => {
         }
         
         console.log('File uploaded successfully to CloudConvert');
-        
-        // Log details for Whisper preparation
-        console.log('File is being prepared for Whisper transcription', {
-          originalFormat: fileFormat,
-          originalSize: originalSizeFormatted,
-          targetFormat: 'MP3', 
-          targetBitrate: '128 kbps',
-          compressionStatus: 'Being compressed during conversion',
-          estimatedSizeReduction: 'Approximately 60-80% smaller than original'
-        });
-        console.log(`Prepared file will be ready for Whisper upload after CloudConvert job completion. JobID: ${jobData.data.id}`);
         
         // Clean up the temporary file from storage
         try {
