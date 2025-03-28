@@ -21,6 +21,12 @@ export type JobStatusResult = {
   downloadUrl?: string;
   error?: boolean;
   errorDetails?: Array<{operation: string, errors: string}>;
+  conversionInfo?: {
+    inputSize?: number;
+    outputSize?: number;
+    compressionPercent?: number;
+    bitrate?: string;
+  };
 }
 
 export type DownloadResult = {

@@ -59,6 +59,14 @@ serve(async (req) => {
     
     const { filePath, fileName, fileType, fileSize, processingMode = 'client' } = body || {};
     
+    // Log incoming file metadata
+    console.log(`Incoming file details: name=${fileName || 'unknown'}, type=${fileType || 'unknown'}, size=${fileSize ? (fileSize / 1024 / 1024).toFixed(2) + ' MB' : 'unknown'}`);
+    
+    // Extract file format from MIME type or file extension with fallback
+    const fileFormat = fileType ? fileType.split('/')[1] || 'unknown' : 
+                       fileName ? fileName.split('.').pop() || 'unknown' : 'unknown';
+    console.log(`Detected file format: ${fileFormat}`);
+    
     // Client-side processing (direct upload to CloudConvert from browser)
     if (processingMode === 'client') {
       console.log('Using client-side direct upload mode');
@@ -66,6 +74,9 @@ serve(async (req) => {
       // Generate a unique job ID
       const jobId = crypto.randomUUID();
       console.log('Generated unique job ID', { jobId });
+      
+      // Log conversion intent
+      console.log(`Preparing to convert ${fileName || 'file'} from ${fileFormat} to MP3 (client-side processing)`);
       
       // Build the job configuration
       const job = {
@@ -155,6 +166,10 @@ serve(async (req) => {
           throw new Error('Upload task not found in CloudConvert response');
         }
         
+        // Log successful job preparation
+        console.log(`CloudConvert job ${responseData.data.id} ready for client-side upload of ${fileName || 'file'}`);
+        console.log(`Final MP3 will be prepared for Whisper after client uploads file (estimated original size: ${fileSize ? (fileSize / 1024 / 1024).toFixed(2) + ' MB' : 'unknown'})`);
+        
         // Return the upload information to the client
         return new Response(
           JSON.stringify({
@@ -172,11 +187,14 @@ serve(async (req) => {
     }
     // Server-side processing (using Supabase storage)
     else if (processingMode === 'storage' && filePath) {
-      console.log('Using server-side storage processing mode', { filePath });
+      console.log('Using server-side storage processing mode', { 
+        filePath,
+        bucket: 'temp_audio' 
+      });
       
       try {
         // Download the file from Supabase storage
-        console.log('Downloading file from Supabase storage', { bucket: 'temp_audio', path: filePath });
+        console.log(`Downloading file from Supabase storage: bucket='temp_audio', path='${filePath}'`);
         const { data: fileData, error: downloadError } = await supabaseAdmin
           .storage
           .from('temp_audio')
@@ -192,10 +210,18 @@ serve(async (req) => {
           throw new Error('Could not retrieve file data from storage');
         }
         
+        // Log successful download with enhanced file metadata
         console.log('File downloaded successfully from storage', { 
           fileSize: fileData.size,
+          sizeInMB: fileData.size ? (fileData.size / 1024 / 1024).toFixed(2) + ' MB' : 'unknown',
           contentType: fileData.type
         });
+        
+        // Extract file format from content type or file extension with fallback
+        const downloadedFileFormat = fileData.type ? fileData.type.split('/')[1] || 'unknown' : 
+                                     fileName ? fileName.split('.').pop() || 'unknown' : 'unknown';
+        
+        console.log(`Preparing to convert downloaded file from ${downloadedFileFormat} to MP3 (server-side processing)`);
         
         // Create API request to CloudConvert
         // Generate a unique job ID
@@ -271,9 +297,10 @@ serve(async (req) => {
         }
         
         // Add the file
-        formData.append('file', new Blob([await fileData.arrayBuffer()]), fileName || 'audio.ogg');
+        const uploadFileName = fileName || 'audio.ogg';
+        formData.append('file', new Blob([await fileData.arrayBuffer()]), uploadFileName);
         
-        console.log('Uploading file to CloudConvert');
+        console.log(`Uploading file '${uploadFileName}' to CloudConvert (size: ${fileData.size ? (fileData.size / 1024 / 1024).toFixed(2) + ' MB' : 'unknown'})`);
         
         // Upload the file
         const uploadResponse = await fetch(uploadUrl, {
@@ -290,6 +317,7 @@ serve(async (req) => {
         }
         
         console.log('File uploaded successfully to CloudConvert');
+        console.log(`Final MP3 being prepared for Whisper: jobId=${jobData.data.id}`);
         
         // Clean up the temporary file from storage
         try {
@@ -301,7 +329,7 @@ serve(async (req) => {
           if (deleteError) {
             console.warn('Warning: Could not delete temporary file:', deleteError);
           } else {
-            console.log('Temporary file deleted successfully');
+            console.log('Temporary file deleted successfully from Supabase storage');
           }
         } catch (cleanupError) {
           console.warn('Warning: Error during file cleanup:', cleanupError);

@@ -74,6 +74,20 @@ serve(async (req) => {
     console.log('Task status details:');
     for (const task of data.data.tasks || []) {
       console.log(`Task ${task.id}: ${task.operation}, status: ${task.status}`);
+      
+      // Enhanced logging for conversion task results
+      if (task.operation === 'convert' && task.status === 'finished' && task.result) {
+        const inputFileSize = task.result.input_size || 'unknown';
+        const outputFileSize = task.result.size || 'unknown';
+        const compression = (inputFileSize !== 'unknown' && outputFileSize !== 'unknown') 
+          ? Math.round((1 - (outputFileSize / inputFileSize)) * 100) 
+          : 'unknown';
+        const bitrate = task.result.audio_bitrate || 'unknown';
+        
+        console.log(`Conversion results - Input: ${inputFileSize} bytes, Output: ${outputFileSize} bytes`);
+        console.log(`Compression achieved: ${compression !== 'unknown' ? `${compression}%` : 'unknown'}`);
+        console.log(`Audio bitrate: ${bitrate}`);
+      }
     }
     
     // If the job is finished, get the download URL
@@ -82,6 +96,11 @@ serve(async (req) => {
       const exportTask = data.data.tasks.find(task => task.operation === 'export/url');
       if (exportTask && exportTask.result && exportTask.result.files && exportTask.result.files.length > 0) {
         downloadUrl = exportTask.result.files[0].url;
+        const fileName = exportTask.result.files[0].filename || 'unknown';
+        const fileSize = exportTask.result.files[0].size || 'unknown';
+        
+        console.log(`Final MP3 ready for Whisper: ${fileName}, Size: ${fileSize} bytes`);
+        console.log(`Download URL available: ${downloadUrl ? 'Yes' : 'No'}`);
       }
     }
     
