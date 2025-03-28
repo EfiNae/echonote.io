@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
@@ -5,7 +6,7 @@ import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat"
 import { ProjectList } from "@/components/brainstorming/ProjectList";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
-import { MessageSquare, Plus, Search, MoreVertical } from "lucide-react";
+import { MessageSquare, Plus, Search } from "lucide-react";
 import { BrainstormingChat as BrainstormingChatType } from '@/services/brainstormingService';
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,19 +14,6 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { Input } from "@/components/ui/input";
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -54,7 +42,6 @@ const Brainstorming = () => {
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sidebarView, setSidebarView] = useState<'projects' | 'chats'>('projects');
   const chatContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -91,21 +78,19 @@ const Brainstorming = () => {
   const handleCreateChat = async () => {
     setIsCreating(true);
     try {
-      // Fix: Pass an object of type CreateChatParams instead of a string
       const newChat = await createChat({ title: "New Brainstorm" });
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
       }
-      setIsCreating(false);
     } catch (error) {
-      setIsCreating(false);
       console.error('Error creating chat:', error);
+    } finally {
+      setIsCreating(false);
     }
   };
 
   const handleCreateProject = async () => {
     try {
-      // Fix: Pass the default title parameter to createProject
       await createProject("New Project");
     } catch (error) {
       console.error('Error creating project:', error);
@@ -190,39 +175,22 @@ const Brainstorming = () => {
               className="w-full pl-9 pr-3 py-2 text-sm"
             />
           </div>
-
-          {/* Toggle between Projects and All Chats view */}
-          <Tabs defaultValue="projects" className="mt-3" onValueChange={(value) => setSidebarView(value as 'projects' | 'chats')}>
-            <TabsList className="w-full">
-              <TabsTrigger value="projects" className="flex-1">Projects</TabsTrigger>
-              <TabsTrigger value="chats" className="flex-1">All Chats</TabsTrigger>
-            </TabsList>
-          </Tabs>
         </div>
         
         <div className="flex-1 overflow-y-auto p-2">
-          {sidebarView === 'projects' ? (
-            <ProjectList 
-              projects={projects}
-              chats={filteredChats}
-              isLoading={isLoading}
-              onSelectChat={handleSelectChat}
-              onCreateProject={handleCreateProject}
-              onRenameProject={handleRenameProject}
-              onDeleteProject={deleteProject}
-              onMoveChat={handleMoveChat}
-              selectedChatId={selectedChat}
-            />
-          ) : (
-            <BrainstormingList 
-              chats={filteredChats}
-              isLoading={isLoading}
-              onSelect={handleSelectChat}
-              onDelete={handleDeleteChat}
-              onRename={handleRenameChat}
-              selectedChatId={selectedChat}
-            />
-          )}
+          <ProjectList 
+            projects={projects}
+            chats={filteredChats}
+            isLoading={isLoading}
+            onSelectChat={handleSelectChat}
+            onCreateProject={handleCreateProject}
+            onRenameProject={handleRenameProject}
+            onDeleteProject={deleteProject}
+            onMoveChat={handleMoveChat}
+            selectedChatId={selectedChat}
+            onRenameChat={handleRenameChat}
+            onDeleteChat={handleDeleteChat}
+          />
         </div>
       </div>
       
