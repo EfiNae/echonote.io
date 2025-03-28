@@ -1,6 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { ApiKeyCheckResult } from './types';
+import type { ApiKeyCheckResult } from './types';
 
 /**
  * Checks the CloudConvert API key configuration

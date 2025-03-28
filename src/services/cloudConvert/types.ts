@@ -1,7 +1,7 @@
 
 // Types for the CloudConvert services
 
-export interface AudioConversionResult {
+export type AudioConversionResult = {
   success: boolean;
   jobId?: string;
   uploadUrl?: string;
@@ -9,12 +9,12 @@ export interface AudioConversionResult {
   error?: string;
 }
 
-export interface FileUploadResult {
+export type FileUploadResult = {
   success: boolean;
   error?: string;
 }
 
-export interface JobStatusResult {
+export type JobStatusResult = {
   success: boolean;
   status?: string;
   complete?: boolean;
@@ -23,13 +23,13 @@ export interface JobStatusResult {
   errorDetails?: Array<{operation: string, errors: string}>;
 }
 
-export interface DownloadResult {
+export type DownloadResult = {
   success: boolean;
   file?: File;
   error?: string;
 }
 
-export interface ApiKeyCheckResult {
+export type ApiKeyCheckResult = {
   success: boolean;
   accountInfo?: any;
   error?: string;

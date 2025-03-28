@@ -5,16 +5,18 @@
 import { convertAudioFile, uploadToCloudConvert } from './cloudConvert/fileConversion';
 import { checkJobStatus, downloadConvertedFile } from './cloudConvert/jobStatus';
 import { checkCloudConvertKey } from './cloudConvert/apiKeyService';
-import { AudioConversionResult, FileUploadResult, JobStatusResult, DownloadResult } from './cloudConvert/types';
 
-// Re-export all types and functions
-export {
-  // Types
+// Re-export types using the 'export type' syntax
+export type { 
   AudioConversionResult,
   FileUploadResult,
   JobStatusResult,
   DownloadResult,
-  
+  ApiKeyCheckResult
+} from './cloudConvert/types';
+
+// Re-export functions
+export {
   // Functions
   convertAudioFile,
   uploadToCloudConvert,

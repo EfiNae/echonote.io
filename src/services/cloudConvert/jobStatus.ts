@@ -1,6 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { JobStatusResult, DownloadResult } from './types';
+import type { JobStatusResult, DownloadResult } from './types';
 
 /**
  * Checks the status of a CloudConvert job

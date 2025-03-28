@@ -1,6 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { AudioConversionResult, FileUploadResult } from './types';
+import type { AudioConversionResult, FileUploadResult } from './types';
 
 /**
  * Converts a file using CloudConvert via Supabase Edge Functions

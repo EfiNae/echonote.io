@@ -4,11 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
 import { 
   checkCloudConvertKey,
-  processAudioFile,
-  AudioConversionResult,
-  FileUploadResult,
-  JobStatusResult,
-  DownloadResult
+  processAudioFile
 } from '@/services/fileConversionService';
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
