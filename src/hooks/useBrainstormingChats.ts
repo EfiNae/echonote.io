@@ -8,7 +8,9 @@ import {
   deleteBrainstormingChat,
   addNotesToBrainstormingChat,
   fetchChatNotes,
-  BrainstormingChat
+  moveToProject,
+  BrainstormingChat,
+  CreateChatParams
 } from '@/services/brainstormingService';
 import { Note } from '@/types/notes';
 
@@ -56,6 +58,26 @@ export const useBrainstormingChats = () => {
         variant: 'destructive',
       });
       console.error('Error updating chat:', error);
+    },
+  });
+
+  const moveToChatProjectMutation = useMutation({
+    mutationFn: ({ chatId, projectId }: { chatId: string; projectId: string | null }) =>
+      moveToProject(chatId, projectId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      toast({
+        title: 'Success',
+        description: 'Chat moved successfully.',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: 'Failed to move chat.',
+        variant: 'destructive',
+      });
+      console.error('Error moving chat:', error);
     },
   });
 
@@ -111,7 +133,9 @@ export const useBrainstormingChats = () => {
     isCreating: createChatMutation.isPending,
     updateChat: updateChatMutation.mutate,
     isUpdating: updateChatMutation.isPending,
-    deleteChat: deleteChatMutation.mutate,
+    moveToProject: moveToChatProjectMutation.mutate,
+    isMoving: moveToChatProjectMutation.isPending,
+    deleteChat: deleteChatMutation.mutateAsync,
     isDeleting: deleteChatMutation.isPending,
     addNotesToChat: addNotesMutation.mutateAsync,
     isAddingNotes: addNotesMutation.isPending,

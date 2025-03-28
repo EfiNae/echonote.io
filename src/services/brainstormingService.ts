@@ -1,12 +1,19 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
+import { BrainstormingProject } from './projectService';
 
 export interface BrainstormingChat {
   id: string;
   title: string;
   note_ids: string[];
+  project_id: string | null;
   created_at: string;
+}
+
+export interface CreateChatParams {
+  title?: string;
+  projectId?: string;
 }
 
 export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> => {
@@ -28,7 +35,9 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
   return data as BrainstormingChat[];
 };
 
-export const createBrainstormingChat = async (title: string = 'Untitled'): Promise<BrainstormingChat> => {
+export const createBrainstormingChat = async (params: CreateChatParams = {}): Promise<BrainstormingChat> => {
+  const { title = 'New Brainstorm', projectId = null } = params;
+  
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
     throw new Error('Not authenticated');
@@ -39,7 +48,8 @@ export const createBrainstormingChat = async (title: string = 'Untitled'): Promi
     .insert([{ 
       title, 
       user_id: session.session.user.id,
-      note_ids: [] 
+      note_ids: [],
+      project_id: projectId
     }])
     .select()
     .single();
@@ -52,16 +62,24 @@ export const createBrainstormingChat = async (title: string = 'Untitled'): Promi
   return data as BrainstormingChat;
 };
 
-export const updateBrainstormingChat = async (id: string, updates: Partial<Omit<BrainstormingChat, 'id' | 'created_at'>>): Promise<void> => {
-  const { error } = await supabase
+export const updateBrainstormingChat = async (id: string, updates: Partial<Omit<BrainstormingChat, 'id' | 'created_at'>>): Promise<BrainstormingChat> => {
+  const { data, error } = await supabase
     .from('brainstorming_chats')
     .update(updates)
-    .eq('id', id);
+    .eq('id', id)
+    .select()
+    .single();
 
   if (error) {
     console.error('Error updating brainstorming chat:', error);
     throw error;
   }
+  
+  return data as BrainstormingChat;
+};
+
+export const moveToProject = async (chatId: string, projectId: string | null): Promise<BrainstormingChat> => {
+  return await updateBrainstormingChat(chatId, { project_id: projectId });
 };
 
 export const addNotesToBrainstormingChat = async (chatId: string, noteIds: string[]): Promise<BrainstormingChat> => {
@@ -80,19 +98,7 @@ export const addNotesToBrainstormingChat = async (chatId: string, noteIds: strin
   const existingNoteIds = chat.note_ids || [];
   const updatedNoteIds = [...new Set([...existingNoteIds, ...noteIds])];
   
-  const { data, error } = await supabase
-    .from('brainstorming_chats')
-    .update({ note_ids: updatedNoteIds })
-    .eq('id', chatId)
-    .select()
-    .single();
-    
-  if (error) {
-    console.error('Error adding notes to chat:', error);
-    throw error;
-  }
-  
-  return data as BrainstormingChat;
+  return await updateBrainstormingChat(chatId, { note_ids: updatedNoteIds });
 };
 
 export const deleteBrainstormingChat = async (id: string): Promise<void> => {
