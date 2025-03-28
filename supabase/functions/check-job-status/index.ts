@@ -1,11 +1,8 @@
 
 // Import dependencies
 import { serve } from "https://deno.land/std@0.208.0/http/server.ts";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
+import { corsHeaders } from './utils/corsHeaders.ts';
+import { createErrorResponse } from './utils/errorHandler.ts';
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -119,6 +116,23 @@ serve(async (req) => {
       }
     }
     
+    // Find conversion task to extract metrics
+    const conversionTask = data.data.tasks.find(task => 
+      task.operation === 'convert' && task.status === 'finished' && task.result);
+    
+    // Extract conversion metrics if available
+    let conversionInfo = undefined;
+    if (conversionTask && conversionTask.result) {
+      conversionInfo = {
+        inputSize: conversionTask.result.input_size,
+        outputSize: conversionTask.result.size,
+        compressionPercent: conversionTask.result.input_size && conversionTask.result.size 
+          ? Math.round((1 - (conversionTask.result.size / conversionTask.result.input_size)) * 100)
+          : undefined,
+        bitrate: conversionTask.result.audio_bitrate
+      };
+    }
+    
     return new Response(
       JSON.stringify({
         status: data.data.status,
@@ -130,20 +144,12 @@ serve(async (req) => {
           .map(task => ({
             operation: task.operation,
             errors: task.errors.map(err => `${err.code}: ${err.message}`).join(', ')
-          })) : null
+          })) : null,
+        conversionInfo
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
-  } catch (error: any) {
-    console.error('Error in check-job-status function:', error);
-    
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error.message || 'Unknown error',
-        timestamp: new Date().toISOString()
-      }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+  } catch (error) {
+    return createErrorResponse(error);
   }
 });
