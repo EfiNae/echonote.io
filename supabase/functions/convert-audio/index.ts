@@ -67,10 +67,10 @@ serve(async (req) => {
       });
 
       // Log original file format
-      const originalFormat = body?.fileName ? getFileExtension(body.fileName) : 'unknown';
-      const originalSizeFormatted = formatFileSize(body?.fileSize || 0);
+      const fileFormat = body?.fileName ? getFileExtension(body.fileName) : 'unknown';
+      const fileSizeFormatted = formatFileSize(body?.fileSize || 0);
       
-      console.log(`Original file details: format=${originalFormat}, size=${originalSizeFormatted}, type=${body?.fileType || 'unknown'}`);
+      console.log(`Original file details: format=${fileFormat}, size=${fileSizeFormatted}, type=${body?.fileType || 'unknown'}`);
     } catch (err) {
       console.error('Error parsing request body:', err);
       throw new Error('Invalid request body format');
@@ -185,8 +185,8 @@ serve(async (req) => {
         
         // Log details for Whisper preparation
         console.log('File will be prepared for Whisper transcription', {
-          originalFormat,
-          originalSize: originalSizeFormatted,
+          originalFormat: fileFormat,
+          originalSize: fileSizeFormatted,
           targetFormat: 'MP3',
           targetBitrate: '128 kbps',
           compressionStatus: 'Will be compressed during conversion',
@@ -231,7 +231,7 @@ serve(async (req) => {
           throw new Error('Could not retrieve file data from storage');
         }
         
-        const originalFormat = getFileExtension(fileName || filePath);
+        const fileFormat = getFileExtension(fileName || filePath);
         const originalSize = fileData.size;
         const originalSizeFormatted = formatFileSize(originalSize);
         
@@ -239,7 +239,7 @@ serve(async (req) => {
           fileSize: fileData.size,
           fileSizeFormatted: originalSizeFormatted,
           contentType: fileData.type,
-          format: originalFormat
+          format: fileFormat
         });
         
         // Create API request to CloudConvert
@@ -348,7 +348,7 @@ serve(async (req) => {
         
         // Log details for Whisper preparation
         console.log('File is being prepared for Whisper transcription', {
-          originalFormat,
+          originalFormat: fileFormat,
           originalSize: originalSizeFormatted,
           targetFormat: 'MP3', 
           targetBitrate: '128 kbps',
@@ -418,4 +418,3 @@ serve(async (req) => {
     );
   }
 });
-
