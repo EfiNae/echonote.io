@@ -19,7 +19,7 @@ export const useBrainstormingProjects = () => {
   });
 
   const createProjectMutation = useMutation({
-    mutationFn: createBrainstormingProject,
+    mutationFn: (title?: string) => createBrainstormingProject(title),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-projects'] });
       toast({
