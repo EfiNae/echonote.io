@@ -9,6 +9,11 @@ export interface BrainstormingChat {
 }
 
 export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> => {
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) {
+    throw new Error('Not authenticated');
+  }
+
   const { data, error } = await supabase
     .from('brainstorming_chats')
     .select('*')
@@ -23,9 +28,17 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
 };
 
 export const createBrainstormingChat = async (title: string = 'New Brainstorm'): Promise<BrainstormingChat> => {
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) {
+    throw new Error('Not authenticated');
+  }
+
   const { data, error } = await supabase
     .from('brainstorming_chats')
-    .insert([{ title }])
+    .insert([{ 
+      title, 
+      user_id: session.session.user.id 
+    }])
     .select()
     .single();
 

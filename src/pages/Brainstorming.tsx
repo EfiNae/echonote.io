@@ -1,18 +1,33 @@
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { MessageSquare, Plus } from "lucide-react";
 import { BrainstormingChat } from '@/services/brainstormingService';
-import { useSupabaseAuth } from "@/hooks/useSupabaseAuth";
 import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 
 const Brainstorming = () => {
-  const { user } = useSupabaseAuth();
   const navigate = useNavigate();
   const { chats, isLoading, createChat, deleteChat } = useBrainstormingChats();
   const [isCreating, setIsCreating] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        navigate("/auth");
+      } else {
+        setIsAuthenticated(true);
+      }
+      setAuthChecking(false);
+    };
+    
+    checkAuth();
+  }, [navigate]);
 
   const handleCreateChat = async () => {
     setIsCreating(true);
@@ -32,12 +47,14 @@ const Brainstorming = () => {
     console.log('Selected chat:', chat);
   };
 
-  // Redirect to auth if not authenticated
-  if (!user) {
-    navigate("/auth");
-    return null;
+  // Show loading state while checking authentication
+  if (authChecking) {
+    return <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+    </div>;
   }
 
+  // Authenticated users will see the brainstorming interface
   return (
     <div className="min-h-screen bg-gray-50 flex">
       <div className="flex-1 flex flex-col">
