@@ -132,7 +132,7 @@ export const useBrainstormingChats = () => {
     isCreating: createChatMutation.isPending,
     updateChat: updateChatMutation.mutate,
     isUpdating: updateChatMutation.isPending,
-    deleteChat: deleteChatMutation.mutateAsync, // Changed to mutateAsync to handle post-deletion state
+    deleteChat: deleteChatMutation.mutateAsync,
     isDeleting: deleteChatMutation.isPending,
     archiveChat: archiveChatMutation.mutateAsync,
     isArchiving: archiveChatMutation.isPending,

@@ -60,7 +60,7 @@ const Brainstorming = () => {
   const handleCreateChat = async () => {
     setIsCreating(true);
     try {
-      const newChat = await createChat("New Brainstorm");
+      const newChat = await createChat({ title: "New Brainstorm" });
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
       }
