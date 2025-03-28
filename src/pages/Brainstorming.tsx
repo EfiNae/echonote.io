@@ -3,7 +3,9 @@ import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
+import { ProjectList } from "@/components/brainstorming/ProjectList";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
+import { useProjects } from "@/hooks/useProjects";
 import { MessageSquare, Plus, Search, MoreVertical } from "lucide-react";
 import { BrainstormingChat as BrainstormingChatType } from '@/services/brainstormingService';
 import { useNavigate } from "react-router-dom";
@@ -12,6 +14,12 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { Input } from "@/components/ui/input";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,13 +32,30 @@ const Brainstorming = () => {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
-  const { chats, isLoading, createChat, deleteChat, updateChat } = useBrainstormingChats();
+  const { 
+    chats, 
+    isLoading: isChatsLoading, 
+    createChat, 
+    deleteChat, 
+    updateChat,
+    moveToProject,
+    isDeleting 
+  } = useBrainstormingChats();
+  const { 
+    projects, 
+    isLoading: isProjectsLoading,
+    createProject,
+    updateProject,
+    deleteProject
+  } = useProjects();
+  
   const [isCreating, setIsCreating] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [sidebarView, setSidebarView] = useState<'projects' | 'chats'>('projects');
   const chatContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,6 +82,13 @@ const Brainstorming = () => {
     }
   }, [selectedChat]);
 
+  // If the selected chat is deleted, clear the selection
+  useEffect(() => {
+    if (selectedChat && !chats.find(chat => chat.id === selectedChat)) {
+      setSelectedChat(null);
+    }
+  }, [chats, selectedChat]);
+
   const handleCreateChat = async () => {
     setIsCreating(true);
     try {
@@ -72,6 +104,22 @@ const Brainstorming = () => {
     }
   };
 
+  const handleCreateProject = async () => {
+    try {
+      await createProject();
+    } catch (error) {
+      console.error('Error creating project:', error);
+    }
+  };
+
+  const handleRenameProject = (id: string, newTitle: string) => {
+    updateProject({ id, updates: { title: newTitle } });
+  };
+
+  const handleMoveChat = (chatId: string, projectId: string | null) => {
+    moveToProject({ chatId, projectId });
+  };
+
   const handleSelectChat = (chat: BrainstormingChatType) => {
     setSelectedChat(chat.id);
   };
@@ -80,11 +128,14 @@ const Brainstorming = () => {
     updateChat({ id, updates: { title: newTitle } });
   };
 
-  const handleArchiveChat = (id: string) => {
-    // For future implementation - currently just deletes
-    deleteChat(id);
-    if (selectedChat === id) {
-      setSelectedChat(null);
+  const handleDeleteChat = async (id: string) => {
+    try {
+      if (selectedChat === id) {
+        setSelectedChat(null);
+      }
+      await deleteChat(id);
+    } catch (error) {
+      console.error('Error deleting chat:', error);
     }
   };
 
@@ -103,9 +154,11 @@ const Brainstorming = () => {
     </div>;
   }
 
+  const isLoading = isChatsLoading || isProjectsLoading;
+
   // Authenticated users will see the brainstorming interface
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-gray-50 overflow-hidden">
       {/* Main EchoNote Sidebar */}
       <Sidebar 
         profile={profile} 
@@ -114,8 +167,8 @@ const Brainstorming = () => {
         setSelectedGroup={setSelectedGroup}
       />
       
-      {/* Brainstorming chat list panel */}
-      <div className="w-60 border-r bg-white overflow-y-auto flex flex-col">
+      {/* Brainstorming sidebar panel */}
+      <div className="w-60 border-r bg-white overflow-y-auto flex flex-col animate-fade-in">
         <div className="p-3 border-b">
           <Button 
             onClick={handleCreateChat} 
@@ -137,23 +190,44 @@ const Brainstorming = () => {
               className="w-full pl-9 pr-3 py-2 text-sm"
             />
           </div>
+
+          {/* Toggle between Projects and All Chats view */}
+          <Tabs defaultValue="projects" className="mt-3" onValueChange={(value) => setSidebarView(value as 'projects' | 'chats')}>
+            <TabsList className="w-full">
+              <TabsTrigger value="projects" className="flex-1">Projects</TabsTrigger>
+              <TabsTrigger value="chats" className="flex-1">All Chats</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
         
-        <div className="flex-1 overflow-y-auto">
-          <BrainstormingList 
-            chats={filteredChats}
-            isLoading={isLoading}
-            onSelect={handleSelectChat}
-            onDelete={deleteChat}
-            onRename={handleRenameChat}
-            onArchive={handleArchiveChat}
-            selectedChatId={selectedChat}
-          />
+        <div className="flex-1 overflow-y-auto p-2">
+          {sidebarView === 'projects' ? (
+            <ProjectList 
+              projects={projects}
+              chats={filteredChats}
+              isLoading={isLoading}
+              onSelectChat={handleSelectChat}
+              onCreateProject={handleCreateProject}
+              onRenameProject={handleRenameProject}
+              onDeleteProject={deleteProject}
+              onMoveChat={handleMoveChat}
+              selectedChatId={selectedChat}
+            />
+          ) : (
+            <BrainstormingList 
+              chats={filteredChats}
+              isLoading={isLoading}
+              onSelect={handleSelectChat}
+              onDelete={handleDeleteChat}
+              onRename={handleRenameChat}
+              selectedChatId={selectedChat}
+            />
+          )}
         </div>
       </div>
       
       {/* Chat content area */}
-      <div className="flex-1 flex flex-col" ref={chatContentRef}>
+      <div className="flex-1 flex flex-col animate-fade-in" ref={chatContentRef}>
         {selectedChat && currentChat ? (
           <BrainstormingChat chatId={currentChat.id} title={currentChat.title} />
         ) : (
