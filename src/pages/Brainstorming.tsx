@@ -1,28 +1,37 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
-import { MessageSquare, Plus } from "lucide-react";
+import { MessageSquare, Plus, Search, MoreVertical } from "lucide-react";
 import { BrainstormingChat as BrainstormingChatType } from '@/services/brainstormingService';
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
+import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const Brainstorming = () => {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
-  const { chats, isLoading, createChat, deleteChat } = useBrainstormingChats();
+  const { chats, isLoading, createChat, deleteChat, updateChat } = useBrainstormingChats();
   const [isCreating, setIsCreating] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const chatContentRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -37,6 +46,16 @@ const Brainstorming = () => {
     
     checkAuth();
   }, [navigate]);
+
+  // Scroll chat to bottom when selecting a new chat
+  useEffect(() => {
+    if (selectedChat && chatContentRef.current) {
+      const scrollElement = chatContentRef.current.querySelector('.chat-messages');
+      if (scrollElement) {
+        scrollElement.scrollTop = scrollElement.scrollHeight;
+      }
+    }
+  }, [selectedChat]);
 
   const handleCreateChat = async () => {
     setIsCreating(true);
@@ -54,6 +73,18 @@ const Brainstorming = () => {
 
   const handleSelectChat = (chat: BrainstormingChatType) => {
     setSelectedChat(chat.id);
+  };
+
+  const handleRenameChat = (id: string, newTitle: string) => {
+    updateChat({ id, updates: { title: newTitle } });
+  };
+
+  const handleArchiveChat = (id: string) => {
+    // For future implementation - currently just deletes
+    deleteChat(id);
+    if (selectedChat === id) {
+      setSelectedChat(null);
+    }
   };
 
   // Filter chats based on search query
@@ -74,7 +105,7 @@ const Brainstorming = () => {
   // Authenticated users will see the brainstorming interface
   return (
     <div className="flex h-screen bg-gray-50">
-      {/* Sidebar */}
+      {/* Main EchoNote Sidebar */}
       <Sidebar 
         profile={profile} 
         selectedGroup={selectedGroup}
@@ -82,9 +113,9 @@ const Brainstorming = () => {
         setSelectedGroup={setSelectedGroup}
       />
       
-      {/* Chat list panel */}
-      <div className="w-64 border-r bg-white overflow-y-auto flex flex-col">
-        <div className="p-4 border-b">
+      {/* Brainstorming chat list panel */}
+      <div className="w-60 border-r bg-white overflow-y-auto flex flex-col">
+        <div className="p-3 border-b">
           <Button 
             onClick={handleCreateChat} 
             disabled={isCreating}
@@ -95,13 +126,14 @@ const Brainstorming = () => {
           </Button>
           
           {/* Search input */}
-          <div className="mt-4">
-            <input
+          <div className="mt-3 relative">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+            <Input
               type="text"
               placeholder="Search chats..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 text-sm border rounded-md"
+              className="w-full pl-9 pr-3 py-2 text-sm"
             />
           </div>
         </div>
@@ -112,13 +144,15 @@ const Brainstorming = () => {
             isLoading={isLoading}
             onSelect={handleSelectChat}
             onDelete={deleteChat}
+            onRename={handleRenameChat}
+            onArchive={handleArchiveChat}
             selectedChatId={selectedChat}
           />
         </div>
       </div>
       
       {/* Chat content area */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col" ref={chatContentRef}>
         {selectedChat && currentChat ? (
           <BrainstormingChat chatId={currentChat.id} title={currentChat.title} />
         ) : (

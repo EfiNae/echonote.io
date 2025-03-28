@@ -1,10 +1,10 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Send } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "@/hooks/use-toast";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Message {
   role: 'user' | 'assistant';
@@ -22,6 +22,16 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ chatId, ti
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
 
   const handleSendMessage = async () => {
     if (!inputValue.trim()) return;
@@ -40,6 +50,11 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ chatId, ti
         };
         setMessages(prev => [...prev, aiResponse]);
         setIsLoading(false);
+        
+        // Focus back on textarea after sending
+        if (textareaRef.current) {
+          textareaRef.current.focus();
+        }
       } catch (error) {
         console.error('Error generating response:', error);
         setIsLoading(false);
@@ -59,65 +74,85 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ chatId, ti
     }
   };
 
+  // Auto-resize textarea as user types
+  const resizeTextarea = () => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+    }
+  };
+
+  useEffect(() => {
+    resizeTextarea();
+  }, [inputValue]);
+
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-white">
       {/* Chat header */}
-      <div className="px-4 py-3 border-b">
-        <h2 className="text-lg font-medium">{title}</h2>
+      <div className="px-4 py-3 border-b flex items-center">
+        <h2 className="text-lg font-medium flex-1">{title}</h2>
       </div>
       
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-4 space-y-6 chat-messages">
         {messages.map((message, index) => (
           <div
             key={index}
             className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <Card 
-              className={`max-w-[80%] p-3 ${
+            <div 
+              className={`max-w-[85%] rounded-lg p-4 ${
                 message.role === 'user' 
                   ? 'bg-primary text-primary-foreground' 
-                  : 'bg-muted'
+                  : 'bg-gray-100 text-gray-800'
               }`}
             >
               <p className="whitespace-pre-wrap">{message.content}</p>
-            </Card>
+            </div>
           </div>
         ))}
+        
         {isLoading && (
           <div className="flex justify-start">
-            <Card className="max-w-[80%] p-3 bg-muted">
+            <div className="bg-gray-100 rounded-lg p-4">
               <div className="flex space-x-2">
                 <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
                 <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
                 <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
-            </Card>
+            </div>
           </div>
         )}
+        <div ref={messagesEndRef} />
       </div>
       
       {/* Input area */}
-      <div className="border-t p-4">
-        <div className="flex space-x-2 items-end">
-          <div className="flex-1 border rounded-lg bg-background">
-            <textarea
+      <div className="border-t p-4 bg-gray-50">
+        <div className="max-w-4xl mx-auto">
+          <div className="relative rounded-lg border shadow-sm bg-white">
+            <Textarea
+              ref={textareaRef}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Type your message here..."
-              className="w-full resize-none p-3 outline-none rounded-lg bg-transparent"
-              rows={3}
+              className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none"
+              rows={1}
             />
+            <Button 
+              onClick={handleSendMessage}
+              disabled={!inputValue.trim() || isLoading}
+              className="absolute right-2 bottom-2"
+              size="sm"
+              variant={inputValue.trim() ? "default" : "ghost"}
+            >
+              <Send className="h-4 w-4" />
+              <span className="sr-only">Send message</span>
+            </Button>
           </div>
-          <Button 
-            onClick={handleSendMessage}
-            disabled={!inputValue.trim() || isLoading}
-            className="h-10 w-10 p-2"
-            size="icon"
-          >
-            <Send className="h-4 w-4" />
-          </Button>
+          <div className="mt-2 text-xs text-center text-gray-500">
+            AI-powered brainstorming assistant. Press Enter to send.
+          </div>
         </div>
       </div>
     </div>

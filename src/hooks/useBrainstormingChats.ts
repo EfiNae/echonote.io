@@ -36,42 +36,42 @@ export const useBrainstormingChats = () => {
     },
   });
 
-  const updateChat = useMutation({
+  const updateChatMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: Partial<Omit<BrainstormingChat, 'id' | 'created_at'>> }) => 
       updateBrainstormingChat(id, updates),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
       toast({
         title: 'Success',
-        description: 'Brainstorming chat updated.',
+        description: 'Chat updated successfully.',
       });
     },
     onError: (error) => {
       toast({
         title: 'Error',
-        description: 'Failed to update brainstorming chat.',
+        description: 'Failed to update chat.',
         variant: 'destructive',
       });
-      console.error('Error updating brainstorming chat:', error);
+      console.error('Error updating chat:', error);
     },
   });
 
-  const deleteChat = useMutation({
+  const deleteChatMutation = useMutation({
     mutationFn: deleteBrainstormingChat,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
       toast({
         title: 'Success',
-        description: 'Brainstorming chat deleted.',
+        description: 'Chat deleted successfully.',
       });
     },
     onError: (error) => {
       toast({
         title: 'Error',
-        description: 'Failed to delete brainstorming chat.',
+        description: 'Failed to delete chat.',
         variant: 'destructive',
       });
-      console.error('Error deleting brainstorming chat:', error);
+      console.error('Error deleting chat:', error);
     },
   });
 
@@ -84,9 +84,9 @@ export const useBrainstormingChats = () => {
       return result;
     },
     isCreating: createChatMutation.isPending,
-    updateChat: updateChat.mutate,
-    isUpdating: updateChat.isPending,
-    deleteChat: deleteChat.mutate,
-    isDeleting: deleteChat.isPending,
+    updateChat: updateChatMutation.mutate,
+    isUpdating: updateChatMutation.isPending,
+    deleteChat: deleteChatMutation.mutate,
+    isDeleting: deleteChatMutation.isPending,
   };
 };
