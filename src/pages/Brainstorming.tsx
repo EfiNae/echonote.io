@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
@@ -106,7 +105,8 @@ const Brainstorming = () => {
 
   const handleCreateProject = async () => {
     try {
-      await createProject();
+      // Fix: Pass the default title parameter to createProject
+      await createProject("New Project");
     } catch (error) {
       console.error('Error creating project:', error);
     }
