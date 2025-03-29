@@ -13,7 +13,6 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import EmptyChat from '@/components/brainstorming/EmptyChat';
 import {
   DropdownMenu,
@@ -123,7 +122,12 @@ const Brainstorming = () => {
   const handleCreateChat = async (initialMessage?: string) => {
     setIsCreating(true);
     try {
-      const newChat = await createChat({ title: initialMessage ? initialMessage.substring(0, 30) : "New Brainstorm" });
+      const title = initialMessage 
+        ? initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "")
+        : "New Brainstorm";
+        
+      const newChat = await createChat({ title });
+      
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
         setNewChatInput('');
@@ -144,32 +148,28 @@ const Brainstorming = () => {
     }
   };
 
-  const handleSendNewMessage = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSendNewMessage = async (message: string) => {
+    if (!message.trim() || isCreating) return;
     
-    if (newChatInput.trim() && !isCreating) {
-      try {
-        const initialMessage = newChatInput.trim();
-        setIsCreating(true);
-        
-        // Create a new chat with the message as the title
-        const newChat = await createChat({ 
-          title: initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "") 
-        });
-        
-        // Set this chat as selected
-        if (newChat && newChat.id) {
-          setSelectedChat(newChat.id);
-          // Store the initial message to be displayed in the chat
-          setInitialChatMessage(initialMessage);
-          setNewChatInput('');
-        }
-        
-        setIsCreating(false);
-      } catch (error) {
-        console.error('Error creating chat:', error);
-        setIsCreating(false);
+    try {
+      setIsCreating(true);
+      
+      // Create a new chat with the message as the title
+      const newChat = await createChat({ 
+        title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
+      });
+      
+      // Set this chat as selected
+      if (newChat && newChat.id) {
+        setSelectedChat(newChat.id);
+        // Store the initial message to be displayed in the chat
+        setInitialChatMessage(message);
+        setNewChatInput('');
       }
+    } catch (error) {
+      console.error('Error creating chat:', error);
+    } finally {
+      setIsCreating(false);
     }
   };
 
@@ -537,7 +537,7 @@ const Brainstorming = () => {
         ) : (
           <EmptyChat
             onSendMessage={async (message) => {
-              await handleSendNewMessage();
+              await handleSendNewMessage(message);
             }}
             isLoading={isCreating}
             setInputValue={setNewChatInput}
