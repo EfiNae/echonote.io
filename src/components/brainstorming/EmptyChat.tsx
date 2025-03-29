@@ -1,71 +1,102 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Send } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
 
 interface EmptyChatProps {
   onSendMessage: (message: string) => Promise<void>;
-  isLoading?: boolean;
+  isLoading: boolean;
+  inputValue?: string;
+  setInputValue?: (value: string) => void;
 }
 
-const EmptyChat: React.FC<EmptyChatProps> = ({ onSendMessage, isLoading = false }) => {
-  const [message, setMessage] = useState('');
+const EmptyChat: React.FC<EmptyChatProps> = ({ 
+  onSendMessage, 
+  isLoading,
+  inputValue = '',
+  setInputValue
+}) => {
+  const [message, setMessage] = useState(inputValue);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  
-  // Auto resize textarea
+
+  // Update local state when props change
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    setMessage(inputValue);
+  }, [inputValue]);
+
+  // Sync local state with parent state
+  useEffect(() => {
+    if (setInputValue) {
+      setInputValue(message);
     }
-  }, [message]);
-  
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
+  }, [message, setInputValue]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessage(e.target.value);
+  };
+
+  const handleSend = async () => {
     if (message.trim() && !isLoading) {
-      try {
-        await onSendMessage(message);
-        setMessage('');
-      } catch (error) {
-        console.error('Failed to send message:', error);
-      }
+      await onSendMessage(message.trim());
+      setMessage('');
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSend();
+    }
+  };
+
+  // Auto-resize textarea as user types
+  const resizeTextarea = () => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 200)}px`;
+    }
+  };
+
+  useEffect(() => {
+    resizeTextarea();
+  }, [message]);
+
   return (
-    <div className="flex-1 flex flex-col justify-between">
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <h3 className="text-2xl font-medium text-gray-800 mb-2">What can I help with?</h3>
-        </div>
+    <div className="flex flex-col h-full justify-center items-center px-4">
+      <div className="w-full max-w-xl text-center mb-8">
+        <h1 className="text-3xl font-bold mb-2">What can I help with?</h1>
+        <p className="text-gray-600">
+          Share your thoughts, ideas, or questions, and I'll help you organize and develop them.
+        </p>
       </div>
-      <div className="p-4 border-t">
-        <form onSubmit={handleSendMessage} className="relative">
+
+      <div className="w-full max-w-xl">
+        <div className="relative rounded-lg border shadow-sm bg-white">
           <Textarea
             ref={textareaRef}
             value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Ask anything..."
-            className="w-full pr-10 resize-none min-h-[56px] max-h-[200px] py-3 px-4 rounded-lg border border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSendMessage(e);
-              }
-            }}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message..."
+            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none"
+            rows={1}
+            disabled={isLoading}
           />
           <Button 
-            type="submit"
-            size="icon"
-            className="absolute right-3 bottom-[13px]"
+            onClick={handleSend}
             disabled={!message.trim() || isLoading}
+            className="absolute right-2 bottom-2"
+            size="sm"
+            variant={message.trim() ? "default" : "ghost"}
           >
-            <Send className="h-5 w-5" />
-            <span className="sr-only">Send</span>
+            <Send className="h-4 w-4" />
+            <span className="sr-only">Send message</span>
           </Button>
-        </form>
+        </div>
+        <div className="mt-2 text-xs text-center text-gray-500">
+          AI-powered brainstorming assistant. Press Enter to send.
+        </div>
       </div>
     </div>
   );

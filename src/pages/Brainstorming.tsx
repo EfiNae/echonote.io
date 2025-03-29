@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
@@ -78,6 +79,7 @@ const Brainstorming = () => {
   const chatContentRef = useRef<HTMLDivElement>(null);
   const [newChatInput, setNewChatInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -125,6 +127,12 @@ const Brainstorming = () => {
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
         setNewChatInput('');
+        
+        // Set the initial message for the chat if provided
+        if (initialMessage) {
+          setInitialChatMessage(initialMessage);
+        }
+        
         return newChat;
       }
       return null;
@@ -152,6 +160,8 @@ const Brainstorming = () => {
         // Set this chat as selected
         if (newChat && newChat.id) {
           setSelectedChat(newChat.id);
+          // Store the initial message to be displayed in the chat
+          setInitialChatMessage(initialMessage);
           setNewChatInput('');
         }
         
@@ -186,6 +196,8 @@ const Brainstorming = () => {
 
   const handleSelectChat = (chat: BrainstormingChatType) => {
     setSelectedChat(chat.id);
+    // Clear any initial message when explicitly selecting a chat
+    setInitialChatMessage(undefined);
   };
 
   const handleRenameProject = (id: string, title: string) => {
@@ -519,15 +531,17 @@ const Brainstorming = () => {
           <BrainstormingChat 
             chatId={currentChat.id} 
             title={currentChat.title} 
-            initialMessage={newChatInput.trim()}
+            initialMessage={initialChatMessage}
+            noteIds={currentChat.note_ids}
           />
         ) : (
           <EmptyChat
             onSendMessage={async (message) => {
               await handleSendNewMessage();
-              return Promise.resolve();
             }}
             isLoading={isCreating}
+            setInputValue={setNewChatInput}
+            inputValue={newChatInput}
           />
         )}
       </div>
