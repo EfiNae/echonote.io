@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
+import { BrainstormingList } from "@/components/brainstorming/BrainstormingList";
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
 import { ProjectList } from "@/components/brainstorming/ProjectList";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
@@ -152,7 +153,7 @@ const Brainstorming = () => {
       />
       
       {/* Brainstorming sidebar panel */}
-      <div className="w-64 border-r bg-white overflow-y-auto flex flex-col animate-fade-in">
+      <div className="w-60 border-r bg-white overflow-y-auto flex flex-col animate-fade-in">
         <div className="p-3 border-b">
           <Button 
             onClick={handleCreateChat} 
