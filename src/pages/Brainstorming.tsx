@@ -13,6 +13,7 @@ import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,7 +40,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { format, isToday, isYesterday, isThisWeek, isThisMonth } from 'date-fns';
-import { MoreVertical, Edit, Trash2 } from 'lucide-react';
+import { MoreVertical, Edit, Trash2, Send } from 'lucide-react';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -75,6 +76,8 @@ const Brainstorming = () => {
   const [chatToRename, setChatToRename] = useState<{id: string, title: string} | null>(null);
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
   const chatContentRef = useRef<HTMLDivElement>(null);
+  const [newChatInput, setNewChatInput] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -107,17 +110,33 @@ const Brainstorming = () => {
     }
   }, [chats, selectedChat]);
 
-  const handleCreateChat = async () => {
+  // Auto grow the textarea
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    }
+  }, [newChatInput]);
+
+  const handleCreateChat = async (initialMessage?: string) => {
     setIsCreating(true);
     try {
-      const newChat = await createChat({ title: "New Brainstorm" });
+      const newChat = await createChat({ title: initialMessage ? initialMessage.substring(0, 30) : "New Brainstorm" });
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
+        setNewChatInput('');
       }
     } catch (error) {
       console.error('Error creating chat:', error);
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const handleSendNewMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newChatInput.trim() && !isCreating) {
+      await handleCreateChat(newChatInput.trim());
     }
   };
 
@@ -212,9 +231,7 @@ const Brainstorming = () => {
   const groupChatsByDate = () => {
     const today: BrainstormingChatType[] = [];
     const yesterday: BrainstormingChatType[] = [];
-    const thisWeek: BrainstormingChatType[] = [];
-    const thisMonth: BrainstormingChatType[] = [];
-    const older: BrainstormingChatType[] = [];
+    const previousDays: BrainstormingChatType[] = [];
     
     filteredChats.forEach(chat => {
       if (!chat.project_id) {
@@ -223,20 +240,16 @@ const Brainstorming = () => {
           today.push(chat);
         } else if (isYesterday(date)) {
           yesterday.push(chat);
-        } else if (isThisWeek(date)) {
-          thisWeek.push(chat);
-        } else if (isThisMonth(date)) {
-          thisMonth.push(chat);
         } else {
-          older.push(chat);
+          previousDays.push(chat);
         }
       }
     });
     
-    return { today, yesterday, thisWeek, thisMonth, older };
+    return { today, yesterday, previousDays };
   };
 
-  const { today, yesterday, thisWeek, thisMonth, older } = groupChatsByDate();
+  const { today, yesterday, previousDays } = groupChatsByDate();
 
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
@@ -265,7 +278,7 @@ const Brainstorming = () => {
       <div className="w-64 border-r bg-white overflow-y-auto flex flex-col animate-fade-in">
         <div className="p-3 border-b">
           <Button 
-            onClick={handleCreateChat} 
+            onClick={() => handleCreateChat()} 
             disabled={isCreating}
             className="w-full flex items-center justify-center gap-2"
           >
@@ -293,6 +306,41 @@ const Brainstorming = () => {
             </div>
           ) : (
             <div className="space-y-1">
+              {/* Projects first */}
+              {projects.length > 0 && (
+                <div>
+                  <div className="chat-group-title">Projects</div>
+                  {projects.map(project => (
+                    <ProjectFolder 
+                      key={project.id}
+                      project={project}
+                      chats={filteredChats.filter(chat => chat.project_id === project.id)}
+                      isExpanded={expandedProjects.has(project.id)}
+                      selectedChatId={selectedChat}
+                      onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
+                      onSelectChat={handleSelectChat}
+                      onRenameProject={() => handleRenameProject(project.id, project.title)}
+                      onDeleteProject={() => handleDeleteProject(project.id)}
+                      onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
+                      onDeleteChat={(chatId) => handleDeleteChat(chatId)}
+                      onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
+                      projects={projects}
+                    />
+                  ))}
+                  
+                  {/* Button to create new project */}
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="w-full mt-2 text-sm flex items-center justify-center"
+                    onClick={handleCreateProject}
+                  >
+                    <FolderPlus className="h-4 w-4 mr-2" />
+                    New Project
+                  </Button>
+                </div>
+              )}
+
               {/* Today's chats */}
               {today.length > 0 && (
                 <div>
@@ -331,11 +379,11 @@ const Brainstorming = () => {
                 </div>
               )}
               
-              {/* This week's chats */}
-              {thisWeek.length > 0 && (
+              {/* Previous 7 days chats */}
+              {previousDays.length > 0 && (
                 <div>
-                  <div className="chat-group-title">This Week</div>
-                  {thisWeek.map(chat => (
+                  <div className="chat-group-title">Previous 7 Days</div>
+                  {previousDays.map(chat => (
                     <ChatListItem 
                       key={chat.id}
                       chat={chat}
@@ -344,84 +392,24 @@ const Brainstorming = () => {
                       onRename={() => handleRenameChat(chat.id, chat.title)}
                       onDelete={() => handleDeleteChat(chat.id)}
                       onMove={(projectId) => handleMoveChat(chat.id, projectId)}
-                      projects={projects}
-                    />
-                  ))}
-                </div>
-              )}
-              
-              {/* This month's chats */}
-              {thisMonth.length > 0 && (
-                <div>
-                  <div className="chat-group-title">This Month</div>
-                  {thisMonth.map(chat => (
-                    <ChatListItem 
-                      key={chat.id}
-                      chat={chat}
-                      isSelected={selectedChat === chat.id}
-                      onSelect={() => handleSelectChat(chat)}
-                      onRename={() => handleRenameChat(chat.id, chat.title)}
-                      onDelete={() => handleDeleteChat(chat.id)}
-                      onMove={(projectId) => handleMoveChat(chat.id, projectId)}
-                      projects={projects}
-                    />
-                  ))}
-                </div>
-              )}
-              
-              {/* Older chats */}
-              {older.length > 0 && (
-                <div>
-                  <div className="chat-group-title">Older</div>
-                  {older.map(chat => (
-                    <ChatListItem 
-                      key={chat.id}
-                      chat={chat}
-                      isSelected={selectedChat === chat.id}
-                      onSelect={() => handleSelectChat(chat)}
-                      onRename={() => handleRenameChat(chat.id, chat.title)}
-                      onDelete={() => handleDeleteChat(chat.id)}
-                      onMove={(projectId) => handleMoveChat(chat.id, projectId)}
-                      projects={projects}
-                    />
-                  ))}
-                </div>
-              )}
-              
-              {/* Projects */}
-              {projects.length > 0 && (
-                <div>
-                  <div className="chat-group-title">Projects</div>
-                  {projects.map(project => (
-                    <ProjectFolder 
-                      key={project.id}
-                      project={project}
-                      chats={filteredChats.filter(chat => chat.project_id === project.id)}
-                      isExpanded={expandedProjects.has(project.id)}
-                      selectedChatId={selectedChat}
-                      onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
-                      onSelectChat={handleSelectChat}
-                      onRenameProject={() => handleRenameProject(project.id, project.title)}
-                      onDeleteProject={() => handleDeleteProject(project.id)}
-                      onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
-                      onDeleteChat={(chatId) => handleDeleteChat(chatId)}
-                      onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
                       projects={projects}
                     />
                   ))}
                 </div>
               )}
 
-              {/* Button to create new project */}
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="w-full mt-4 text-sm flex items-center justify-center"
-                onClick={handleCreateProject}
-              >
-                <FolderPlus className="h-4 w-4 mr-2" />
-                New Project
-              </Button>
+              {/* Only show project button if there are no projects yet */}
+              {projects.length === 0 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="w-full mt-4 text-sm flex items-center justify-center"
+                  onClick={handleCreateProject}
+                >
+                  <FolderPlus className="h-4 w-4 mr-2" />
+                  New Project
+                </Button>
+              )}
             </div>
           )}
         </div>
@@ -518,16 +506,38 @@ const Brainstorming = () => {
         {selectedChat && currentChat ? (
           <BrainstormingChat chatId={currentChat.id} title={currentChat.title} />
         ) : (
-          <div className="flex-1 flex items-center justify-center flex-col p-8 text-center">
-            <MessageSquare className="h-12 w-12 text-gray-400 mb-4" />
-            <h3 className="text-xl font-medium text-gray-800 mb-2">Welcome to Brainstorming</h3>
-            <p className="text-gray-500 max-w-md mb-6">
-              Start a new chat or select an existing one to begin brainstorming with AI assistance.
-            </p>
-            <Button onClick={handleCreateChat} disabled={isCreating}>
-              <Plus className="mr-2 h-4 w-4" />
-              Start New Chat
-            </Button>
+          <div className="flex-1 flex flex-col justify-between">
+            <div className="flex-1 flex items-center justify-center">
+              <div className="text-center max-w-md">
+                <h3 className="text-2xl font-medium text-gray-800 mb-2">What can I help with?</h3>
+              </div>
+            </div>
+            <div className="p-4 border-t">
+              <form onSubmit={handleSendNewMessage} className="relative">
+                <Textarea
+                  ref={textareaRef}
+                  value={newChatInput}
+                  onChange={(e) => setNewChatInput(e.target.value)}
+                  placeholder="Ask anything..."
+                  className="w-full pr-10 resize-none min-h-[56px] max-h-[200px] py-3 px-4 rounded-lg border border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendNewMessage(e);
+                    }
+                  }}
+                />
+                <Button 
+                  type="submit"
+                  size="icon"
+                  className="absolute right-3 bottom-[13px]"
+                  disabled={!newChatInput.trim() || isCreating}
+                >
+                  <Send className="h-5 w-5" />
+                  <span className="sr-only">Send</span>
+                </Button>
+              </form>
+            </div>
           </div>
         )}
       </div>

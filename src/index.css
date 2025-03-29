@@ -151,6 +151,11 @@
   padding-left: 1.5rem;
 }
 
+/* Chat input textarea auto-resize */
+textarea.resize-none {
+  overflow-y: hidden;
+}
+
 @layer base {
   * {
     @apply border-border;
