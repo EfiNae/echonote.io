@@ -18,12 +18,14 @@ interface BrainstormingChatProps {
   chatId: string;
   title: string;
   noteIds?: string[];
+  initialMessage?: string;
 }
 
 export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ 
   chatId, 
   title, 
-  noteIds = [] 
+  noteIds = [],
+  initialMessage
 }) => {
   const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
   const [messages, setMessages] = useState<Message[]>([
@@ -35,6 +37,38 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [initialMessageProcessed, setInitialMessageProcessed] = useState(false);
+
+  // Process initial message if provided
+  useEffect(() => {
+    const processInitialMessage = async () => {
+      if (initialMessage && !initialMessageProcessed) {
+        setInitialMessageProcessed(true);
+        
+        // Add user message
+        const userMessage = { role: 'user' as const, content: initialMessage };
+        setMessages(prev => [...prev, userMessage]);
+        
+        // Simulate AI response
+        setIsLoading(true);
+        setTimeout(() => {
+          try {
+            const aiResponse = {
+              role: 'assistant' as const,
+              content: `I've noted your thoughts on "${initialMessage}". Let's explore that further. What specific aspects would you like to develop?`
+            };
+            setMessages(prev => [...prev, aiResponse]);
+            setIsLoading(false);
+          } catch (error) {
+            console.error('Error generating response for initial message:', error);
+            setIsLoading(false);
+          }
+        }, 1000);
+      }
+    };
+    
+    processInitialMessage();
+  }, [initialMessage, initialMessageProcessed]);
 
   // Load attached notes when component mounts
   useEffect(() => {

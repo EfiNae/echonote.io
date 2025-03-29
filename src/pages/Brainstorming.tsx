@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
@@ -14,6 +13,7 @@ import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import EmptyChat from '@/components/brainstorming/EmptyChat';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,18 +125,41 @@ const Brainstorming = () => {
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
         setNewChatInput('');
+        return newChat;
       }
+      return null;
     } catch (error) {
       console.error('Error creating chat:', error);
+      return null;
     } finally {
       setIsCreating(false);
     }
   };
 
-  const handleSendNewMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSendNewMessage = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    
     if (newChatInput.trim() && !isCreating) {
-      await handleCreateChat(newChatInput.trim());
+      try {
+        const initialMessage = newChatInput.trim();
+        setIsCreating(true);
+        
+        // Create a new chat with the message as the title
+        const newChat = await createChat({ 
+          title: initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "") 
+        });
+        
+        // Set this chat as selected
+        if (newChat && newChat.id) {
+          setSelectedChat(newChat.id);
+          setNewChatInput('');
+        }
+        
+        setIsCreating(false);
+      } catch (error) {
+        console.error('Error creating chat:', error);
+        setIsCreating(false);
+      }
     }
   };
 
@@ -327,17 +350,6 @@ const Brainstorming = () => {
                       projects={projects}
                     />
                   ))}
-                  
-                  {/* Button to create new project */}
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="w-full mt-2 text-sm flex items-center justify-center"
-                    onClick={handleCreateProject}
-                  >
-                    <FolderPlus className="h-4 w-4 mr-2" />
-                    New Project
-                  </Button>
                 </div>
               )}
 
@@ -504,41 +516,19 @@ const Brainstorming = () => {
       {/* Chat content area */}
       <div className="flex-1 flex flex-col animate-fade-in" ref={chatContentRef}>
         {selectedChat && currentChat ? (
-          <BrainstormingChat chatId={currentChat.id} title={currentChat.title} />
+          <BrainstormingChat 
+            chatId={currentChat.id} 
+            title={currentChat.title} 
+            initialMessage={newChatInput.trim()}
+          />
         ) : (
-          <div className="flex-1 flex flex-col justify-between">
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center max-w-md">
-                <h3 className="text-2xl font-medium text-gray-800 mb-2">What can I help with?</h3>
-              </div>
-            </div>
-            <div className="p-4 border-t">
-              <form onSubmit={handleSendNewMessage} className="relative">
-                <Textarea
-                  ref={textareaRef}
-                  value={newChatInput}
-                  onChange={(e) => setNewChatInput(e.target.value)}
-                  placeholder="Ask anything..."
-                  className="w-full pr-10 resize-none min-h-[56px] max-h-[200px] py-3 px-4 rounded-lg border border-gray-300 focus:border-primary focus:ring-1 focus:ring-primary"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendNewMessage(e);
-                    }
-                  }}
-                />
-                <Button 
-                  type="submit"
-                  size="icon"
-                  className="absolute right-3 bottom-[13px]"
-                  disabled={!newChatInput.trim() || isCreating}
-                >
-                  <Send className="h-5 w-5" />
-                  <span className="sr-only">Send</span>
-                </Button>
-              </form>
-            </div>
-          </div>
+          <EmptyChat
+            onSendMessage={async (message) => {
+              await handleSendNewMessage();
+              return Promise.resolve();
+            }}
+            isLoading={isCreating}
+          />
         )}
       </div>
     </div>
