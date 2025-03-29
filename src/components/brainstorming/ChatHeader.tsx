@@ -1,0 +1,30 @@
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Paperclip } from "lucide-react";
+
+interface ChatHeaderProps {
+  title: string;
+  onAttachNotes: () => void;
+}
+
+const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
+  return (
+    <div className="px-4 py-3 border-b flex items-center justify-between">
+      <h2 className="text-lg font-medium flex-1">{title}</h2>
+      <div>
+        <Button
+          onClick={onAttachNotes}
+          variant="outline"
+          size="sm"
+          className="flex items-center gap-2"
+        >
+          <Paperclip className="h-4 w-4" />
+          <span>Attach Notes</span>
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default ChatHeader;
