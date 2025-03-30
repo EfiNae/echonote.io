@@ -1,80 +1,89 @@
 
 import { Note } from '@/types/notes';
-import { formatDate } from '@/utils/textFormatting';
-import { Pin } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { MoreVertical } from 'lucide-react';
+import { formatDate } from '@/lib/utils';
+import { isRTL } from '@/utils/rtlDetection';
 
 interface NoteCardProps {
   note: Note;
   onNoteClick: (noteId: string) => void;
-  onPinNote: (noteId: string, isPinned: boolean) => void;
+  onPinNote: (noteId: string, pinned: boolean) => void;
   variant?: 'default' | 'pinned';
 }
 
 const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCardProps) => {
-  const handlePinToggle = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onPinNote(note.id, note.pinned || false);
-  };
-
-  // Extract up to 150 characters from the summary for preview
-  const summaryPreview = note.summary && note.summary.substring(0, 150) + (note.summary.length > 150 ? '...' : '');
-
+  const isPinned = variant === 'pinned';
+  
+  // Strip HTML tags from summary for display in card
+  const cleanSummary = note.summary?.replace(/<\/?[^>]+(>|$)/g, "") || "";
+  
+  // Determine the correct language to display
+  const detectedRTL = isRTL(cleanSummary || note.title || "");
+  // If we detect RTL or the note is marked as RTL, display Hebrew, otherwise use the stored language
+  const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language?.toUpperCase() || "EN");
+  
+  // Determine text alignment based on language
+  const textAlignment = detectedRTL || note.is_rtl ? "text-right" : "text-left";
+  const contentDirection = detectedRTL || note.is_rtl ? "rtl" : "ltr";
+  
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-      className={`rounded-xl overflow-hidden cursor-pointer group transition-all duration-200 
-        ${variant === 'pinned' 
-          ? 'bg-gradient-to-r from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 border border-indigo-100 dark:border-indigo-800/30'
-          : 'bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 hover:border-indigo-200 dark:hover:border-indigo-700 hover:shadow-sm'
-        }`}
+    <div 
+      className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 ${
+        isPinned ? 'h-64' : ''
+      }`}
+      style={!isPinned ? { minHeight: '200px', maxHeight: '280px' } : undefined}
       onClick={() => onNoteClick(note.id)}
+      dir={contentDirection}
     >
-      <div className="p-5">
-        <div className="flex justify-between items-start mb-2">
-          <h3 className="font-medium text-gray-900 dark:text-gray-100 text-lg line-clamp-1">{note.title}</h3>
+      <div className="p-5 flex-1 flex flex-col h-full">
+        <div className="flex justify-between items-start mb-3">
+          <h3 className={`font-semibold text-gray-900 line-clamp-2 ${isPinned ? 'text-lg' : ''} ${textAlignment}`}>
+            {note.title}
+          </h3>
           <button 
-            onClick={handlePinToggle} 
-            className={`p-1 rounded-full transition-colors ${
-              note.pinned 
-                ? 'text-indigo-600 dark:text-indigo-400' 
-                : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
-            }`}
-            title={note.pinned ? "Unpin note" : "Pin note"}
+            className="text-gray-400 hover:text-gray-600 flex-shrink-0 p-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinNote(note.id, note.pinned);
+            }}
           >
-            <Pin size={16} className={note.pinned ? 'fill-indigo-600 dark:fill-indigo-400' : ''} />
+            <MoreVertical size={16} />
           </button>
         </div>
         
-        {/* Fix: Display HTML content properly as plain text */}
-        {summaryPreview && (
-          <div 
-            className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-4"
-            dangerouslySetInnerHTML={{ __html: summaryPreview }}
-          />
-        )}
+        <p className="text-xs text-gray-500 mb-3 flex items-center">
+          <span>{formatDate(note.created_at)}</span>
+          <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
+            {displayLanguage}
+          </span>
+        </p>
         
-        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500 mt-auto">
-          <div className="flex items-center">
-            {/* Use optional chaining for properties that might not exist */}
-            {note.audio_url && (
-              <span className="mr-2">Audio</span>
-            )}
-            {note.created_at && (
-              <span>{formatDate(note.created_at)}</span>
-            )}
-          </div>
-          
-          {note.group_id && (
-            <span className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full text-gray-600 dark:text-gray-400">
-              {note.group_id}
+        <p className={`text-sm text-gray-700 line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
+        
+        {!isPinned && (
+          <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100">
+            <span className="text-xs px-2 py-1 bg-gray-50 text-gray-700 rounded-full">
+              {note.type}
             </span>
-          )}
-        </div>
+            <div className="flex items-center space-x-2">
+              <button 
+                className={`text-gray-300 hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
+                title={note.pinned ? "Unpin note" : "Pin note"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPinNote(note.id, note.pinned);
+                }}
+                aria-label={note.pinned ? "Unpin note" : "Pin note"}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill={note.pinned ? "currentColor" : "none"} xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-    </motion.div>
+    </div>
   );
 };
 

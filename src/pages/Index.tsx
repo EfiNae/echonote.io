@@ -53,6 +53,8 @@ const Index = () => {
 
   // Handle note pin toggle
   const handlePinNote = async (noteId: string, isPinned: boolean) => {
+    console.log("Toggle pin for note:", noteId, isPinned);
+    
     try {
       const { error } = await supabase
         .from('notes')
@@ -84,7 +86,7 @@ const Index = () => {
   }
 
   return (
-    <div className="flex h-screen bg-white dark:bg-gray-950 overflow-hidden">
+    <div className="flex h-screen bg-gray-50 overflow-hidden">
       {/* Main sidebar */}
       <MainSidebar 
         profile={userProfile}
@@ -102,7 +104,7 @@ const Index = () => {
           onSearchChange={setSearchQuery}
         />
         
-        <div className="flex-1 overflow-y-auto px-6 md:px-8 py-6">
+        <div className="flex-1 overflow-y-auto p-6">
           {pinnedNotes.length > 0 && (
             <PinnedNotes 
               notes={pinnedNotes} 

@@ -1,83 +1,50 @@
 
-import { UserProfile } from '@/types/notes';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Search, PlusCircle, Settings } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { ThemeToggle } from '@/components/ThemeToggle';
+import { Search, Plus } from 'lucide-react';
+import type { UserProfile } from '@/types/notes';
 
 interface DashboardHeaderProps {
   profile: UserProfile | null;
-  onCreateNote: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
+  onCreateNote: () => void;
 }
 
-const DashboardHeader = ({ 
-  profile, 
-  onCreateNote, 
-  searchQuery, 
-  onSearchChange 
-}: DashboardHeaderProps) => {
-  const initials = profile?.first_name && profile?.last_name 
-    ? `${profile.first_name[0]}${profile.last_name[0]}`
-    : 'U';
+const formatDate = () => {
+  const now = new Date();
+  const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
+  return now.toLocaleDateString('en-US', options);
+};
 
+const DashboardHeader = ({ profile, searchQuery, onSearchChange, onCreateNote }: DashboardHeaderProps) => {
   return (
-    <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 sticky top-0 z-10">
-      <div className="flex items-center justify-between h-16 px-4 md:px-6 lg:px-8">
-        <div className="flex items-center gap-4 flex-1">
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-white hidden md:block">Dashboard</h1>
-          
-          <div className="relative w-full max-w-md">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500 dark:text-gray-400" />
-            <Input
-              type="search"
-              placeholder="Search notes..."
-              className="w-full pl-8 bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700"
+    <div className="px-8 pt-8 pb-4">
+      <div className="flex justify-between items-center mb-2">
+        <h1 className="text-3xl font-bold text-gray-800">
+          {profile?.user_type === 'student' ? 'Study Notes' : 'Work Notes'}
+        </h1>
+        <div className="flex items-center space-x-2">
+          <div className="relative">
+            <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
+            <input 
+              type="text" 
+              placeholder={profile?.user_type === 'student' ? 'Search study notes...' : 'Search work notes...'} 
+              className="pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all shadow-sm bg-gray-50"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          {/* Add the theme toggle component */}
-          <ThemeToggle />
           
-          <Button 
+          <button 
             onClick={onCreateNote}
-            className="hidden md:flex"
+            className="bg-indigo-600 text-white p-2 rounded-lg flex items-center hover:bg-indigo-700 transition-all shadow-sm"
           >
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Create Note
-          </Button>
-          
-          <Button
-            onClick={onCreateNote} 
-            size="icon"
-            className="md:hidden"
-          >
-            <PlusCircle className="h-5 w-5" />
-            <span className="sr-only">Create Note</span>
-          </Button>
-
-          <Link to="/settings">
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <Settings className="h-5 w-5 text-gray-600 dark:text-gray-300" />
-              <span className="sr-only">Settings</span>
-            </Button>
-          </Link>
-          
-          <Link to="/settings">
-            <Avatar className="h-8 w-8">
-              {/* Since there's no avatar_url in the UserProfile type, we'll only use the fallback */}
-              <AvatarFallback className="bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300">{initials}</AvatarFallback>
-            </Avatar>
-          </Link>
+            <Plus size={20} />
+          </button>
         </div>
       </div>
+      <p className="text-md text-gray-500">
+        {formatDate()}
+      </p>
     </div>
   );
 };

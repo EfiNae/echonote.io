@@ -38,7 +38,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <div className={`font-semibold text-4xl text-foreground ${className}`}>
+    <div className={`font-bold text-4xl text-foreground mb-1 ${className}`}>
       <div
         ref={titleRef}
         contentEditable={true}

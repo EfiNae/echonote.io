@@ -46,12 +46,12 @@ const NoteDialogContent = ({
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
-      <div className="mb-0">
+      <div className="mb-1">
         <EditableTitle 
           initialTitle={note.title}
           isRTL={isRTL}
           onChange={onTitleChange}
-          className={`${isRTL ? 'text-right' : 'text-left'} text-2xl md:text-4xl mb-0 pb-0`}
+          className={isRTL ? 'text-right' : 'text-left'}
         />
       </div>
       
@@ -63,7 +63,7 @@ const NoteDialogContent = ({
         />
       )}
       
-      <div className="mt-0">
+      <div className="mt-0.5">
         <SummaryDisplay 
           summary={note.summary || ''} 
           isRTL={isRTL}
