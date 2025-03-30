@@ -1,5 +1,6 @@
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { debounce } from "lodash";
 
 interface EditableContentProps {
   initialContent: string;
@@ -29,13 +30,25 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
     }
   }, [initialContent, isRTL]);
   
+  // Debounced content change function - only triggers save after user stops typing
+  const debouncedContentChange = useCallback(
+    debounce((content: string) => {
+      if (onChange) {
+        onChange(content);
+      }
+    }, 1000), // 1 second debounce delay
+    [onChange]
+  );
+  
   const handleContentChange = () => {
-    if (contentRef.current && onChange) {
+    if (contentRef.current) {
       // Clean the content to remove any unnecessary wrapper divs
       // but preserve actual formatting (bold, italic, etc.)
       let content = contentRef.current.innerHTML;
       content = cleanContentForSaving(content);
-      onChange(content);
+      
+      // Call the debounced function instead of direct onChange
+      debouncedContentChange(content);
     }
   };
 
@@ -45,6 +58,13 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
     tempDiv.innerHTML = html;
     return tempDiv.innerHTML;
   };
+
+  // Clean up the debounce function on unmount
+  useEffect(() => {
+    return () => {
+      debouncedContentChange.cancel();
+    };
+  }, [debouncedContentChange]);
 
   const langAttribute = isRTL ? 'he' : 'en';
 

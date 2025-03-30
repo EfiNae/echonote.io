@@ -9,6 +9,7 @@ import { updateNote } from '@/services/noteService';
 
 export function useNoteDialog() {
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
   
@@ -136,21 +137,19 @@ export function useNoteDialog() {
   };
 
   const handleContentChange = async (noteId: string, content: string) => {
-    if (!noteId || content === undefined) {
-      toast({
-        variant: "destructive",
-        title: "Update failed",
-        description: "Missing note ID or content",
-      });
+    if (!noteId || content === undefined || isSaving) {
       return;
     }
     
     try {
+      setIsSaving(true);
       const contentHasRTL = isRTL(content);
       await updateNote(noteId, { 
         summary: content,
         is_rtl: contentHasRTL
       });
+      
+      // Only show toast when saving is complete
       toast({
         title: "Content updated",
         description: "Note content has been updated",
@@ -162,6 +161,8 @@ export function useNoteDialog() {
         title: "Update failed",
         description: "Could not update note content",
       });
+    } finally {
+      setIsSaving(false);
     }
   };
   
@@ -169,6 +170,7 @@ export function useNoteDialog() {
 
   return {
     isExpanded,
+    isSaving,
     handlePlayAudio,
     handleCopyContent,
     handleShareNote,

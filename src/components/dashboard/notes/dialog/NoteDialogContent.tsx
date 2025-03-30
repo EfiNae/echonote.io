@@ -2,6 +2,8 @@
 import { Note } from '@/types/notes';
 import SummaryDisplay from '../SummaryDisplay';
 import NoteDialogFooter from './NoteDialogFooter';
+import { useCallback, useState } from 'react';
+import { debounce } from 'lodash';
 
 interface NoteDialogContentProps {
   note: Note;
@@ -18,6 +20,16 @@ const NoteDialogContent = ({
   onPlayAudio,
   onContentChange
 }: NoteDialogContentProps) => {
+  // Track if we're currently editing to prevent unnecessary saves
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // Wrap content change in useCallback to maintain reference stability
+  const handleContentChange = useCallback((content: string) => {
+    onContentChange(content);
+    // Indicate successful save
+    setIsEditing(false);
+  }, [onContentChange]);
+
   return (
     <div 
       className={`flex-1 overflow-y-auto p-6`}
@@ -33,7 +45,7 @@ const NoteDialogContent = ({
       <SummaryDisplay 
         summary={note.summary || ''} 
         isRTL={isRTL}
-        onChange={onContentChange}
+        onChange={handleContentChange}
       />
     </div>
   );
