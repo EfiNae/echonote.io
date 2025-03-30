@@ -29,59 +29,68 @@ const NoteDialogHeader = ({
   onTitleChange
 }: NoteDialogHeaderProps) => {
   return (
-    <div className="border-b border-gray-200 p-4 flex flex-col">
+    <div className="border-b border-border/50 p-4 flex flex-col bg-background/95 backdrop-blur-sm">
       <div className={`flex items-center justify-between ${isRTL ? 'flex-row-reverse' : ''}`}>
         <div className={`flex items-center space-x-2 ${isRTL ? 'space-x-reverse' : ''}`}>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onPin}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-muted-foreground hover:text-foreground rounded-full h-8 w-8"
+            title="Pin note"
           >
-            <Pin size={18} />
+            <Pin size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onShare}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-muted-foreground hover:text-foreground rounded-full h-8 w-8"
+            title="Share note"
           >
-            <Share size={18} />
+            <Share size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onCopy}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-muted-foreground hover:text-foreground rounded-full h-8 w-8"
+            title="Copy note"
           >
-            <Copy size={18} />
+            <Copy size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
           </Button>
         </div>
         
         <div className={`flex items-center space-x-2 ${isRTL ? 'space-x-reverse' : ''}`}>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onToggleExpand}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-muted-foreground hover:text-foreground rounded-full h-8 w-8"
+            title={isExpanded ? "Minimize" : "Maximize"}
           >
-            {isExpanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+            {isExpanded ? 
+              <Minimize2 size={16} className="opacity-75 hover:opacity-100 transition-opacity" /> : 
+              <Maximize2 size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
+            }
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onDelete}
-            className="text-red-500 hover:text-red-700"
+            className="text-destructive/70 hover:text-destructive rounded-full h-8 w-8"
+            title="Delete note"
           >
-            <Trash2 size={18} />
+            <Trash2 size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
           </Button>
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onClose}
-            className="text-gray-500 hover:text-gray-700"
+            className="text-muted-foreground hover:text-foreground rounded-full h-8 w-8"
+            title="Close"
           >
-            <X size={18} />
+            <X size={16} className="opacity-75 hover:opacity-100 transition-opacity" />
           </Button>
         </div>
       </div>

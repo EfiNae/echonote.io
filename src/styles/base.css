@@ -53,4 +53,171 @@
   .text-balance {
     text-wrap: balance;
   }
+  
+  .glass-effect {
+    @apply backdrop-blur-sm bg-white/90 border border-white/20;
+  }
+  
+  .animate-collapsible-down {
+    animation: collapsibleDown 0.2s ease-out;
+  }
+  
+  .animate-collapsible-up {
+    animation: collapsibleUp 0.2s ease-out;
+  }
+}
+
+@keyframes collapsibleDown {
+  from { 
+    height: 0;
+    opacity: 0;
+  }
+  to { 
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsibleUp {
+  from { 
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to { 
+    height: 0;
+    opacity: 0;
+  }
+}
+
+/* RTL Support Styles */
+.rtl-summary {
+  direction: rtl;
+  text-align: right;
+}
+
+/* Improved bullet point styling and spacing for RTL */
+.rtl-summary ul, 
+.rtl-summary ol,
+[dir="rtl"] ul, 
+[dir="rtl"] ol {
+  padding-right: 2rem;
+  padding-left: 0;
+  margin-right: 0;
+  list-style-position: outside;
+  list-style-type: disc;
+}
+
+/* Consistent heading alignment for RTL */
+.rtl-summary h1,
+.rtl-summary h2,
+.rtl-summary h3,
+.rtl-summary h4,
+.rtl-summary h5,
+.rtl-summary h6,
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4,
+[dir="rtl"] h5,
+[dir="rtl"] h6 {
+  text-align: right;
+}
+
+/* Make sure list items display bullets properly in RTL mode */
+.rtl-summary li,
+[dir="rtl"] li {
+  text-align: right;
+  display: list-item;
+  margin-bottom: 0.75rem;
+  direction: rtl;
+}
+
+/* Super specific selectors to override Tailwind defaults */
+[dir="rtl"] .text-left, 
+.rtl-summary .text-left {
+  text-align: right !important;
+}
+
+[dir="rtl"] .ml-2,
+.rtl-summary .ml-2 {
+  margin-left: 0 !important;
+  margin-right: 0.5rem !important;
+}
+
+[dir="rtl"] .mr-2,
+.rtl-summary .mr-2 {
+  margin-right: 0 !important;
+  margin-left: 0.5rem !important;
+}
+
+/* Fix for editing at the end of RTL text */
+.editable-rtl {
+  unicode-bidi: plaintext;
+}
+
+/* Title placeholder styling */
+[contenteditable="true"][data-placeholder]:empty:before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  font-style: italic;
+}
+
+/* Title editing specific styles */
+.title-editable {
+  /* Let browser handle direction automatically */
+  unicode-bidi: plaintext;
+  min-height: 1.5em;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
+}
+
+/* Ensure elements with dir="auto" use native browser direction logic */
+[dir="auto"] {
+  unicode-bidi: plaintext;
+}
+
+/* Specific RTL bullet point styling */
+.rtl-bullet-point {
+  display: list-item !important;
+  list-style-position: inside !important;
+  list-style-type: disc !important;
+}
+
+/* RTL-specific container tweaks for better alignment */
+.rtl-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+}
+
+/* Strong force RTL for stubborn elements */
+.force-rtl {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: bidi-override;
+}
+
+/* Enhanced Animations for Dialog Content */
+.dialog-content-enter {
+  opacity: 0;
+  transform: scale(0.95);
+}
+
+.dialog-content-enter-active {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 250ms, transform 250ms;
+}
+
+.dialog-content-exit {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.dialog-content-exit-active {
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 250ms, transform 250ms;
 }

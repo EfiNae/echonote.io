@@ -42,13 +42,13 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
   };
 
   return (
-    <Card className="bg-white relative">
-      <div className="absolute top-2 right-2 z-10">
+    <Card className="bg-background/95 shadow-md relative border border-border/50 animate-fade-in">
+      <div className="absolute top-3 right-3 z-10">
         <Button
           variant="ghost"
           size="sm"
           onClick={handleCopyTranscript}
-          className="text-gray-500 hover:text-gray-700"
+          className="text-muted-foreground hover:text-foreground transition-colors rounded-full h-8 w-8 p-0"
           title="Copy full transcript"
         >
           <Copy size={16} />
@@ -56,16 +56,18 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
       </div>
       
       <div 
-        className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
+        className={`p-5 ${isRTL ? 'rtl-summary' : ''}`}
         dir={isRTL ? 'rtl' : 'ltr'}
         lang={isRTL ? 'he' : 'en'}
       >
-        <ScrollArea className="max-h-[300px]" type="always">
-          {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
-            <p key={index} className={`mb-4 text-gray-700 leading-relaxed last:mb-1 ${isRTL ? 'text-right' : 'text-left'}`}>
-              {paragraph}
-            </p>
-          ))}
+        <ScrollArea className="max-h-[350px] pr-4" type="auto">
+          <div className="pb-2">
+            {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
+              <p key={index} className={`mb-4 text-foreground/90 leading-relaxed last:mb-1 ${isRTL ? 'text-right' : 'text-left'}`}>
+                {paragraph}
+              </p>
+            ))}
+          </div>
         </ScrollArea>
         
         {hasMoreContent && (

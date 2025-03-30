@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import EditableContent from './EditableContent';
 import { isSummaryTruncated } from '@/utils/summaryProcessing';
 
@@ -38,13 +38,6 @@ const SummaryDisplay = ({
     const shouldBeRTL = summaryHasRTL || initialIsRTL;
     
     setIsRTL(shouldBeRTL);
-    
-    // Log RTL detection info
-    console.log(`RTL detection for summary: ${shouldBeRTL}`, {
-      summaryHasRTL,
-      initialIsRTL,
-      finalDecision: shouldBeRTL
-    });
     
     // Update formatted summary when RTL status changes
     setFormattedSummary(formatSummary(summary || '', shouldBeRTL));
@@ -99,14 +92,14 @@ const SummaryDisplay = ({
     <div className="h-full flex flex-col">
       {/* Always keep the summary title in the correct direction regardless of content */}
       <div className="mb-4 text-left">
-        <h4 className="text-sm font-medium text-gray-700">
+        <h4 className="text-sm font-medium text-foreground/70 tracking-wide uppercase">
           EchoNote Summary
         </h4>
       </div>
       
       {/* Show UI warning only when needed, don't inject into content */}
       {summaryMayBeIncomplete && (
-        <Alert variant="destructive" className="mb-4">
+        <Alert variant="destructive" className="mb-4 animate-fade-in">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
             Summary may be incomplete. Please check for any missing content.
@@ -114,9 +107,9 @@ const SummaryDisplay = ({
         </Alert>
       )}
       
-      <Card className={`w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm ${isRTL ? 'rtl-container' : ''}`}>
+      <Card className={`w-full flex-1 bg-background rounded-xl border-border/50 shadow-md transition-all hover:shadow-lg ${isRTL ? 'rtl-container' : ''}`}>
         <div 
-          className={`p-6 h-full ${isRTL ? 'rtl-summary' : ''}`}
+          className={`p-5 h-full ${isRTL ? 'rtl-summary' : ''}`}
           dir={isRTL ? "rtl" : "ltr"}
           lang={langAttribute}
         >

@@ -38,12 +38,12 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <div className={`font-semibold text-xl text-gray-800 ${className}`}>
+    <div className={`font-semibold text-xl text-foreground ${className}`}>
       <div
         ref={titleRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className="outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full min-h-[1.5em] title-editable"
+        className="outline-none focus:ring-1 focus:ring-primary/20 focus:bg-background/50 px-2 py-1 rounded-md w-full min-h-[1.5em] title-editable transition-colors"
         dir="auto"
         onInput={handleInput}
         onBlur={handleInput}

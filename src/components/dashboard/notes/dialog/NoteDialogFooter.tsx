@@ -1,7 +1,8 @@
 
 import { Note } from '@/types/notes';
 import { PlayCircle } from 'lucide-react';
-import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 interface NoteDialogFooterProps {
   note: Note;
@@ -11,22 +12,23 @@ interface NoteDialogFooterProps {
 
 const NoteDialogFooter = ({ note, isRTL, onPlayAudio }: NoteDialogFooterProps) => {
   return (
-    <div className={`flex mb-6 ${isRTL ? 'justify-end flex-row-reverse' : 'justify-start'}`}>
+    <div className={`flex mb-5 ${isRTL ? 'justify-end flex-row-reverse' : 'justify-start'}`}>
       <div className={`flex items-center ${isRTL ? 'space-x-reverse space-x-3' : 'space-x-3'}`}>
         {note.audio_url && (
-          <button 
+          <Button 
             onClick={onPlayAudio}
-            className="flex items-center text-xs text-gray-700 bg-gray-100 rounded-full px-3 py-1 hover:bg-gray-200 transition-colors"
+            variant="outline"
+            size="sm"
+            className="flex items-center text-xs gap-1.5 h-8 bg-background/80 hover:bg-background/95 transition-colors rounded-full pl-2 pr-3 border-border/50"
           >
-            <PlayCircle size={14} className={isRTL ? 'ml-1.5' : 'mr-1.5'} />
-            <span>Play Recording</span>
-          </button>
+            <PlayCircle size={15} className="text-primary" />
+            <span className="font-medium">Play Recording</span>
+          </Button>
         )}
-        <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0">
+        <Badge variant="outline" className="text-xs py-1 px-3 font-normal bg-background/60 border-border/50 rounded-full">
           {note.created_at && new Date(note.created_at).toLocaleDateString()}
-          {/* Always force HE language tag for RTL content */}
           {isRTL ? ' • HE' : note.language && ` • ${note.language.toUpperCase()}`}
-        </Card>
+        </Badge>
       </div>
     </div>
   );
