@@ -44,26 +44,29 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           </div>
           
           <h1 
-            className={`text-2xl font-bold text-gray-800 mb-6 ${isRTL ? 'text-right' : 'text-left'}`}
+            className={`text-2xl font-bold text-gray-800 mb-4 ${isRTL ? 'text-right' : 'text-left'}`}
             dir="auto" /* Use auto detection for title as well */
             style={{ textAlign: isRTL ? 'right' : 'left' }}
           >
             {note.title}
           </h1>
           
-          <div className="mb-6">
-            <NoteMetadata 
-              date={note.created_at ? new Date(note.created_at).toLocaleDateString() : 'Unknown date'}
-              language={note.language}
-              isRTL={isRTL}
-              hasAudio={!!note.audio_url}
-              onPlayAudio={onPlayAudio}
-            />
-          </div>
+          {note.audio_url && (
+            <div className="mb-4">
+              <NoteMetadata 
+                date={note.created_at ? new Date(note.created_at).toLocaleDateString() : 'Unknown date'}
+                language={note.language}
+                isRTL={isRTL}
+                hasAudio={!!note.audio_url}
+                onPlayAudio={onPlayAudio}
+              />
+            </div>
+          )}
           
           <SummaryDisplay 
             summary={note.summary || ''} 
             isRTL={isRTL} 
+            showHeader={false}
           />
         </div>
       </div>
