@@ -95,7 +95,7 @@ const SummaryDisplay = ({
     <div className="h-full flex flex-col">
       {/* Optional header - only shown when showHeader is true */}
       {showHeader && (
-        <div className="mb-4 text-left">
+        <div className="mb-2 text-left">
           <h4 className="text-sm font-medium text-foreground/70 tracking-wide uppercase">
             EchoNote Summary
           </h4>
@@ -104,7 +104,7 @@ const SummaryDisplay = ({
       
       {/* Show UI warning only when needed, don't inject into content */}
       {summaryMayBeIncomplete && (
-        <Alert variant="destructive" className="mb-4 animate-fade-in">
+        <Alert variant="destructive" className="mb-2 animate-fade-in">
           <AlertTriangle className="h-4 w-4" />
           <AlertDescription>
             Summary may be incomplete. Please check for any missing content.
@@ -114,7 +114,7 @@ const SummaryDisplay = ({
       
       <Card className={`w-full flex-1 bg-background rounded-xl border-border/50 shadow-md transition-all hover:shadow-lg ${isRTL ? 'rtl-container' : ''}`}>
         <div 
-          className={`p-5 h-full ${isRTL ? 'rtl-summary' : ''}`}
+          className={`p-4 h-full ${isRTL ? 'rtl-summary' : ''}`}
           dir={isRTL ? "rtl" : "ltr"}
           lang={langAttribute}
         >

@@ -39,7 +39,7 @@ const NoteDialogContent = ({
 
   return (
     <div 
-      className="flex-1 overflow-y-auto p-4 bg-background/95"
+      className="flex-1 overflow-y-auto p-4 pt-1 bg-background/95"
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >

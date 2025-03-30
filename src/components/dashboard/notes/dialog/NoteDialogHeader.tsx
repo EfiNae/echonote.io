@@ -29,7 +29,7 @@ const NoteDialogHeader = ({
   onTitleChange
 }: NoteDialogHeaderProps) => {
   return (
-    <div className="border-b border-border/50 p-4 pb-3 flex flex-col bg-background/95 backdrop-blur-sm">
+    <div className="border-b border-border/50 p-4 pb-2 flex flex-col bg-background/95 backdrop-blur-sm">
       <div className={`flex items-center justify-between ${isRTL ? 'flex-row-reverse' : ''}`}>
         <div className={`flex items-center space-x-2 ${isRTL ? 'space-x-reverse' : ''}`}>
           <Button
@@ -95,7 +95,7 @@ const NoteDialogHeader = ({
         </div>
       </div>
       
-      <div className="mt-2 px-2 mb-1">
+      <div className="mt-1 px-2 mb-0">
         <EditableTitle
           initialTitle={title}
           isRTL={isRTL}
