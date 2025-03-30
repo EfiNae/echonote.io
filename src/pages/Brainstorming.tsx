@@ -1,141 +1,235 @@
 
 import { useState, useEffect } from 'react';
+import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
+import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
+import { useProjects } from "@/hooks/useProjects";
+import { supabase } from "@/integrations/supabase/client";
+import { useProfile } from '@/hooks/useProfile';
+import { useGroups } from '@/hooks/useGroups';
+import EmptyChat from '@/components/brainstorming/EmptyChat';
+import { useBrainstormingState } from '@/hooks/useBrainstormingState';
+import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
+import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import { useNavigate } from 'react-router-dom';
-import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
-import LoadingSpinner from '@/components/shared/LoadingSpinner';
-import BrainStormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
-import { BrainstormingChat } from '@/components/brainstorming/BrainstormingChat';
-import { useProjects } from '@/hooks/useProjects';
-import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import MainSidebar from '@/components/dashboard/MainSidebar';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
-  const { session, profile, loading: authLoading } = useSupabaseAuth();
-  const { projects, isLoading: projectsLoading, createProject, updateProject, deleteProject } = useProjects();
+  const { data: profile } = useProfile();
+  const { data: groups = [] } = useGroups();
   const { 
     chats, 
-    isLoading: chatsLoading, 
-    createChat,
+    isLoading: isChatsLoading, 
+    createChat, 
+    deleteChat, 
     updateChat,
     moveToProject,
-    deleteChat
+    isDeleting 
   } = useBrainstormingChats();
+  const { 
+    projects, 
+    isLoading: isProjectsLoading,
+    createProject,
+    updateProject,
+    deleteProject
+  } = useProjects();
   
-  // Local state for UI
-  const [selectedChat, setSelectedChat] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set());
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [selectedGroup, setSelectedGroup] = useState('all');
+
+  // Get state from custom hook
+  const {
+    selectedChat,
+    setSelectedChat,
+    searchQuery,
+    setSearchQuery,
+    expandedProjects,
+    projectToRename,
+    setProjectToRename,
+    newTitle,
+    setNewTitle,
+    projectToDelete,
+    setProjectToDelete,
+    chatToRename,
+    setChatToRename,
+    chatToDelete,
+    setChatToDelete,
+    chatContentRef,
+    newChatInput,
+    setNewChatInput,
+    initialChatMessage,
+    isCreating,
+    handleCreateChat,
+    handleSendNewMessage,
+    toggleProjectExpanded,
+    handleSelectChat
+  } = useBrainstormingState(chats, projects, createChat);
 
   useEffect(() => {
-    if (session && profile && !profile.onboarding_completed) {
-      console.log("Brainstorming: Redirecting to onboarding");
-      navigate('/onboarding');
-    }
-  }, [session, profile, navigate]);
-
-  useEffect(() => {
-    // Initialize expanded projects when projects are loaded
-    if (projects && projects.length > 0) {
-      setExpandedProjects(new Set(projects.map(p => p.id)));
-    }
-  }, [projects]);
-
-  // Handle project expansion toggle
-  const toggleProjectExpanded = (projectId: string, event: React.MouseEvent) => {
-    event.stopPropagation();
-    setExpandedProjects(prev => {
-      const newSet = new Set(prev);
-      if (newSet.has(projectId)) {
-        newSet.delete(projectId);
+    const checkAuth = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        navigate("/auth");
       } else {
-        newSet.add(projectId);
+        setIsAuthenticated(true);
       }
-      return newSet;
-    });
-  };
+      setAuthChecking(false);
+    };
+    
+    checkAuth();
+  }, [navigate]);
 
-  // Handle chat selection
-  const handleSelectChat = (chatId: string) => {
-    setSelectedChat(chatId);
-  };
-
-  // Handle chat creation
-  const handleCreateChat = async () => {
-    try {
-      const newChat = await createChat({ title: "New Brainstorm" });
-      if (newChat) {
-        setSelectedChat(newChat.id);
-      }
-    } catch (error) {
-      console.error("Failed to create chat:", error);
-    }
-  };
-
-  // Handle project creation
   const handleCreateProject = async () => {
     try {
       await createProject("New Project");
     } catch (error) {
-      console.error("Failed to create project:", error);
+      console.error('Error creating project:', error);
     }
   };
 
-  // Find selected chat object
-  const selectedChatObject = chats.find(chat => chat.id === selectedChat);
+  const handleRenameProject = (id: string, title: string) => {
+    setProjectToRename({ id, title });
+    setNewTitle(title);
+  };
 
-  if (authLoading || projectsLoading || chatsLoading) {
-    return <LoadingSpinner message="Loading brainstorming..." />;
+  const confirmRenameProject = () => {
+    if (projectToRename && newTitle.trim()) {
+      updateProject({ id: projectToRename.id, updates: { title: newTitle.trim() } });
+      setProjectToRename(null);
+    }
+  };
+
+  const handleRenameChat = (id: string, title: string) => {
+    setChatToRename({ id, title });
+    setNewTitle(title);
+  };
+
+  const confirmRenameChat = () => {
+    if (chatToRename && newTitle.trim()) {
+      updateChat({ id: chatToRename.id, updates: { title: newTitle.trim() } });
+      setChatToRename(null);
+    }
+  };
+
+  const handleDeleteProject = (id: string) => {
+    setProjectToDelete(id);
+  };
+
+  const confirmDeleteProject = () => {
+    if (projectToDelete) {
+      deleteProject(projectToDelete);
+      setProjectToDelete(null);
+    }
+  };
+
+  const handleDeleteChat = (id: string) => {
+    setChatToDelete(id);
+  };
+
+  const confirmDeleteChat = async () => {
+    if (chatToDelete) {
+      if (selectedChat === chatToDelete) {
+        setSelectedChat(null);
+      }
+      try {
+        await deleteChat(chatToDelete);
+        setChatToDelete(null);
+      } catch (error) {
+        console.error('Error deleting chat:', error);
+      }
+    }
+  };
+
+  const handleMoveChat = (chatId: string, projectId: string | null) => {
+    moveToProject({ chatId, projectId });
+  };
+
+  // Find selected chat
+  const currentChat = chats.find(chat => chat.id === selectedChat);
+
+  // Show loading state while checking authentication
+  if (authChecking) {
+    return <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+    </div>;
   }
 
+  const isLoading = isChatsLoading || isProjectsLoading;
+
+  // Authenticated users will see the brainstorming interface
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
-      {/* Sidebar wrapped with SidebarProvider */}
-      <SidebarProvider>
-        <BrainStormingSidebar
-          projects={projects}
-          chats={chats}
-          isLoading={projectsLoading || chatsLoading}
-          selectedChat={selectedChat}
-          searchQuery={searchQuery}
-          setSearchQuery={setSearchQuery}
-          expandedProjects={expandedProjects}
-          toggleProjectExpanded={toggleProjectExpanded}
-          handleCreateChat={handleCreateChat}
-          handleCreateProject={handleCreateProject}
-          handleSelectChat={(chat) => setSelectedChat(chat.id)}
-          handleRenameProject={(id, title) => updateProject({ id, updates: { title } })}
-          handleDeleteProject={(id) => deleteProject(id)}
-          handleRenameChat={(id, title) => updateChat({ id, updates: { title } })}
-          handleDeleteChat={(id) => deleteChat(id)}
-          handleMoveChat={(chatId, projectId) => moveToProject({ chatId, projectId })}
-          isCreating={false}
-        />
-      </SidebarProvider>
+      {/* Main EchoNote Sidebar */}
+      <MainSidebar 
+        profile={profile} 
+        selectedGroup={selectedGroup}
+        groups={groups}
+        setSelectedGroup={setSelectedGroup}
+      />
       
-      {/* Chat area */}
-      <div className="flex-1 flex flex-col overflow-hidden">
-        {selectedChat && selectedChatObject ? (
-          <BrainstormingChat
-            chatId={selectedChatObject.id}
-            title={selectedChatObject.title}
-            noteIds={selectedChatObject.note_ids || []}
+      {/* Brainstorming sidebar component */}
+      <BrainstormingSidebar
+        projects={projects}
+        chats={chats}
+        isLoading={isLoading}
+        selectedChat={selectedChat}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        expandedProjects={expandedProjects}
+        toggleProjectExpanded={toggleProjectExpanded}
+        handleCreateChat={() => handleCreateChat()}
+        handleCreateProject={handleCreateProject}
+        handleSelectChat={handleSelectChat}
+        handleRenameProject={handleRenameProject}
+        handleDeleteProject={handleDeleteProject}
+        handleRenameChat={handleRenameChat}
+        handleDeleteChat={handleDeleteChat}
+        handleMoveChat={handleMoveChat}
+        isCreating={isCreating}
+      />
+      
+      {/* Chat content area */}
+      <div className="flex-1 flex flex-col animate-fade-in" ref={chatContentRef}>
+        {selectedChat && currentChat ? (
+          <BrainstormingChat 
+            chatId={currentChat.id} 
+            title={currentChat.title} 
+            initialMessage={initialChatMessage}
+            noteIds={currentChat.note_ids}
           />
         ) : (
-          <div className="flex-1 flex items-center justify-center bg-white">
-            <div className="text-center">
-              <h3 className="text-lg font-medium text-gray-700">No chat selected</h3>
-              <p className="mt-1 text-sm text-gray-500">Select a chat from the sidebar or create a new one</p>
-              <button
-                onClick={handleCreateChat}
-                className="mt-4 px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
-              >
-                Create new brainstorm
-              </button>
-            </div>
-          </div>
+          <EmptyChat
+            onSendMessage={async (message) => {
+              await handleSendNewMessage(message);
+            }}
+            isLoading={isCreating}
+            setInputValue={setNewChatInput}
+            inputValue={newChatInput}
+          />
         )}
       </div>
+
+      {/* All dialogs */}
+      <BrainstormingDialogs
+        projectToRename={projectToRename}
+        setProjectToRename={setProjectToRename}
+        newTitle={newTitle}
+        setNewTitle={setNewTitle}
+        confirmRenameProject={confirmRenameProject}
+        
+        chatToRename={chatToRename}
+        setChatToRename={setChatToRename}
+        confirmRenameChat={confirmRenameChat}
+        
+        projectToDelete={projectToDelete}
+        setProjectToDelete={setProjectToDelete}
+        confirmDeleteProject={confirmDeleteProject}
+        
+        chatToDelete={chatToDelete}
+        setChatToDelete={setChatToDelete}
+        confirmDeleteChat={confirmDeleteChat}
+      />
     </div>
   );
 };

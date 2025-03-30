@@ -8,7 +8,6 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
-  const [isPinning, setIsPinning] = useState(false);
   
   // Open delete confirmation dialog
   const openDeleteConfirmation = () => {
@@ -35,7 +34,7 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
       
       toast({
         title: "Note deleted",
-        description: `"${note.title}" has been successfully removed`,
+        description: "Note has been deleted successfully",
       });
       
       closeDeleteConfirmation();
@@ -45,7 +44,7 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
       toast({
         variant: "destructive",
         title: "Delete failed",
-        description: "There was an error deleting this note. Please try again.",
+        description: "Failed to delete note",
       });
     } finally {
       setIsDeleting(false);
@@ -56,40 +55,32 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
   const handlePinNote = async () => {
     if (!note) return;
     
-    setIsPinning(true);
     try {
-      const newPinnedStatus = !note.pinned;
-      
       const { error } = await supabase
         .from('notes')
-        .update({ pinned: newPinnedStatus })
+        .update({ pinned: !note.pinned })
         .eq('id', note.id);
         
       if (error) throw error;
       
-      setNote({ ...note, pinned: newPinnedStatus });
+      setNote({ ...note, pinned: !note.pinned });
       
       toast({
-        title: newPinnedStatus ? "Note pinned" : "Note unpinned",
-        description: newPinnedStatus 
-          ? "Note has been pinned to the top of your dashboard" 
-          : "Note has been unpinned",
+        title: note.pinned ? "Note unpinned" : "Note pinned",
+        description: note.pinned ? "Note has been unpinned" : "Note has been pinned",
       });
     } catch (error) {
       console.error('Error toggling pin status:', error);
       toast({
         variant: "destructive",
         title: "Update failed",
-        description: "Failed to update pin status. Please try again.",
+        description: "Failed to update pin status",
       });
-    } finally {
-      setIsPinning(false);
     }
   };
 
   return {
     isDeleting,
-    isPinning,
     showDeleteConfirmation,
     handleDeleteNote,
     handlePinNote,

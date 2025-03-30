@@ -17,9 +17,9 @@ const formatDate = () => {
 
 const DashboardHeader = ({ profile, searchQuery, onSearchChange, onCreateNote }: DashboardHeaderProps) => {
   return (
-    <div className="px-6 pt-6 pb-4 border-b border-gray-200 bg-white">
+    <div className="px-8 pt-8 pb-4">
       <div className="flex justify-between items-center mb-2">
-        <h1 className="text-2xl font-bold text-gray-800">
+        <h1 className="text-3xl font-bold text-gray-800">
           {profile?.user_type === 'student' ? 'Study Notes' : 'Work Notes'}
         </h1>
         <div className="flex items-center space-x-2">
