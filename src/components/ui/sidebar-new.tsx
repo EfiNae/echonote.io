@@ -1,3 +1,4 @@
+
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import React, { useState, createContext, useContext } from "react";
@@ -88,12 +89,13 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        "h-full px-4 py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 w-[300px] flex-shrink-0",
+        "h-full px-3 py-5 hidden md:flex md:flex-col bg-white dark:bg-gray-900 border-r border-gray-100 dark:border-gray-800 w-[270px] flex-shrink-0",
         className
       )}
       animate={{
-        width: animate ? (open ? "300px" : "60px") : "300px",
+        width: animate ? (open ? "270px" : "70px") : "270px",
       }}
+      transition={{ duration: 0.2 }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       {...props}
@@ -113,13 +115,17 @@ export const MobileSidebar = ({
     <>
       <div
         className={cn(
-          "h-10 px-4 py-4 flex flex-row md:hidden items-center justify-between bg-neutral-100 dark:bg-neutral-800 w-full"
+          "h-12 px-4 py-3 flex flex-row md:hidden items-center justify-between bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 w-full"
         )}
         {...props}
       >
-        <div className="flex justify-end z-20 w-full">
+        <div className="flex items-center">
+          <LogoIcon />
+          <span className="ml-2 font-medium text-gray-900 dark:text-gray-100">EchoNote</span>
+        </div>
+        <div className="flex justify-end z-20">
           <Menu
-            className="text-neutral-800 dark:text-neutral-200 cursor-pointer"
+            className="text-gray-800 dark:text-gray-200 cursor-pointer"
             onClick={() => setOpen(!open)}
           />
         </div>
@@ -134,12 +140,12 @@ export const MobileSidebar = ({
                 ease: "easeInOut",
               }}
               className={cn(
-                "fixed h-full w-full inset-0 bg-white dark:bg-neutral-900 p-10 z-[100] flex flex-col justify-between",
+                "fixed h-full w-full inset-0 bg-white dark:bg-gray-900 p-6 z-[100] flex flex-col justify-between",
                 className
               )}
             >
               <div
-                className="absolute right-10 top-10 z-50 text-neutral-800 dark:text-neutral-200 cursor-pointer"
+                className="absolute right-6 top-6 z-50 text-gray-800 dark:text-gray-200 cursor-pointer"
                 onClick={() => setOpen(!open)}
               >
                 <X />
@@ -168,15 +174,15 @@ export const SidebarLink = ({
     <Link
       to={link.href}
       className={cn(
-        "flex items-center justify-start gap-2 group/sidebar py-2 px-2 rounded-md",
-        isActive ? "bg-indigo-50 text-indigo-600" : "hover:bg-gray-100",
+        "flex items-center justify-start gap-3 group/sidebar py-2 px-3 rounded-md transition-all",
+        isActive ? "bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400" : "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300",
         !open ? "justify-center" : "",
         className
       )}
       title={!open ? link.label : undefined}
       {...props}
     >
-      <div className={`${isActive ? "text-indigo-600" : "text-neutral-700"}`}>
+      <div className={`${isActive ? "text-indigo-600 dark:text-indigo-400" : ""}`}>
         {link.icon}
       </div>
       {open && (
@@ -186,8 +192,8 @@ export const SidebarLink = ({
             opacity: animate ? (open ? 1 : 0) : 1,
           }}
           className={cn(
-            "text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0",
-            isActive ? "text-indigo-600 font-medium" : "text-neutral-700"
+            "text-sm whitespace-pre inline-block transition-all",
+            isActive ? "font-medium" : ""
           )}
         >
           {link.label}
@@ -201,7 +207,7 @@ export const Logo = () => {
   return (
     <Link
       to="/"
-      className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
+      className="font-medium flex space-x-2 items-center text-sm text-gray-900 dark:text-gray-100 py-1 relative z-20"
     >
       <div className="flex items-center">
         <svg viewBox="0 0 24 24" className="w-7 h-7 text-indigo-600" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -212,7 +218,7 @@ export const Logo = () => {
       <motion.span
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        className="font-medium text-black dark:text-white whitespace-pre"
+        className="font-semibold whitespace-pre"
       >
         EchoNote
       </motion.span>

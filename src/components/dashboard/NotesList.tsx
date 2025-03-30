@@ -2,10 +2,12 @@
 import { Note } from '@/types/notes';
 import NoteCard from './notes/NoteCard';
 import LoadingSpinner from '../shared/LoadingSpinner';
+import CreateNoteButton from './CreateNoteButton';
+import { motion } from 'framer-motion';
 
 interface NotesListProps {
   notes: Note[];
-  loading?: boolean; // Added loading prop
+  loading?: boolean;
   onNoteClick: (noteId: string) => void;
   onPinNote: (noteId: string, pinned: boolean) => void;
 }
@@ -19,8 +21,23 @@ const NotesList = ({ notes, loading, onNoteClick, onPinNote }: NotesListProps) =
     );
   }
 
+  const container = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.05
+      }
+    }
+  };
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+    <motion.div 
+      variants={container}
+      initial="hidden"
+      animate="show"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+    >
       {notes.map(note => (
         <NoteCard
           key={note.id}
@@ -30,7 +47,7 @@ const NotesList = ({ notes, loading, onNoteClick, onPinNote }: NotesListProps) =
           variant="default"
         />
       ))}
-    </div>
+    </motion.div>
   );
 };
 
