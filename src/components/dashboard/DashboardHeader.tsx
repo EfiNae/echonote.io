@@ -72,7 +72,7 @@ const DashboardHeader = ({
           
           <Link to="/settings">
             <Avatar className="h-8 w-8">
-              <AvatarImage src={profile?.avatar_url || ''} />
+              {/* Since there's no avatar_url in the UserProfile type, we'll only use the fallback */}
               <AvatarFallback className="bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300">{initials}</AvatarFallback>
             </Avatar>
           </Link>
