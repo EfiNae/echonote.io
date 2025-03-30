@@ -26,7 +26,7 @@ const NoteDialogTranscript = ({
         onOpenChange={setShowTranscript}
         className="w-full"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-2">
           <h3 className="text-sm font-medium text-gray-700">Full Transcript</h3>
           <CollapsibleTrigger className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors flex items-center">
             {showTranscript ? (

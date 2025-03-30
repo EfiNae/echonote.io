@@ -1,4 +1,3 @@
-
 import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -98,8 +97,9 @@ const SummaryDisplay = ({
 
   return (
     <div className="h-full flex flex-col">
-      <div className={`mb-4 ${isRTL ? 'text-right' : 'text-left'}`}>
-        <h4 className={`text-sm font-medium text-gray-700`}>
+      {/* Always keep the summary title in the correct direction regardless of content */}
+      <div className="mb-4 text-left">
+        <h4 className="text-sm font-medium text-gray-700">
           EchoNote Summary
         </h4>
       </div>
