@@ -1,7 +1,7 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
-import { motion, HTMLMotionProps, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useSidebar } from "./sidebar-context";
 
@@ -21,13 +21,16 @@ export const SidebarBody = ({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof motion.div>) => {
+}: React.HTMLAttributes<HTMLDivElement> & {
+  className?: string;
+  children: React.ReactNode;
+}) => {
   return (
     <>
       <DesktopSidebar className={className} {...props}>
         {children}
       </DesktopSidebar>
-      <MobileSidebar className={className as string} {...(props as unknown as React.HTMLAttributes<HTMLDivElement>)}>
+      <MobileSidebar className={className} {...props}>
         {children}
       </MobileSidebar>
     </>
@@ -38,7 +41,10 @@ export const DesktopSidebar = ({
   className,
   children,
   ...props
-}: HTMLMotionProps<"div">) => {
+}: React.HTMLAttributes<HTMLDivElement> & {
+  className?: string;
+  children: React.ReactNode;
+}) => {
   const { open, setOpen, animate } = useSidebar();
   
   return (
