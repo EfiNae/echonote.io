@@ -40,51 +40,67 @@ export const useSupabaseAuth = () => {
   });
 
   useEffect(() => {
-    // Set up the auth state listener
+    console.log("Setting up auth state listener...");
+    
+    // Set up the auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, currentSession) => {
+      (event, currentSession) => {
         console.log("Auth state change:", event, currentSession?.user?.email);
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
         
         if (currentSession?.user) {
-          // Fetch user profile when session changes
-          try {
-            const { data: profileData } = await supabase
-              .from("profiles")
-              .select("*")
-              .eq("id", currentSession.user.id)
-              .maybeSingle();
-            
-            setProfile(profileData);
-          } catch (error) {
-            console.error("Error fetching profile:", error);
-          }
+          // Use setTimeout to prevent potential deadlock
+          setTimeout(async () => {
+            try {
+              const { data: profileData } = await supabase
+                .from("profiles")
+                .select("*")
+                .eq("id", currentSession.user.id)
+                .maybeSingle();
+              
+              setProfile(profileData);
+              setLoading(false);
+            } catch (error) {
+              console.error("Error fetching profile:", error);
+              setLoading(false);
+            }
+          }, 0);
         } else {
           setProfile(null);
+          setLoading(false);
         }
-        
-        setLoading(false);
       }
     );
 
-    // Initial session check
+    // THEN check for initial session
     const checkInitialSession = async () => {
       try {
         console.log("Checking initial session...");
         const { data: { session: initialSession } } = await supabase.auth.getSession();
         console.log("Initial session:", initialSession?.user?.email);
+        
+        if (!initialSession) {
+          console.log("No initial session found");
+          setLoading(false);
+          return;
+        }
+        
         setSession(initialSession);
         setUser(initialSession?.user ?? null);
         
         if (initialSession?.user) {
-          const { data: profileData } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", initialSession.user.id)
-            .maybeSingle();
-          
-          setProfile(profileData);
+          try {
+            const { data: profileData } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", initialSession.user.id)
+              .maybeSingle();
+            
+            setProfile(profileData);
+          } catch (profileError) {
+            console.error("Error fetching initial profile:", profileError);
+          }
         }
       } catch (error) {
         console.error("Error checking initial session:", error);
@@ -93,6 +109,7 @@ export const useSupabaseAuth = () => {
       }
     };
 
+    // Execute initial session check
     checkInitialSession();
 
     // Cleanup subscription on unmount
@@ -100,40 +117,6 @@ export const useSupabaseAuth = () => {
       subscription.unsubscribe();
     };
   }, []);
-
-  const checkSession = async () => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        navigate("/auth");
-        return null;
-      }
-
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed")
-        .eq("id", session.user.id)
-        .maybeSingle();
-
-      // If profile doesn't exist yet (which shouldn't happen due to the trigger, but just in case)
-      if (!profile) {
-        await supabase
-          .from("profiles")
-          .insert([{ id: session.user.id, onboarding_completed: false }]);
-        return { session, profile: { onboarding_completed: false } };
-      }
-
-      return { session, profile };
-    } catch (error: any) {
-      console.error("Error checking session:", error);
-      toast({
-        variant: "destructive",
-        title: "Error checking user status",
-        description: error.message,
-      });
-      return null;
-    }
-  };
 
   const handleSignUp = async () => {
     setIsLoading(true);
@@ -172,6 +155,7 @@ export const useSupabaseAuth = () => {
   const handleSignIn = async () => {
     setIsLoading(true);
     try {
+      console.log("Signing in with:", formData.email);
       const { data, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
@@ -179,18 +163,24 @@ export const useSupabaseAuth = () => {
       
       if (error) throw error;
       
-      // Let the auth state change handler manage the redirect
+      console.log("Sign in successful");
       toast({
         title: "Welcome back!",
         description: "You've successfully signed in.",
       });
+      
+      // Navigate here instead of relying on the auth state change
+      // This helps ensure immediate redirect after successful login
+      navigate("/");
     } catch (error: any) {
+      console.error("Sign in error:", error);
       toast({
         variant: "destructive",
         title: "Error",
         description: error.message,
       });
-      setIsLoading(false); // Only set loading to false on error
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -214,8 +204,15 @@ export const useSupabaseAuth = () => {
 
   const handleSignOut = async () => {
     try {
+      setIsLoading(true);
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      
+      // Clear state after signing out
+      setSession(null);
+      setUser(null);
+      setProfile(null);
+      
       navigate("/auth");
     } catch (error: any) {
       toast({
@@ -223,6 +220,8 @@ export const useSupabaseAuth = () => {
         title: "Error signing out",
         description: error.message,
       });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -270,7 +269,6 @@ export const useSupabaseAuth = () => {
     profile,
     formData,
     updateFormData,
-    checkSession,
     handleSignUp,
     handleSignIn,
     handleGoogleSignIn,

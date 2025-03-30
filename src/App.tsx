@@ -33,6 +33,7 @@ const AuthGuard = ({ children }: { children: JSX.Element }) => {
   }
   
   if (!session) {
+    console.log("AuthGuard: No session found, redirecting to auth");
     return <Navigate to="/auth" replace />;
   }
   

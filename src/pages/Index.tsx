@@ -15,7 +15,7 @@ import LoadingSpinner from '@/components/shared/LoadingSpinner';
 
 const Index = () => {
   const navigate = useNavigate();
-  const { session, profile, loading } = useSupabaseAuth();
+  const { session, profile, loading: authLoading } = useSupabaseAuth();
   const { data: userProfile, isLoading: profileLoading } = useProfile();
   const { data: groups = [], isLoading: groupsLoading } = useGroups();
   const { data: notes = [], isLoading: notesLoading } = useNotes('all');
@@ -28,13 +28,13 @@ const Index = () => {
   useEffect(() => {
     // If authenticated but onboarding not completed, redirect to onboarding
     if (session && profile && !profile.onboarding_completed) {
+      console.log("Index: Redirecting to onboarding");
       navigate('/onboarding');
     }
   }, [session, profile, navigate]);
 
   // Filter notes based on selected group and search query
   const filteredNotes = notes.filter(note => {
-    // Use optional chaining for group_id since it's optional
     const matchesGroup = selectedGroup === 'all' || note.group_id === selectedGroup;
     const matchesSearch = !searchQuery || 
       note.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -48,12 +48,12 @@ const Index = () => {
 
   // Handle note pin toggle
   const handlePinNote = (noteId: string, isPinned: boolean) => {
-    // Logic would be implemented here
     console.log("Toggle pin for note:", noteId, isPinned);
+    // Logic would be implemented here
   };
 
-  // Show loading state while checking authentication
-  if (loading || profileLoading || groupsLoading) {
+  // Show loading state while checking authentication or loading data
+  if (authLoading || profileLoading || groupsLoading) {
     return <LoadingSpinner message="Loading dashboard..." />;
   }
 

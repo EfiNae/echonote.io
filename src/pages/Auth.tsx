@@ -24,6 +24,7 @@ const Auth = () => {
   // If already authenticated, redirect to index
   useEffect(() => {
     if (session) {
+      console.log("Auth: User is authenticated, redirecting to index");
       navigate('/');
     }
   }, [session, navigate]);
