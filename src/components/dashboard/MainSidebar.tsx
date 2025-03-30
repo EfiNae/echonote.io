@@ -11,8 +11,8 @@ import {
   LogoIcon 
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
-import { motion } from 'framer-motion';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useSidebar } from '@/components/ui/sidebar';
 
 interface MainSidebarProps {
   profile: {
