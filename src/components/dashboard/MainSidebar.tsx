@@ -27,7 +27,7 @@ interface MainSidebarProps {
 
 const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
   const location = useLocation();
-  const [open, setOpen] = useState(true);
+  const { open } = useSidebar();
 
   const mainLinks = [
     {
