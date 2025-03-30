@@ -1,28 +1,43 @@
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSupabaseAuth } from "@/hooks/useSupabaseAuth";
+import LoadingSpinner from "@/components/shared/LoadingSpinner";
 
 const Auth = () => {
+  const navigate = useNavigate();
   const [isSignUp, setIsSignUp] = useState(false);
   const { 
     isLoading, 
+    session,
     formData, 
     updateFormData, 
     handleSignUp, 
     handleSignIn, 
     handleGoogleSignIn 
   } = useSupabaseAuth();
+  
+  // If already authenticated, redirect to index
+  useEffect(() => {
+    if (session) {
+      navigate('/');
+    }
+  }, [session, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSignUp) {
-      await handleSignUp();
-    } else {
-      await handleSignIn();
+    try {
+      if (isSignUp) {
+        await handleSignUp();
+      } else {
+        await handleSignIn();
+      }
+    } catch (error) {
+      console.error("Authentication error:", error);
     }
   };
 
@@ -94,12 +109,12 @@ const Auth = () => {
             />
           </div>
 
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading
-              ? "Loading..."
-              : isSignUp
-              ? "Create Account"
-              : "Sign In"}
+          <Button 
+            type="submit" 
+            className="w-full" 
+            disabled={isLoading}
+          >
+            {isLoading ? "Loading..." : isSignUp ? "Create Account" : "Sign In"}
           </Button>
         </form>
 
@@ -117,6 +132,7 @@ const Auth = () => {
           variant="outline"
           className="w-full"
           onClick={handleGoogleSignIn}
+          disabled={isLoading}
         >
           Continue with Google
         </Button>
@@ -127,6 +143,7 @@ const Auth = () => {
             type="button"
             onClick={() => setIsSignUp(!isSignUp)}
             className="font-semibold text-primary hover:underline"
+            disabled={isLoading}
           >
             {isSignUp ? "Sign In" : "Sign Up"}
           </button>

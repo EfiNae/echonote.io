@@ -12,6 +12,7 @@ import SharedNote from "./pages/SharedNote";
 import Brainstorming from "./pages/Brainstorming";
 import Index from "./pages/Index";
 import { useSupabaseAuth } from './hooks/useSupabaseAuth';
+import LoadingSpinner from "./components/shared/LoadingSpinner";
 
 // Create QueryClient instance for React Query
 const queryClient = new QueryClient({
@@ -28,11 +29,7 @@ const AuthGuard = ({ children }: { children: JSX.Element }) => {
   const { session, loading } = useSupabaseAuth();
   
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <LoadingSpinner message="Checking authentication..." />;
   }
   
   if (!session) {

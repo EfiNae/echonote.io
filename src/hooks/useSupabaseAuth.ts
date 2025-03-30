@@ -43,6 +43,7 @@ export const useSupabaseAuth = () => {
     // Set up the auth state listener
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, currentSession) => {
+        console.log("Auth state change:", event, currentSession?.user?.email);
         setSession(currentSession);
         setUser(currentSession?.user ?? null);
         
@@ -70,7 +71,9 @@ export const useSupabaseAuth = () => {
     // Initial session check
     const checkInitialSession = async () => {
       try {
+        console.log("Checking initial session...");
         const { data: { session: initialSession } } = await supabase.auth.getSession();
+        console.log("Initial session:", initialSession?.user?.email);
         setSession(initialSession);
         setUser(initialSession?.user ?? null);
         
@@ -135,7 +138,7 @@ export const useSupabaseAuth = () => {
   const handleSignUp = async () => {
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
@@ -145,8 +148,16 @@ export const useSupabaseAuth = () => {
           },
         },
       });
+      
       if (error) throw error;
-      navigate("/onboarding");
+      
+      if (data?.user) {
+        toast({
+          title: "Account created",
+          description: "You've successfully created an account!",
+        });
+        navigate("/onboarding");
+      }
     } catch (error: any) {
       toast({
         variant: "destructive",
@@ -161,20 +172,25 @@ export const useSupabaseAuth = () => {
   const handleSignIn = async () => {
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: formData.email,
         password: formData.password,
       });
+      
       if (error) throw error;
-      navigate("/");
+      
+      // Let the auth state change handler manage the redirect
+      toast({
+        title: "Welcome back!",
+        description: "You've successfully signed in.",
+      });
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error",
         description: error.message,
       });
-    } finally {
-      setIsLoading(false);
+      setIsLoading(false); // Only set loading to false on error
     }
   };
 
