@@ -49,6 +49,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
       setTimeout(() => {
         setNote(null);
         setIsLoading(true);
+        setIsExpanded(false); // Reset expanded state when closing
       }, 300);
     }
   };

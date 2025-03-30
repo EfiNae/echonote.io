@@ -12,13 +12,16 @@ const Index = () => {
   useEffect(() => {
     const initializeAuth = async () => {
       const result = await checkSession();
-      if (result?.profile && !result.profile.onboarding_completed) {
+      if (result?.session) {
+        // Redirect to dashboard if user is authenticated
+        navigate("/dashboard");
+      } else if (result?.profile && !result.profile.onboarding_completed) {
         navigate("/onboarding");
       }
     };
 
     initializeAuth();
-  }, [navigate]);
+  }, [navigate, checkSession]);
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-4 md:p-8">
@@ -29,18 +32,23 @@ const Index = () => {
         className="text-center space-y-6 max-w-3xl mx-auto"
       >
         <span className="inline-block text-sm font-medium text-muted-foreground tracking-wider uppercase">
-          Welcome
+          Welcome to EchoNote
         </span>
         <h1 className="text-4xl md:text-6xl font-bold tracking-tight">
-          Start Building Something Amazing
+          Smart Meeting & Lecture Notes
         </h1>
         <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-          This is your blank canvas. A clean slate designed with precision and care,
-          ready for your creative vision.
+          Automatically transcribe, summarize, and organize your meetings and lectures 
+          for better productivity and knowledge management.
         </p>
-        <Button onClick={handleSignOut} variant="outline">
-          Sign Out
-        </Button>
+        <div className="flex gap-4 justify-center">
+          <Button onClick={() => navigate('/auth')} variant="default">
+            Get Started
+          </Button>
+          <Button onClick={() => navigate('/auth')} variant="outline">
+            Sign In
+          </Button>
+        </div>
       </motion.div>
     </div>
   );

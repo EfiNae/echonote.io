@@ -19,7 +19,14 @@ export function useNoteDialog() {
   };
 
   const handleCopyContent = (content: string | undefined) => {
-    if (!content) return;
+    if (!content) {
+      toast({
+        variant: "destructive",
+        title: "Copy failed",
+        description: "No content available to copy",
+      });
+      return;
+    }
     
     // Remove HTML tags for clipboard
     const plainText = content.replace(/<[^>]*>?/gm, '');
@@ -40,6 +47,15 @@ export function useNoteDialog() {
   };
 
   const handleShareNote = async (noteId: string) => {
+    if (!noteId) {
+      toast({
+        variant: "destructive",
+        title: "Share failed",
+        description: "No note selected to share",
+      });
+      return;
+    }
+    
     try {
       // Check if a share link already exists
       const { data: existingShare, error: fetchError } = await supabase
@@ -94,6 +110,15 @@ export function useNoteDialog() {
   };
 
   const handleTitleChange = async (noteId: string, title: string) => {
+    if (!noteId || !title) {
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: "Missing note ID or title",
+      });
+      return;
+    }
+    
     try {
       await updateNote(noteId, { title });
       toast({
@@ -111,6 +136,15 @@ export function useNoteDialog() {
   };
 
   const handleContentChange = async (noteId: string, content: string) => {
+    if (!noteId || content === undefined) {
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: "Missing note ID or content",
+      });
+      return;
+    }
+    
     try {
       const contentHasRTL = isRTL(content);
       await updateNote(noteId, { 

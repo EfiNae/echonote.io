@@ -11,6 +11,7 @@ import Onboarding from "./pages/Onboarding";
 import Settings from "./pages/Settings";
 import SharedNote from "./pages/SharedNote";
 import Brainstorming from "./pages/Brainstorming";
+import Index from "./pages/Index";
 
 const queryClient = new QueryClient();
 
@@ -21,7 +22,8 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Index />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/auth" element={<Auth />} />
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/settings" element={<Settings />} />

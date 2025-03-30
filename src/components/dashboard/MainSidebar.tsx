@@ -29,7 +29,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
   const mainLinks = [
     {
       label: "Dashboard",
-      href: "/",
+      href: "/dashboard",
       icon: <Home className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
     },
     {
