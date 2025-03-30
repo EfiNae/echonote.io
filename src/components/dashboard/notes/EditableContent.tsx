@@ -69,7 +69,9 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
         ref={contentRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-primary/20 rounded-md p-1 ${
+        className={`prose prose-indigo max-w-none outline-none focus:ring-1 focus:ring-indigo-200 rounded-md p-1 transition-colors ${
+          editing ? 'bg-gray-50/50' : ''
+        } ${
           isRTL ? 'editable-rtl rtl-summary' : ''
         }`}
         dir={isRTL ? "rtl" : "ltr"}

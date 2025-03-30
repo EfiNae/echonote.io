@@ -26,7 +26,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
       dir="auto" /* Use auto detection instead of forcing RTL/LTR */
       lang={langAttribute}
     >
-      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden animate-fade-in">
         <div className="p-6 sm:p-8">
           <div className="mb-6 flex justify-between items-center">
             <Link to="/" className={`inline-flex items-center text-indigo-600 hover:text-indigo-800 transition-colors ${isRTL ? 'flex-row-reverse' : ''}`}>
@@ -36,7 +36,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
             
             <Badge 
               variant="outline" 
-              className="bg-gray-100 text-gray-700 flex items-center gap-1"
+              className="bg-gray-50 text-gray-700 flex items-center gap-1"
             >
               <Eye size={12} />
               <span>Read-Only View</span>
@@ -54,7 +54,6 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           <div className="mb-6">
             <NoteMetadata 
               date={note.created_at ? new Date(note.created_at).toLocaleDateString() : 'Unknown date'}
-              language={note.language}
               isRTL={isRTL}
               hasAudio={!!note.audio_url}
               onPlayAudio={onPlayAudio}

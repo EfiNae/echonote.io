@@ -43,7 +43,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         ref={titleRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className="outline-none focus:ring-1 focus:ring-primary/20 rounded-md w-full min-h-[1.5em] title-editable"
+        className="outline-none focus:ring-1 focus:ring-indigo-200 rounded-md w-full min-h-[1.5em] title-editable py-1 px-2 transition-all hover:bg-gray-50 focus:bg-gray-50"
         dir="auto"
         onInput={handleInput}
         onBlur={handleInput}
