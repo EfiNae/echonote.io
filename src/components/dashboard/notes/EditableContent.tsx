@@ -77,6 +77,7 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
+        style={{ outline: "none" }}
       />
     </div>
   );

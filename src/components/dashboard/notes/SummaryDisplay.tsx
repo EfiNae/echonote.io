@@ -3,7 +3,6 @@ import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import EditableContent from './EditableContent';
@@ -93,15 +92,6 @@ const SummaryDisplay = ({
 
   return (
     <div className="h-full flex flex-col">
-      {/* Optional header - only shown when showHeader is true */}
-      {showHeader && (
-        <div className="mb-2 text-left">
-          <h4 className="text-sm font-medium text-foreground/70 tracking-wide uppercase">
-            EchoNote Summary
-          </h4>
-        </div>
-      )}
-      
       {/* Show UI warning only when needed, don't inject into content */}
       {summaryMayBeIncomplete && (
         <Alert variant="destructive" className="mb-2 animate-fade-in">

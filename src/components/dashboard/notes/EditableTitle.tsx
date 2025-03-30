@@ -38,7 +38,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <div className={`font-bold text-3xl text-foreground mb-2 ${className}`}>
+    <div className={`font-bold text-4xl text-foreground mb-1 ${className}`}>
       <div
         ref={titleRef}
         contentEditable={true}
@@ -49,6 +49,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         onBlur={handleInput}
         onFocus={ensureFocusable}
         data-placeholder={title ? "" : "Enter a title..."}
+        style={{ outline: "none" }}
       >
         {initialTitle}
       </div>

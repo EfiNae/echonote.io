@@ -42,11 +42,11 @@ const NoteDialogContent = ({
 
   return (
     <div 
-      className="flex-1 overflow-y-auto p-6 pt-3 pb-4 bg-background/95"
+      className="flex-1 overflow-y-auto p-4 pb-4 bg-background/95"
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
-      <div className="mb-2">
+      <div className="mb-1">
         <EditableTitle 
           initialTitle={note.title}
           isRTL={isRTL}
@@ -56,22 +56,22 @@ const NoteDialogContent = ({
       </div>
       
       {note.audio_url && (
-        <div className="mb-3">
-          <NoteDialogFooter 
-            note={note} 
-            isRTL={isRTL} 
-            onPlayAudio={onPlayAudio}
-          />
-        </div>
+        <NoteDialogFooter 
+          note={note} 
+          isRTL={isRTL} 
+          onPlayAudio={onPlayAudio}
+        />
       )}
       
-      <SummaryDisplay 
-        summary={note.summary || ''} 
-        isRTL={isRTL}
-        onChange={handleContentUpdate}
-        onHasChanges={handleHasChanges}
-        showHeader={false}
-      />
+      <div className="mt-0.5">
+        <SummaryDisplay 
+          summary={note.summary || ''} 
+          isRTL={isRTL}
+          onChange={handleContentUpdate}
+          onHasChanges={handleHasChanges}
+          showHeader={false}
+        />
+      </div>
     </div>
   );
 };
