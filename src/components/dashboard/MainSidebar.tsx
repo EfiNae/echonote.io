@@ -9,9 +9,10 @@ import {
   SidebarLink,
   Logo, 
   LogoIcon 
-} from '@/components/ui/sidebar-new';
+} from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { motion } from 'framer-motion';
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface MainSidebarProps {
   profile: {
@@ -95,36 +96,58 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                   GROUPS
                 </div>
               )}
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 ${!open ? 'mx-auto' : ''}`}
-                onClick={handleCreateGroup}
-                title="Create new group"
-              >
-                <Plus size={16} />
-              </Button>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 ${!open ? 'mx-auto' : ''}`}
+                    onClick={handleCreateGroup}
+                  >
+                    <Plus size={16} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  Create new group
+                </TooltipContent>
+              </Tooltip>
             </div>
             <div className="flex flex-col gap-2">
               {groups.map(group => (
                 <div key={group.id} className="flex items-center group relative">
-                  <button 
-                    onClick={() => setSelectedGroup(group.id)}
-                    className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
-                      selectedGroup === group.id 
-                        ? 'bg-gray-100 text-indigo-600 font-medium'
-                        : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
-                    } transition-colors`}
-                  >
-                    <FolderClosed className="h-4 w-4 flex-shrink-0" />
-                    {open && (
+                  {!open ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button 
+                          onClick={() => setSelectedGroup(group.id)}
+                          className={`flex items-center justify-center gap-2 py-2 px-2 rounded-md w-full ${
+                            selectedGroup === group.id 
+                              ? 'bg-gray-100 text-indigo-600 font-medium'
+                              : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
+                          } transition-colors`}
+                        >
+                          <FolderClosed className="h-4 w-4 flex-shrink-0" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">{group.name}</TooltipContent>
+                    </Tooltip>
+                  ) : (
+                    <button 
+                      onClick={() => setSelectedGroup(group.id)}
+                      className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
+                        selectedGroup === group.id 
+                          ? 'bg-gray-100 text-indigo-600 font-medium'
+                          : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
+                      } transition-colors`}
+                    >
+                      <FolderClosed className="h-4 w-4 flex-shrink-0" />
                       <span className={`text-sm transition-all duration-150 ${
                         selectedGroup === group.id ? 'text-indigo-600' : ''
                       }`}>
                         {group.name}
                       </span>
-                    )}
-                  </button>
+                    </button>
+                  )}
                 </div>
               ))}
               
