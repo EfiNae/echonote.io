@@ -56,17 +56,17 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
         
         <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500 mt-auto">
           <div className="flex items-center">
-            {note.audio_duration && (
-              <span className="mr-2">{Math.round(note.audio_duration / 60)} min</span>
+            {note.duration && (
+              <span className="mr-2">{Math.round(note.duration / 60)} min</span>
             )}
             {note.created_at && (
               <span>{formatDate(note.created_at)}</span>
             )}
           </div>
           
-          {note.group_name && (
+          {note.group && (
             <span className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full text-gray-600 dark:text-gray-400">
-              {note.group_name}
+              {note.group}
             </span>
           )}
         </div>
