@@ -1,89 +1,76 @@
 
-import { Note } from '@/types/notes';
-import { formatDate } from '@/utils/textFormatting';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Pin, CalendarDays, Clock, File } from 'lucide-react';
+import { useState } from 'react';
+import { Book, FileText } from 'lucide-react';
+import { formatDate, formatDuration } from '@/utils/dateUtils';
+import type { Note } from '@/types/notes';
+import { cn } from '@/lib/utils';
 
 interface NoteCardProps {
   note: Note;
-  onNoteClick: (noteId: string) => void;
-  onPinNote: (noteId: string, pinned: boolean) => void;
-  variant?: 'default' | 'pinned';
+  onClick: (note: Note) => void;
+  isPinned?: boolean;
+  className?: string;
 }
 
-const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCardProps) => {
-  // Extract a snippet of text from HTML content
-  const extractTextSnippet = (html: string | null | undefined, maxLength = 120): string => {
-    if (!html) return "No content available";
-    // Remove HTML tags
-    const text = html.replace(/<[^>]*>/g, '');
-    // Trim and add ellipsis if needed
-    return text.length > maxLength ? `${text.substring(0, maxLength).trim()}...` : text;
+const NoteCard = ({ note, onClick, isPinned = false, className }: NoteCardProps) => {
+  const [isHovered, setIsHovered] = useState(false);
+
+  const truncateText = (text: string, maxLength: number = 100) => {
+    if (!text) return '';
+    return text.length > maxLength ? `${text.substring(0, maxLength)}...` : text;
   };
 
-  // Get the first icon based on note type
-  const getIcon = () => {
-    switch (note.type) {
-      case 'recording':
-        return <File size={16} className="text-primary-foreground" />;
-      case 'upload':
-        return <File size={16} className="text-primary-foreground" />;
-      case 'text':
-        return <File size={16} className="text-primary-foreground" />;
-      default:
-        return <File size={16} className="text-primary-foreground" />;
+  const renderCardContent = () => {
+    // For HTML content, create a clean plain text version for the preview
+    if (note.summary) {
+      // Create a temporary div to parse HTML content
+      const tempDiv = document.createElement('div');
+      tempDiv.innerHTML = note.summary;
+      const textContent = tempDiv.textContent || tempDiv.innerText || '';
+      return truncateText(textContent);
     }
+    return 'No summary available';
   };
 
-  const isPinned = note.pinned || variant === 'pinned';
-  
   return (
-    <Card 
-      className={`relative overflow-hidden border border-border/50 transition-all duration-200 hover:border-primary/30 hover:shadow-md cursor-pointer group dark:hover:border-primary/50 ${
-        isPinned ? 'bg-amber-50/50 dark:bg-amber-900/20' : 'bg-card'
-      }`}
-      onClick={() => onNoteClick(note.id)}
+    <div
+      onClick={() => onClick(note)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      className={cn(
+        'flex flex-col p-4 rounded-lg border border-border/70 bg-card shadow-sm cursor-pointer transition-all duration-200',
+        'hover:border-primary/50 hover:shadow-md',
+        className
+      )}
     >
-      <div className="absolute top-2 right-2 z-10">
-        <button
-          className={`p-1 rounded-full transition-colors ${
-            isPinned 
-            ? 'text-amber-500 hover:text-amber-600 dark:text-amber-400 dark:hover:text-amber-300' 
-            : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-400'
-          }`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onPinNote(note.id, !!note.pinned);
-          }}
-        >
-          <Pin size={16} className={isPinned ? 'fill-current' : ''} />
-        </button>
-      </div>
-
-      <CardHeader className="p-4 pb-2">
-        <div className="flex items-center gap-2 mb-1">
-          <div className="bg-primary text-primary-foreground p-1 rounded-md">
-            {getIcon()}
+      <div className="flex justify-between items-start mb-2">
+        <div className="flex-1">
+          <h3 className="font-medium text-foreground text-lg line-clamp-1">
+            {note.title || 'Untitled Note'}
+          </h3>
+          <div className="flex items-center space-x-1 text-xs text-muted-foreground mt-1">
+            <span>{formatDate(note.created_at || '')}</span>
+            {note.audio_duration && (
+              <>
+                <span>•</span>
+                <span>{formatDuration(note.audio_duration)}</span>
+              </>
+            )}
           </div>
         </div>
-        <CardTitle className="text-base font-medium line-clamp-1 text-foreground">{note.title}</CardTitle>
-      </CardHeader>
-      <CardContent className="p-4 pt-0">
-        <p className="text-sm text-muted-foreground line-clamp-3 h-14">
-          {extractTextSnippet(note.summary)}
-        </p>
-      </CardContent>
-      <CardFooter className="p-4 pt-0 flex justify-between text-xs text-muted-foreground">
-        <span className="flex items-center gap-1">
-          <CalendarDays size={12} />
-          {formatDate(note.created_at)}
-        </span>
-        <span className="flex items-center gap-1">
-          <Clock size={12} />
-          {note.duration ? `${Math.round(note.duration / 60)}m` : 'N/A'}
-        </span>
-      </CardFooter>
-    </Card>
+        <div className={`rounded-full p-1.5 ${note.type === 'document' ? 'bg-blue-100 dark:bg-blue-900/20' : 'bg-purple-100 dark:bg-purple-900/20'}`}>
+          {note.type === 'document' ? (
+            <FileText size={14} className="text-blue-600 dark:text-blue-400" />
+          ) : (
+            <Book size={14} className="text-purple-600 dark:text-purple-400" />
+          )}
+        </div>
+      </div>
+      
+      <div className="mt-2 text-sm text-muted-foreground line-clamp-2">
+        {renderCardContent()}
+      </div>
+    </div>
   );
 };
 

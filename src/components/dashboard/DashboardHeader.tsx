@@ -20,8 +20,8 @@ const formatDate = () => {
 const DashboardHeader = ({ profile, searchQuery, onSearchChange, onCreateNote }: DashboardHeaderProps) => {
   // Get user initials for avatar fallback
   const getInitials = () => {
-    if (!profile || !profile.full_name) return '?';
-    return profile.full_name
+    if (!profile || !profile.name) return '?';
+    return profile.name
       .split(' ')
       .map(name => name[0])
       .join('')
