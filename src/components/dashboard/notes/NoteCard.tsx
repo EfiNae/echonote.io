@@ -1,74 +1,87 @@
 
-import { useState } from 'react';
-import { Book, FileText } from 'lucide-react';
-import { formatDate, formatDuration } from '@/utils/dateUtils';
-import type { Note } from '@/types/notes';
-import { cn } from '@/lib/utils';
+import { Note } from '@/types/notes';
+import { MoreVertical } from 'lucide-react';
+import { formatDate } from '@/lib/utils';
+import { isRTL } from '@/utils/rtlDetection';
 
 interface NoteCardProps {
   note: Note;
-  onClick: (note: Note) => void;
-  isPinned?: boolean;
-  className?: string;
+  onNoteClick: (noteId: string) => void;
+  onPinNote: (noteId: string, pinned: boolean) => void;
+  variant?: 'default' | 'pinned';
 }
 
-const NoteCard = ({ note, onClick, isPinned = false, className }: NoteCardProps) => {
-  const [isHovered, setIsHovered] = useState(false);
-
-  const truncateText = (text: string, maxLength: number = 100) => {
-    if (!text) return '';
-    return text.length > maxLength ? `${text.substring(0, maxLength)}...` : text;
-  };
-
-  const renderCardContent = () => {
-    // For HTML content, create a clean plain text version for the preview
-    if (note.summary) {
-      // Create a temporary div to parse HTML content
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = note.summary;
-      const textContent = tempDiv.textContent || tempDiv.innerText || '';
-      return truncateText(textContent);
-    }
-    return 'No summary available';
-  };
-
+const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCardProps) => {
+  const isPinned = variant === 'pinned';
+  
+  // Strip HTML tags from summary for display in card
+  const cleanSummary = note.summary?.replace(/<\/?[^>]+(>|$)/g, "") || "";
+  
+  // Determine the correct language to display
+  const detectedRTL = isRTL(cleanSummary || note.title || "");
+  // If we detect RTL or the note is marked as RTL, display Hebrew, otherwise use the stored language
+  const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language?.toUpperCase() || "EN");
+  
+  // Determine text alignment based on language
+  const textAlignment = detectedRTL || note.is_rtl ? "text-right" : "text-left";
+  const contentDirection = detectedRTL || note.is_rtl ? "rtl" : "ltr";
+  
   return (
-    <div
-      onClick={() => onClick(note)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className={cn(
-        'flex flex-col p-4 rounded-lg border border-border/70 bg-card shadow-sm cursor-pointer transition-all duration-200',
-        'hover:border-primary/50 hover:shadow-md',
-        className
-      )}
+    <div 
+      className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 ${
+        isPinned ? 'h-64' : ''
+      }`}
+      style={!isPinned ? { minHeight: '200px', maxHeight: '280px' } : undefined}
+      onClick={() => onNoteClick(note.id)}
+      dir={contentDirection}
     >
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex-1">
-          <h3 className="font-medium text-foreground text-lg line-clamp-1">
-            {note.title || 'Untitled Note'}
+      <div className="p-5 flex-1 flex flex-col h-full">
+        <div className="flex justify-between items-start mb-3">
+          <h3 className={`font-semibold text-gray-900 line-clamp-2 ${isPinned ? 'text-lg' : ''} ${textAlignment}`}>
+            {note.title}
           </h3>
-          <div className="flex items-center space-x-1 text-xs text-muted-foreground mt-1">
-            <span>{formatDate(note.created_at || '')}</span>
-            {note.audio_duration && (
-              <>
-                <span>•</span>
-                <span>{formatDuration(note.audio_duration)}</span>
-              </>
-            )}
+          <button 
+            className="text-gray-400 hover:text-gray-600 flex-shrink-0 p-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPinNote(note.id, note.pinned);
+            }}
+          >
+            <MoreVertical size={16} />
+          </button>
+        </div>
+        
+        <p className="text-xs text-gray-500 mb-3 flex items-center">
+          <span>{formatDate(note.created_at)}</span>
+          <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
+            {displayLanguage}
+          </span>
+        </p>
+        
+        <p className={`text-sm text-gray-700 line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
+        
+        {!isPinned && (
+          <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100">
+            <span className="text-xs px-2 py-1 bg-gray-50 text-gray-700 rounded-full">
+              {note.type}
+            </span>
+            <div className="flex items-center space-x-2">
+              <button 
+                className={`text-gray-300 hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
+                title={note.pinned ? "Unpin note" : "Pin note"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onPinNote(note.id, note.pinned);
+                }}
+                aria-label={note.pinned ? "Unpin note" : "Pin note"}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill={note.pinned ? "currentColor" : "none"} xmlns="http://www.w3.org/2000/svg">
+                  <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            </div>
           </div>
-        </div>
-        <div className={`rounded-full p-1.5 ${note.type === 'document' ? 'bg-blue-100 dark:bg-blue-900/20' : 'bg-purple-100 dark:bg-purple-900/20'}`}>
-          {note.type === 'document' ? (
-            <FileText size={14} className="text-blue-600 dark:text-blue-400" />
-          ) : (
-            <Book size={14} className="text-purple-600 dark:text-purple-400" />
-          )}
-        </div>
-      </div>
-      
-      <div className="mt-2 text-sm text-muted-foreground line-clamp-2">
-        {renderCardContent()}
+        )}
       </div>
     </div>
   );
