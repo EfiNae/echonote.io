@@ -20,8 +20,8 @@ const NoteDialogContent = ({
 }: NoteDialogContentProps) => {
   return (
     <div 
-      className="flex-1 overflow-auto p-6"
-      dir="auto" /* Use auto detection instead of forcing RTL/LTR */
+      className="flex-1 overflow-y-auto p-6"
+      dir="auto"
       lang={langAttribute}
       style={{ textAlign: isRTL ? 'right' : 'left' }}
     >

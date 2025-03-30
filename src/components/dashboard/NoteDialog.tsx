@@ -8,6 +8,8 @@ import { useNoteDialog } from '@/hooks/useNoteDialog';
 import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
 import TranscriptDisplay from './notes/TranscriptDisplay';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -162,17 +164,14 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
-  // Toggle transcript visibility
-  const toggleTranscript = () => {
-    setShowTranscript(!showTranscript);
-  };
-
   // Determine if the content is RTL
   const isRTL = note?.is_rtl || false;
   const langAttribute = isRTL ? 'he' : note?.language || 'en';
   
   // Dialog size based on expanded state
-  const dialogSize = isExpanded ? 'max-w-[95vw] w-[1800px] h-[90vh]' : 'max-w-4xl';
+  const dialogSize = isExpanded 
+    ? 'max-w-[95vw] w-[95vw] h-[95vh]' 
+    : 'max-w-4xl';
 
   return (
     <Dialog 
@@ -180,7 +179,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
       onOpenChange={onOpenChange}
     >
       <DialogContent 
-        className={`${dialogSize} h-[85vh] p-0 flex flex-col overflow-hidden`}
+        className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
         onInteractOutside={(e) => e.preventDefault()}
       >
         {loading ? (
@@ -212,22 +211,35 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
             
             {note.content && (
               <div className="border-t border-gray-200 p-4 mt-auto">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-medium text-gray-700">Full Transcript</h3>
-                  <button 
-                    onClick={toggleTranscript}
-                    className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
-                  >
-                    {showTranscript ? "Hide Transcript" : "Show Transcript"}
-                  </button>
-                </div>
-                
-                {showTranscript && (
-                  <TranscriptDisplay 
-                    content={note.content} 
-                    isRTL={isRTL} 
-                  />
-                )}
+                <Collapsible 
+                  open={showTranscript} 
+                  onOpenChange={setShowTranscript}
+                  className="w-full"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-medium text-gray-700">Full Transcript</h3>
+                    <CollapsibleTrigger className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors flex items-center">
+                      {showTranscript ? (
+                        <>
+                          <span>Hide Transcript</span>
+                          <ChevronUp size={14} className="ml-1" />
+                        </>
+                      ) : (
+                        <>
+                          <span>Show Transcript</span>
+                          <ChevronDown size={14} className="ml-1" />
+                        </>
+                      )}
+                    </CollapsibleTrigger>
+                  </div>
+                  
+                  <CollapsibleContent className="mt-2">
+                    <TranscriptDisplay 
+                      content={note.content} 
+                      isRTL={isRTL} 
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
               </div>
             )}
           </>

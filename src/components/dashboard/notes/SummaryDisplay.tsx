@@ -3,7 +3,6 @@ import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
@@ -117,20 +116,18 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         </Alert>
       )}
       
-      <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden">
-        <ScrollArea className="h-full w-full" type="auto">
-          <div 
-            className={`p-6 ${isRTL ? 'rtl-summary' : ''}`}
-            dir={isRTL ? "rtl" : "ltr"}
-            lang={langAttribute}
-          >
-            <EditableContent 
-              initialContent={formattedSummary.__html || '<p><br></p>'}
-              isRTL={isRTL}
-              onChange={handleContentChange}
-            />
-          </div>
-        </ScrollArea>
+      <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm">
+        <div 
+          className={`p-6 h-full ${isRTL ? 'rtl-summary' : ''}`}
+          dir={isRTL ? "rtl" : "ltr"}
+          lang={langAttribute}
+        >
+          <EditableContent 
+            initialContent={formattedSummary.__html || '<p><br></p>'}
+            isRTL={isRTL}
+            onChange={handleContentChange}
+          />
+        </div>
       </Card>
     </div>
   );
