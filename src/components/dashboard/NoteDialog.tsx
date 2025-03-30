@@ -9,6 +9,7 @@ import NoteDialogLoading from './notes/dialog/NoteDialogLoading';
 import NoteDialogNotFound from './notes/dialog/NoteDialogNotFound';
 import { useNoteData } from '@/hooks/useNoteData';
 import { useNoteActions } from '@/hooks/useNoteActions';
+import DeleteConfirmationDialog from './notes/dialog/DeleteConfirmationDialog';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -20,8 +21,15 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [showTranscript, setShowTranscript] = useState(false);
   const { note, loading, setNote } = useNoteData(noteId, open);
   
-  // Use our new useNoteActions hook
-  const { isDeleting, handleDeleteNote, handlePinNote } = useNoteActions(
+  // Use our new useNoteActions hook with confirmation dialog
+  const { 
+    isDeleting, 
+    showDeleteConfirmation,
+    handleDeleteNote, 
+    handlePinNote,
+    openDeleteConfirmation,
+    closeDeleteConfirmation
+  } = useNoteActions(
     note, 
     setNote, 
     () => onOpenChange(false)
@@ -85,51 +93,64 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     : 'max-w-4xl';
 
   return (
-    <Dialog 
-      open={open} 
-      onOpenChange={onOpenChange}
-    >
-      <DialogContent 
-        className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
-        onInteractOutside={(e) => e.preventDefault()}
+    <>
+      <Dialog 
+        open={open} 
+        onOpenChange={onOpenChange}
       >
-        {loading ? (
-          <NoteDialogLoading />
-        ) : note ? (
-          <>
-            <NoteDialogHeader 
-              title={note.title}
-              isRTL={isRTL}
-              isExpanded={isExpanded}
-              onPin={handlePinNote}
-              onDelete={handleDeleteNote}
-              onToggleExpand={handleToggleExpand}
-              onClose={handleClose}
-              onCopy={onCopyContent}
-              onShare={onShareNote}
-              onTitleChange={onTitleChange}
-            />
-            
-            <NoteDialogContent
-              note={note}
-              isRTL={isRTL}
-              langAttribute={langAttribute}
-              onPlayAudio={onPlayAudio}
-              onContentChange={onContentChange}
-            />
-            
-            <NoteDialogTranscript
-              content={note.content}
-              isRTL={isRTL}
-              showTranscript={showTranscript}
-              setShowTranscript={setShowTranscript}
-            />
-          </>
-        ) : (
-          <NoteDialogNotFound />
-        )}
-      </DialogContent>
-    </Dialog>
+        <DialogContent 
+          className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
+          onInteractOutside={(e) => e.preventDefault()}
+        >
+          {loading ? (
+            <NoteDialogLoading />
+          ) : note ? (
+            <>
+              <NoteDialogHeader 
+                title={note.title}
+                isRTL={isRTL}
+                isExpanded={isExpanded}
+                onPin={handlePinNote}
+                onDelete={openDeleteConfirmation}
+                onToggleExpand={handleToggleExpand}
+                onClose={handleClose}
+                onCopy={onCopyContent}
+                onShare={onShareNote}
+                onTitleChange={onTitleChange}
+              />
+              
+              <NoteDialogContent
+                note={note}
+                isRTL={isRTL}
+                langAttribute={langAttribute}
+                onPlayAudio={onPlayAudio}
+                onContentChange={onContentChange}
+              />
+              
+              <NoteDialogTranscript
+                content={note.content}
+                isRTL={isRTL}
+                showTranscript={showTranscript}
+                setShowTranscript={setShowTranscript}
+              />
+            </>
+          ) : (
+            <NoteDialogNotFound />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+      {note && (
+        <DeleteConfirmationDialog
+          isOpen={showDeleteConfirmation}
+          isDeleting={isDeleting}
+          noteTitle={note.title}
+          onCancel={closeDeleteConfirmation}
+          onConfirm={handleDeleteNote}
+        />
+      )}
+    </>
   );
 };
 

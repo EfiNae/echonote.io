@@ -7,8 +7,19 @@ import { useToast } from '@/hooks/use-toast';
 export function useNoteActions(note: Note | null, setNote: (note: Note) => void, onClose: () => void) {
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   
-  // Handle note deletion
+  // Open delete confirmation dialog
+  const openDeleteConfirmation = () => {
+    setShowDeleteConfirmation(true);
+  };
+  
+  // Close delete confirmation dialog
+  const closeDeleteConfirmation = () => {
+    setShowDeleteConfirmation(false);
+  };
+  
+  // Handle actual note deletion after confirmation
   const handleDeleteNote = async () => {
     if (!note) return;
     
@@ -26,6 +37,7 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
         description: "Note has been deleted successfully",
       });
       
+      closeDeleteConfirmation();
       onClose();
     } catch (error) {
       console.error('Error deleting note:', error);
@@ -69,7 +81,10 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
 
   return {
     isDeleting,
+    showDeleteConfirmation,
     handleDeleteNote,
-    handlePinNote
+    handlePinNote,
+    openDeleteConfirmation,
+    closeDeleteConfirmation
   };
 }
