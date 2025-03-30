@@ -3,19 +3,11 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, MessageSquare, Bookmark, Settings, FolderClosed, Plus } from 'lucide-react';
 import { Group } from '@/types/notes';
-import { 
-  Sidebar,
-  SidebarContent,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
-  SidebarProvider,
-  useSidebar
-} from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 // Import from specific files instead of the main sidebar index
+import { SidebarProvider, useSidebar, Sidebar, SidebarContent } from '@/components/ui/sidebar';
 import { Logo, LogoIcon } from '@/components/ui/sidebar/sidebar-logo';
 import { SidebarLink } from '@/components/ui/sidebar/sidebar-link';
 
@@ -30,7 +22,7 @@ interface MainSidebarProps {
   setSelectedGroup: (groupId: string) => void;
 }
 
-const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
+const MainSidebarContent = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
   const location = useLocation();
   const { open } = useSidebar();
 
@@ -183,6 +175,15 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
         </div>
       </SidebarContent>
     </Sidebar>
+  );
+};
+
+// Create a wrapper component that provides the SidebarProvider context
+const MainSidebar = (props: MainSidebarProps) => {
+  return (
+    <SidebarProvider>
+      <MainSidebarContent {...props} />
+    </SidebarProvider>
   );
 };
 
