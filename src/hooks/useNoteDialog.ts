@@ -6,12 +6,14 @@ import { useAudioPlayer } from '@/hooks/audio/useAudioPlayer';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { updateNote } from '@/services/noteService';
+import { useQueryClient } from '@tanstack/react-query';
 
 export function useNoteDialog() {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   const handlePlayAudio = async (audioUrl: string | undefined) => {
     if (audioUrl) {
@@ -124,6 +126,10 @@ export function useNoteDialog() {
       setIsSaving(true);
       console.log("Saving title for note:", noteId, title);
       await updateNote(noteId, { title });
+      
+      // Invalidate and refetch notes queries after successful update
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      
       toast({
         title: "Title updated",
         description: "Note title has been updated",
@@ -155,6 +161,9 @@ export function useNoteDialog() {
         summary: content,
         is_rtl: contentHasRTL
       });
+      
+      // Invalidate and refetch notes queries after successful update
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
       
       toast({
         title: "Content updated",

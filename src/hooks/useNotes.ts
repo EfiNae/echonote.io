@@ -22,5 +22,7 @@ export const useNotes = (selectedGroup: string) => {
       console.log('Fetched notes:', data);
       return data as Note[];
     },
+    staleTime: 0, // Consider data stale immediately
+    refetchOnWindowFocus: true, // Refetch when window regains focus
   });
 };

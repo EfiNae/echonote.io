@@ -13,6 +13,7 @@ import DeleteConfirmationDialog from './notes/dialog/DeleteConfirmationDialog';
 import { shouldUseRTL } from '@/utils/rtlUtils';
 import SaveChangesDialog from './notes/dialog/SaveChangesDialog';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -28,6 +29,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [unsavedTitle, setUnsavedTitle] = useState<string | null>(null);
   const [unsavedContent, setUnsavedContent] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   
   // Use our new useNoteActions hook with confirmation dialog
   const { 
@@ -90,31 +92,43 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   }, [open, note?.id]);
 
   // Save changes and close
-  const handleSaveAndClose = () => {
-    // Save title if changed
-    if (unsavedTitle && note?.id) {
-      console.log("Saving title:", unsavedTitle);
-      handleTitleChange(note.id, unsavedTitle);
+  const handleSaveAndClose = async () => {
+    try {
+      console.log("Saving changes before closing...");
+      
+      // Save title if changed
+      if (unsavedTitle && note?.id) {
+        console.log("Saving title:", unsavedTitle);
+        await handleTitleChange(note.id, unsavedTitle);
+      }
+      
+      // Save content if changed
+      if (unsavedContent && note?.id) {
+        console.log("Saving content:", unsavedContent.substring(0, 50) + "...");
+        await handleContentChange(note.id, unsavedContent);
+      }
+      
+      // Update local note object to reflect changes
+      if (note && (unsavedTitle || unsavedContent)) {
+        setNote({
+          ...note,
+          title: unsavedTitle || note.title,
+          summary: unsavedContent || note.summary
+        });
+        
+        // Force refresh of notes lists
+        queryClient.invalidateQueries({ queryKey: ['notes'] });
+      }
+      
+      setShowSaveDialog(false);
+      setUnsavedChanges(false);
+      onOpenChange(false);
+    } catch (error) {
+      console.error("Error saving changes:", error);
+      // Still close even if there's an error
+      setShowSaveDialog(false);
+      onOpenChange(false);
     }
-    
-    // Save content if changed
-    if (unsavedContent && note?.id) {
-      console.log("Saving content:", unsavedContent.substring(0, 50) + "...");
-      handleContentChange(note.id, unsavedContent);
-    }
-    
-    // Update local note object to reflect changes
-    if (note && (unsavedTitle || unsavedContent)) {
-      setNote({
-        ...note,
-        title: unsavedTitle || note.title,
-        summary: unsavedContent || note.summary
-      });
-    }
-    
-    setShowSaveDialog(false);
-    setUnsavedChanges(false);
-    onOpenChange(false);
   };
 
   // Discard changes and close

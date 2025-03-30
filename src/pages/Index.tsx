@@ -12,6 +12,9 @@ import PinnedNotes from '@/components/dashboard/PinnedNotes';
 import NoteDialog from '@/components/dashboard/NoteDialog';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { useQueryClient } from '@tanstack/react-query';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -19,6 +22,8 @@ const Index = () => {
   const { data: userProfile, isLoading: profileLoading } = useProfile();
   const { data: groups = [], isLoading: groupsLoading } = useGroups();
   const { data: notes = [], isLoading: notesLoading } = useNotes('all');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('all');
@@ -47,9 +52,32 @@ const Index = () => {
   const pinnedNotes = notes.filter(note => note.pinned);
 
   // Handle note pin toggle
-  const handlePinNote = (noteId: string, isPinned: boolean) => {
+  const handlePinNote = async (noteId: string, isPinned: boolean) => {
     console.log("Toggle pin for note:", noteId, isPinned);
-    // Logic would be implemented here
+    
+    try {
+      const { error } = await supabase
+        .from('notes')
+        .update({ pinned: !isPinned })
+        .eq('id', noteId);
+        
+      if (error) throw error;
+      
+      // Invalidate and refetch notes queries
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      
+      toast({
+        title: isPinned ? "Note unpinned" : "Note pinned",
+        description: isPinned ? "Note has been unpinned" : "Note has been pinned",
+      });
+    } catch (error) {
+      console.error('Error toggling pin status:', error);
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: "Failed to update pin status",
+      });
+    }
   };
 
   // Show loading state while checking authentication or loading data

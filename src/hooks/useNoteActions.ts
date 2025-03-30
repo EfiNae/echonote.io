@@ -3,11 +3,13 @@ import { useState } from 'react';
 import { Note } from '@/types/notes';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useQueryClient } from '@tanstack/react-query';
 
 export function useNoteActions(note: Note | null, setNote: (note: Note) => void, onClose: () => void) {
   const { toast } = useToast();
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const queryClient = useQueryClient();
   
   // Open delete confirmation dialog
   const openDeleteConfirmation = () => {
@@ -31,6 +33,9 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
         .eq('id', note.id);
         
       if (error) throw error;
+      
+      // Invalidate and refetch notes queries
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
       
       toast({
         title: "Note deleted",
@@ -64,6 +69,9 @@ export function useNoteActions(note: Note | null, setNote: (note: Note) => void,
       if (error) throw error;
       
       setNote({ ...note, pinned: !note.pinned });
+      
+      // Invalidate and refetch notes queries
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
       
       toast({
         title: note.pinned ? "Note unpinned" : "Note pinned",

@@ -22,6 +22,10 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
   // If we detect RTL or the note is marked as RTL, display Hebrew, otherwise use the stored language
   const displayLanguage = detectedRTL || note.is_rtl ? "HE" : (note.language?.toUpperCase() || "EN");
   
+  // Determine text alignment based on language
+  const textAlignment = detectedRTL || note.is_rtl ? "text-right" : "text-left";
+  const contentDirection = detectedRTL || note.is_rtl ? "rtl" : "ltr";
+  
   return (
     <div 
       className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 ${
@@ -29,10 +33,11 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
       }`}
       style={!isPinned ? { minHeight: '200px', maxHeight: '280px' } : undefined}
       onClick={() => onNoteClick(note.id)}
+      dir={contentDirection}
     >
       <div className="p-5 flex-1 flex flex-col h-full">
         <div className="flex justify-between items-start mb-3">
-          <h3 className={`font-semibold text-gray-900 line-clamp-2 ${isPinned ? 'text-lg' : ''}`}>
+          <h3 className={`font-semibold text-gray-900 line-clamp-2 ${isPinned ? 'text-lg' : ''} ${textAlignment}`}>
             {note.title}
           </h3>
           <button 
@@ -53,7 +58,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           </span>
         </p>
         
-        <p className="text-sm text-gray-700 line-clamp-4 flex-1">{cleanSummary}</p>
+        <p className={`text-sm text-gray-700 line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
         
         {!isPinned && (
           <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100">
@@ -62,14 +67,15 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
             </span>
             <div className="flex items-center space-x-2">
               <button 
-                className="text-gray-300 hover:text-amber-400" 
-                title="Pin note"
+                className={`text-gray-300 hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
+                title={note.pinned ? "Unpin note" : "Pin note"}
                 onClick={(e) => {
                   e.stopPropagation();
                   onPinNote(note.id, note.pinned);
                 }}
+                aria-label={note.pinned ? "Unpin note" : "Pin note"}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill={note.pinned ? "currentColor" : "none"} xmlns="http://www.w3.org/2000/svg">
                   <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
                 </svg>
               </button>
