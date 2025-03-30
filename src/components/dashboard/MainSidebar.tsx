@@ -6,7 +6,7 @@ import { Group } from '@/types/notes';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
-// Import from specific files instead of the main sidebar index
+// Import directly from the specific files
 import { SidebarProvider, useSidebar, Sidebar, SidebarContent } from '@/components/ui/sidebar';
 import { Logo, LogoIcon } from '@/components/ui/sidebar/sidebar-logo';
 import { SidebarLink } from '@/components/ui/sidebar/sidebar-link';
