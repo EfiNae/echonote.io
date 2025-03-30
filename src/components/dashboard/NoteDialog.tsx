@@ -10,6 +10,7 @@ import NoteDialogNotFound from './notes/dialog/NoteDialogNotFound';
 import { useNoteData } from '@/hooks/useNoteData';
 import { useNoteActions } from '@/hooks/useNoteActions';
 import DeleteConfirmationDialog from './notes/dialog/DeleteConfirmationDialog';
+import { shouldUseRTL } from '@/utils/rtlUtils';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -83,8 +84,14 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
-  // Determine if the content is RTL
-  const isRTL = note?.is_rtl || false;
+  // Determine if the content is RTL - use enhanced detection
+  const isRTL = note ? shouldUseRTL(note) : false;
+  
+  // Log RTL detection for debugging
+  if (note) {
+    console.log(`NoteDialog RTL detection for "${note.title}": ${isRTL}`);
+  }
+  
   const langAttribute = isRTL ? 'he' : note?.language || 'en';
   
   // Dialog size based on expanded state
@@ -101,6 +108,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
         <DialogContent 
           className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
           onInteractOutside={(e) => e.preventDefault()}
+          dir={isRTL ? "rtl" : "ltr"}
         >
           {loading ? (
             <NoteDialogLoading />

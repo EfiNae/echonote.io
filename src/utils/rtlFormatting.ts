@@ -15,7 +15,7 @@ export const formatRTLBulletPoint = (item: string): string => {
   const formattedItem = item.replace(/(\*\*|__)(.*?)\1/g, '<strong class="text-gray-900">$2</strong>');
   
   // Use proper RTL list item formatting with correct bullet display
-  return `<li class="text-right mr-4 rtl-bullet-point">
+  return `<li class="text-right rtl-bullet-point" dir="rtl">
     <span class="text-gray-700 leading-relaxed">${formattedItem}</span>
   </li>`;
 };
@@ -41,7 +41,6 @@ export const formatRTLSectionTitle = (title: string): string => {
  */
 export const wrapWithRTLContainer = (content: string): string => {
   // Create the main container with proper RTL direction attributes
-  // Using native browser RTL handling with minimal forced styling
   let html = `<div dir="rtl" class="space-y-4 rtl-summary">`;
   
   html += content;

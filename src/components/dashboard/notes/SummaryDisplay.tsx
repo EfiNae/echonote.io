@@ -33,6 +33,13 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
     
     setIsRTL(shouldBeRTL);
     
+    // Log RTL detection info
+    console.log(`RTL detection for summary: ${shouldBeRTL}`, {
+      summaryHasRTL,
+      initialIsRTL,
+      finalDecision: shouldBeRTL
+    });
+    
     // Update formatted summary when RTL status changes
     setFormattedSummary(formatSummary(summary || '', shouldBeRTL));
     
@@ -116,7 +123,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
         </Alert>
       )}
       
-      <Card className="w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm">
+      <Card className={`w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm ${isRTL ? 'rtl-container' : ''}`}>
         <div 
           className={`p-6 h-full ${isRTL ? 'rtl-summary' : ''}`}
           dir={isRTL ? "rtl" : "ltr"}

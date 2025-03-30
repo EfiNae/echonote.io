@@ -13,7 +13,7 @@
   padding-right: 2rem;
   padding-left: 0;
   margin-right: 0;
-  list-style-position: inside;
+  list-style-position: outside;
   list-style-type: disc;
 }
 
@@ -23,7 +23,13 @@
 .rtl-summary h3,
 .rtl-summary h4,
 .rtl-summary h5,
-.rtl-summary h6 {
+.rtl-summary h6,
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4,
+[dir="rtl"] h5,
+[dir="rtl"] h6 {
   text-align: right;
 }
 
@@ -33,24 +39,25 @@
   text-align: right;
   display: list-item;
   margin-bottom: 0.75rem;
+  direction: rtl;
 }
 
 /* Super specific selectors to override Tailwind defaults */
 [dir="rtl"] .text-left, 
 .rtl-summary .text-left {
-  text-align: right;
+  text-align: right !important;
 }
 
 [dir="rtl"] .ml-2,
 .rtl-summary .ml-2 {
-  margin-left: 0;
-  margin-right: 0.5rem;
+  margin-left: 0 !important;
+  margin-right: 0.5rem !important;
 }
 
 [dir="rtl"] .mr-2,
 .rtl-summary .mr-2 {
-  margin-right: 0;
-  margin-left: 0.5rem;
+  margin-right: 0 !important;
+  margin-left: 0.5rem !important;
 }
 
 /* Fix for editing at the end of RTL text */
@@ -80,9 +87,24 @@
   unicode-bidi: plaintext;
 }
 
-/* Prevent any layout tricks that might be causing text reversal */
-[contenteditable="true"][dir="auto"] {
-  /* Reset any potential transform or direction overrides */
-  transform: none !important;
-  display: block;
+/* Specific RTL bullet point styling */
+.rtl-bullet-point {
+  display: list-item !important;
+  list-style-position: inside !important;
+  list-style-type: disc !important;
+}
+
+/* RTL-specific container tweaks for better alignment */
+.rtl-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+}
+
+/* Strong force RTL for stubborn elements */
+.force-rtl {
+  direction: rtl !important;
+  text-align: right !important;
+  unicode-bidi: bidi-override;
 }

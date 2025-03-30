@@ -17,8 +17,7 @@ export const isRTL = (text: string): boolean => {
   // Count the number of RTL characters
   const rtlCharCount = (text.match(rtlRegex) || []).length;
   
-  // Even a single Hebrew character should trigger RTL mode
-  // This is a much more aggressive approach to ensure Hebrew content is properly displayed
+  // Even a single RTL character should trigger RTL mode
   return rtlCharCount > 0;
 };
 
@@ -34,4 +33,19 @@ export const isHebrew = (text: string): boolean => {
   const hebrewRegex = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
   
   return hebrewRegex.test(text);
+};
+
+/**
+ * Calculates the percentage of RTL characters in text
+ * @param text The text to analyze
+ * @returns Percentage of RTL characters (0-100)
+ */
+export const rtlPercentage = (text: string): number => {
+  if (!text || text.length === 0) return 0;
+  
+  const rtlRegex = /[\u0591-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/g;
+  const rtlChars = (text.match(rtlRegex) || []).length;
+  const totalChars = text.replace(/\s/g, '').length; // Exclude whitespace
+  
+  return (rtlChars / totalChars) * 100;
 };

@@ -20,10 +20,9 @@ const NoteDialogContent = ({
 }: NoteDialogContentProps) => {
   return (
     <div 
-      className="flex-1 overflow-y-auto p-6"
-      dir="auto"
+      className={`flex-1 overflow-y-auto p-6`}
+      dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
-      style={{ textAlign: isRTL ? 'right' : 'left' }}
     >
       <NoteDialogFooter 
         note={note} 
@@ -32,7 +31,7 @@ const NoteDialogContent = ({
       />
       
       <SummaryDisplay 
-        summary={note.summary} 
+        summary={note.summary || ''} 
         isRTL={isRTL}
         onChange={onContentChange}
       />
