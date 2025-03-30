@@ -3,15 +3,15 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Home, MessageSquare, Bookmark, Settings, FolderClosed, Plus } from 'lucide-react';
 import { Group } from '@/types/notes';
+import { 
+  Sidebar, 
+  SidebarBody, 
+  SidebarLink,
+  Logo, 
+  LogoIcon 
+} from '@/components/ui/sidebar-new';
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-
-// Import directly from specific files
-import { SidebarProvider, useSidebar } from '@/components/ui/sidebar/sidebar-context';
-import { Sidebar } from '@/components/ui/sidebar/sidebar-components';
-import { SidebarContent } from '@/components/ui/sidebar';
-import { Logo, LogoIcon } from '@/components/ui/sidebar/sidebar-logo';
-import { SidebarLink } from '@/components/ui/sidebar/sidebar-link';
+import { motion } from 'framer-motion';
 
 interface MainSidebarProps {
   profile: {
@@ -24,9 +24,9 @@ interface MainSidebarProps {
   setSelectedGroup: (groupId: string) => void;
 }
 
-const MainSidebarContent = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
+const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
   const location = useLocation();
-  const { open } = useSidebar();
+  const [open, setOpen] = useState(true);
 
   const mainLinks = [
     {
@@ -57,8 +57,8 @@ const MainSidebarContent = ({ profile, selectedGroup, groups, setSelectedGroup }
   };
 
   return (
-    <Sidebar>
-      <SidebarContent className="justify-between gap-10">
+    <Sidebar open={open} setOpen={setOpen}>
+      <SidebarBody className="justify-between gap-10">
         <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
           {/* Logo */}
           <div className="mb-6">
@@ -95,58 +95,36 @@ const MainSidebarContent = ({ profile, selectedGroup, groups, setSelectedGroup }
                   GROUPS
                 </div>
               )}
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 ${!open ? 'mx-auto' : ''}`}
-                    onClick={handleCreateGroup}
-                  >
-                    <Plus size={16} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  Create new group
-                </TooltipContent>
-              </Tooltip>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 ${!open ? 'mx-auto' : ''}`}
+                onClick={handleCreateGroup}
+                title="Create new group"
+              >
+                <Plus size={16} />
+              </Button>
             </div>
             <div className="flex flex-col gap-2">
               {groups.map(group => (
                 <div key={group.id} className="flex items-center group relative">
-                  {!open ? (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button 
-                          onClick={() => setSelectedGroup(group.id)}
-                          className={`flex items-center justify-center gap-2 py-2 px-2 rounded-md w-full ${
-                            selectedGroup === group.id 
-                              ? 'bg-gray-100 text-indigo-600 font-medium'
-                              : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
-                          } transition-colors`}
-                        >
-                          <FolderClosed className="h-4 w-4 flex-shrink-0" />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">{group.name}</TooltipContent>
-                    </Tooltip>
-                  ) : (
-                    <button 
-                      onClick={() => setSelectedGroup(group.id)}
-                      className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
-                        selectedGroup === group.id 
-                          ? 'bg-gray-100 text-indigo-600 font-medium'
-                          : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
-                      } transition-colors`}
-                    >
-                      <FolderClosed className="h-4 w-4 flex-shrink-0" />
+                  <button 
+                    onClick={() => setSelectedGroup(group.id)}
+                    className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
+                      selectedGroup === group.id 
+                        ? 'bg-gray-100 text-indigo-600 font-medium'
+                        : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
+                    } transition-colors`}
+                  >
+                    <FolderClosed className="h-4 w-4 flex-shrink-0" />
+                    {open && (
                       <span className={`text-sm transition-all duration-150 ${
                         selectedGroup === group.id ? 'text-indigo-600' : ''
                       }`}>
                         {group.name}
                       </span>
-                    </button>
-                  )}
+                    )}
+                  </button>
                 </div>
               ))}
               
@@ -175,17 +153,8 @@ const MainSidebarContent = ({ profile, selectedGroup, groups, setSelectedGroup }
             )}
           </div>
         </div>
-      </SidebarContent>
+      </SidebarBody>
     </Sidebar>
-  );
-};
-
-// Create a wrapper component that provides the SidebarProvider context
-const MainSidebar = (props: MainSidebarProps) => {
-  return (
-    <SidebarProvider>
-      <MainSidebarContent {...props} />
-    </SidebarProvider>
   );
 };
 
