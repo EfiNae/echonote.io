@@ -1,9 +1,8 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
-import { motion, HTMLMotionProps } from "framer-motion";
+import { motion, HTMLMotionProps, AnimatePresence } from "framer-motion";
 import { Menu, X } from "lucide-react";
-import { AnimatePresence } from "framer-motion";
 import { useSidebar } from "./sidebar-context";
 
 export const Sidebar = ({

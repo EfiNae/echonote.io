@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Home, MessageSquare, Bookmark, Settings, FolderClosed, Plus } from 'lucide-react';
 import { Group } from '@/types/notes';
 import { 
-  Sidebar, 
+  Sidebar,
   SidebarBody, 
   SidebarLink,
   Logo, 
