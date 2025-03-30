@@ -1,55 +1,81 @@
 
-import { Search, Plus } from 'lucide-react';
-import type { UserProfile } from '@/types/notes';
-import { Button } from '../ui/button';
+import { UserProfile } from '@/types/notes';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Search, PlusCircle, Settings } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 interface DashboardHeaderProps {
   profile: UserProfile | null;
+  onCreateNote: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  onCreateNote: () => void;
 }
 
-const formatDate = () => {
-  const now = new Date();
-  const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
-  return now.toLocaleDateString('en-US', options);
-};
+const DashboardHeader = ({ 
+  profile, 
+  onCreateNote, 
+  searchQuery, 
+  onSearchChange 
+}: DashboardHeaderProps) => {
+  const initials = profile?.first_name && profile?.last_name 
+    ? `${profile.first_name[0]}${profile.last_name[0]}`
+    : 'U';
 
-const DashboardHeader = ({ profile, searchQuery, onSearchChange, onCreateNote }: DashboardHeaderProps) => {
   return (
-    <div className="px-6 md:px-8 pt-6 pb-3 border-b border-gray-100 dark:border-gray-800">
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-semibold text-gray-800 dark:text-gray-100 tracking-tight">
-            {profile?.user_type === 'student' ? 'Study Notes' : 'Work Notes'}
-          </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {formatDate()}
-          </p>
-        </div>
-        
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" />
-            <input 
-              type="text" 
-              placeholder={profile?.user_type === 'student' ? 'Search study notes...' : 'Search work notes...'} 
-              className="pl-9 pr-4 py-2 h-9 w-full sm:w-64 md:w-80 border border-gray-200 dark:border-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all shadow-sm bg-white dark:bg-gray-900 dark:text-gray-200"
+    <div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 sticky top-0 z-10">
+      <div className="flex items-center justify-between h-16 px-4 md:px-6 lg:px-8">
+        <div className="flex items-center gap-4 flex-1">
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-white hidden md:block">Dashboard</h1>
+          
+          <div className="relative w-full max-w-md">
+            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500 dark:text-gray-400" />
+            <Input
+              type="search"
+              placeholder="Search notes..."
+              className="w-full pl-8 bg-gray-50 dark:bg-gray-900 border-gray-200 dark:border-gray-700"
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
+        </div>
+        
+        <div className="flex items-center gap-3">
+          {/* Add the theme toggle component */}
+          <ThemeToggle />
+          
+          <Button 
+            onClick={onCreateNote}
+            className="hidden md:flex"
+          >
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Create Note
+          </Button>
           
           <Button
-            onClick={onCreateNote}
-            variant="default"
-            size="sm"
-            className="bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm"
+            onClick={onCreateNote} 
+            size="icon"
+            className="md:hidden"
           >
-            <Plus size={16} className="mr-1" />
-            New
+            <PlusCircle className="h-5 w-5" />
+            <span className="sr-only">Create Note</span>
           </Button>
+
+          <Link to="/settings">
+            <Button variant="ghost" size="icon" className="rounded-full">
+              <Settings className="h-5 w-5 text-gray-600 dark:text-gray-300" />
+              <span className="sr-only">Settings</span>
+            </Button>
+          </Link>
+          
+          <Link to="/settings">
+            <Avatar className="h-8 w-8">
+              <AvatarImage src={profile?.avatar_url || ''} />
+              <AvatarFallback className="bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300">{initials}</AvatarFallback>
+            </Avatar>
+          </Link>
         </div>
       </div>
     </div>

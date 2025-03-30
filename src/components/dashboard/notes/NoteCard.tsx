@@ -48,25 +48,28 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           </button>
         </div>
         
+        {/* Fix: Display HTML content properly as plain text */}
         {summaryPreview && (
-          <div className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-4">
-            {summaryPreview}
-          </div>
+          <div 
+            className="text-sm text-gray-600 dark:text-gray-400 line-clamp-3 mb-4"
+            dangerouslySetInnerHTML={{ __html: summaryPreview }}
+          />
         )}
         
         <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-500 mt-auto">
           <div className="flex items-center">
-            {note.duration && (
-              <span className="mr-2">{Math.round(note.duration / 60)} min</span>
+            {/* Use optional chaining for properties that might not exist */}
+            {note.audio_url && (
+              <span className="mr-2">Audio</span>
             )}
             {note.created_at && (
               <span>{formatDate(note.created_at)}</span>
             )}
           </div>
           
-          {note.group && (
+          {note.group_id && (
             <span className="bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-full text-gray-600 dark:text-gray-400">
-              {note.group}
+              {note.group_id}
             </span>
           )}
         </div>
