@@ -5,14 +5,19 @@ import { Home, MessageSquare, Bookmark, Settings, FolderClosed, Plus } from 'luc
 import { Group } from '@/types/notes';
 import { 
   Sidebar,
-  SidebarBody, 
-  SidebarLink,
-  Logo, 
-  LogoIcon,
+  SidebarContent,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  SidebarProvider,
   useSidebar
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+// Import from specific files instead of the main sidebar index
+import { Logo, LogoIcon } from '@/components/ui/sidebar/sidebar-logo';
+import { SidebarLink } from '@/components/ui/sidebar/sidebar-link';
 
 interface MainSidebarProps {
   profile: {
@@ -59,7 +64,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
 
   return (
     <Sidebar>
-      <SidebarBody className="justify-between gap-10">
+      <SidebarContent className="justify-between gap-10">
         <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
           {/* Logo */}
           <div className="mb-6">
@@ -176,7 +181,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
             )}
           </div>
         </div>
-      </SidebarBody>
+      </SidebarContent>
     </Sidebar>
   );
 };
