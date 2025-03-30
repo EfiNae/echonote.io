@@ -1,3 +1,4 @@
+
 import { cn } from "@/lib/utils";
 import { Link } from "react-router-dom";
 import React, { useState, createContext, useContext } from "react";
@@ -73,7 +74,6 @@ export const SidebarBody = (props: React.ComponentProps<typeof motion.div>) => {
   return (
     <>
       <DesktopSidebar {...props} />
-      {/* Fix: Cast the props to unknown first before casting to the target type */}
       <MobileSidebar {...(props as unknown as React.HTMLAttributes<HTMLDivElement>)} />
     </>
   );
@@ -88,12 +88,13 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        "h-full px-4 py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 w-[300px] flex-shrink-0",
+        "h-full hidden md:flex md:flex-col bg-neutral-100 dark:bg-neutral-800 flex-shrink-0 overflow-hidden",
         className
       )}
       animate={{
-        width: animate ? (open ? "300px" : "60px") : "300px",
+        width: animate ? (open ? "280px" : "76px") : "280px",
       }}
+      transition={{ duration: 0.2, ease: "easeInOut" }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
       {...props}
@@ -168,34 +169,42 @@ export const SidebarLink = ({
     <Link
       to={link.href}
       className={cn(
-        "flex items-center justify-start gap-2 group/sidebar py-2",
-        isActive && "text-indigo-600",
+        "flex items-center justify-start gap-2 py-2 px-2 rounded-lg hover:bg-gray-200 transition-all",
+        isActive && "bg-gray-200 text-indigo-600",
         className
       )}
       {...props}
     >
-      {link.icon}
-      <motion.span
-        animate={{
-          display: animate ? (open ? "inline-block" : "none") : "inline-block",
-          opacity: animate ? (open ? 1 : 0) : 1,
-        }}
-        className={cn(
-          "text-neutral-700 dark:text-neutral-200 text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0",
-          isActive && "text-indigo-600 font-medium"
+      <span className={cn("text-gray-500", isActive && "text-indigo-600")}>
+        {link.icon}
+      </span>
+      <AnimatePresence mode="wait">
+        {(animate ? open : true) && (
+          <motion.span
+            initial={{ opacity: 0, width: 0 }}
+            animate={{ opacity: 1, width: "auto" }}
+            exit={{ opacity: 0, width: 0 }}
+            transition={{ duration: 0.2 }}
+            className={cn(
+              "text-gray-700 dark:text-neutral-200 text-sm whitespace-pre overflow-hidden",
+              isActive && "text-indigo-600 font-medium"
+            )}
+          >
+            {link.label}
+          </motion.span>
         )}
-      >
-        {link.label}
-      </motion.span>
+      </AnimatePresence>
     </Link>
   );
 };
 
 export const Logo = () => {
+  const { open, animate } = useSidebar();
+  
   return (
     <Link
       to="/"
-      className="font-normal flex space-x-2 items-center text-sm text-black py-1 relative z-20"
+      className="font-normal flex items-center text-sm text-black py-1 relative z-20"
     >
       <div className="flex items-center">
         <svg viewBox="0 0 24 24" className="w-7 h-7 text-indigo-600" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -203,13 +212,19 @@ export const Logo = () => {
           <path d="M10 4V20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 5"/>
         </svg>
       </div>
-      <motion.span
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        className="font-medium text-black dark:text-white whitespace-pre"
-      >
-        EchoNote
-      </motion.span>
+      <AnimatePresence mode="wait">
+        {(animate ? open : true) && (
+          <motion.span
+            initial={{ opacity: 0, width: 0 }}
+            animate={{ opacity: 1, width: "auto" }}
+            exit={{ opacity: 0, width: 0 }}
+            transition={{ duration: 0.2 }}
+            className="font-medium text-black dark:text-white whitespace-pre ml-2"
+          >
+            EchoNote
+          </motion.span>
+        )}
+      </AnimatePresence>
     </Link>
   );
 };
