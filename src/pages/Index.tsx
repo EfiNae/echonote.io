@@ -12,6 +12,7 @@ import PinnedNotes from '@/components/dashboard/PinnedNotes';
 import NoteDialog from '@/components/dashboard/NoteDialog';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
+import { SidebarProvider } from '@/components/ui/sidebar';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -59,13 +60,15 @@ const Index = () => {
 
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
-      {/* Main sidebar */}
-      <MainSidebar 
-        profile={userProfile}
-        selectedGroup={selectedGroup}
-        groups={groups}
-        setSelectedGroup={setSelectedGroup}
-      />
+      {/* Main sidebar wrapped with SidebarProvider */}
+      <SidebarProvider>
+        <MainSidebar 
+          profile={userProfile}
+          selectedGroup={selectedGroup}
+          groups={groups}
+          setSelectedGroup={setSelectedGroup}
+        />
+      </SidebarProvider>
       
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
