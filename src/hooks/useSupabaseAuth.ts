@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { User, Session } from "@supabase/supabase-js";
 
 interface UserProfile {
   onboarding_completed: boolean;
@@ -26,6 +27,10 @@ export const useSupabaseAuth = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(true);
   
   const [formData, setFormData] = useState({
     email: "",
@@ -33,6 +38,65 @@ export const useSupabaseAuth = () => {
     firstName: "",
     lastName: "",
   });
+
+  useEffect(() => {
+    // Set up the auth state listener
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (event, currentSession) => {
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+        
+        if (currentSession?.user) {
+          // Fetch user profile when session changes
+          try {
+            const { data: profileData } = await supabase
+              .from("profiles")
+              .select("*")
+              .eq("id", currentSession.user.id)
+              .maybeSingle();
+            
+            setProfile(profileData);
+          } catch (error) {
+            console.error("Error fetching profile:", error);
+          }
+        } else {
+          setProfile(null);
+        }
+        
+        setLoading(false);
+      }
+    );
+
+    // Initial session check
+    const checkInitialSession = async () => {
+      try {
+        const { data: { session: initialSession } } = await supabase.auth.getSession();
+        setSession(initialSession);
+        setUser(initialSession?.user ?? null);
+        
+        if (initialSession?.user) {
+          const { data: profileData } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", initialSession.user.id)
+            .maybeSingle();
+          
+          setProfile(profileData);
+        }
+      } catch (error) {
+        console.error("Error checking initial session:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkInitialSession();
+
+    // Cleanup subscription on unmount
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const checkSession = async () => {
     try {
@@ -149,7 +213,6 @@ export const useSupabaseAuth = () => {
   const updateProfile = async (profileData: Partial<UserProfile>) => {
     setIsLoading(true);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("No session found");
 
       const { error } = await supabase
@@ -158,6 +221,9 @@ export const useSupabaseAuth = () => {
         .eq("id", session.user.id);
 
       if (error) throw error;
+
+      // Update local profile state
+      setProfile(prev => ({...prev, ...profileData} as UserProfile));
 
       toast({
         title: "Profile updated successfully!",
@@ -182,6 +248,10 @@ export const useSupabaseAuth = () => {
 
   return {
     isLoading,
+    loading,
+    session,
+    user,
+    profile,
     formData,
     updateFormData,
     checkSession,

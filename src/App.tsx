@@ -58,10 +58,31 @@ const App = () => (
             } 
           />
           <Route path="/auth" element={<Auth />} />
-          <Route path="/onboarding" element={<Onboarding />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route 
+            path="/onboarding" 
+            element={
+              <AuthGuard>
+                <Onboarding />
+              </AuthGuard>
+            } 
+          />
+          <Route 
+            path="/settings" 
+            element={
+              <AuthGuard>
+                <Settings />
+              </AuthGuard>
+            } 
+          />
           <Route path="/shared/:token" element={<SharedNote />} />
-          <Route path="/brainstorming" element={<Brainstorming />} />
+          <Route 
+            path="/brainstorming" 
+            element={
+              <AuthGuard>
+                <Brainstorming />
+              </AuthGuard>
+            } 
+          />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </BrowserRouter>
