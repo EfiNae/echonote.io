@@ -1,163 +1,101 @@
 
-import { useState } from 'react';
-import { useToast } from "@/components/ui/use-toast";
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import Sidebar from '@/components/dashboard/Sidebar';
-import NotesList from '@/components/dashboard/NotesList';
-import PinnedNotes from '@/components/dashboard/PinnedNotes';
-import NoteDialog from '@/components/dashboard/NoteDialog';
-import CreateNoteDialog from '@/components/dashboard/CreateNoteDialog';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
-import CreateNoteButton from '@/components/dashboard/CreateNoteButton';
+import NotesList from '@/components/dashboard/NotesList';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
+import CreateNoteDialog from '@/components/dashboard/CreateNoteDialog';
+import MainSidebar from '@/components/dashboard/MainSidebar';
 import { useNotes } from '@/hooks/useNotes';
-import type { Note } from '@/types/notes';
-import { useQueryClient } from '@tanstack/react-query';
+import PinnedNotes from '@/components/dashboard/PinnedNotes';
+import NoteDialog from '@/components/dashboard/NoteDialog';
 
 const Dashboard = () => {
-  const { toast } = useToast();
-  const [showNewNoteDialog, setShowNewNoteDialog] = useState(false);
-  const [selectedGroup, setSelectedGroup] = useState('all');
-  const [expandedNote, setExpandedNote] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
-  const queryClient = useQueryClient();
-
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
-  const { data: notes = [], refetch: refetchNotes } = useNotes(selectedGroup);
+  const { data: notes = [], isLoading: notesLoading } = useNotes();
+  
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState('all');
+  const [selectedNote, setSelectedNote] = useState<string | null>(null);
 
-  const filteredNotes = notes.filter(note => {
-    const matchesSearch = searchQuery.length === 0 ||
-      note.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      note.summary?.toLowerCase().includes(searchQuery.toLowerCase());
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) {
+        navigate("/auth");
+      } else {
+        setIsAuthenticated(true);
+      }
+      setAuthChecking(false);
+    };
+    
+    checkAuth();
+  }, [navigate]);
 
-    return matchesSearch;
-  });
+  // Filter notes based on selected group
+  const filteredNotes = selectedGroup === 'all'
+    ? notes
+    : notes.filter(note => note.group_id === selectedGroup);
 
-  const pinnedNotes = filteredNotes.filter(note => note.pinned);
-  const unpinnedNotes = filteredNotes.filter(note => !note.pinned);
+  // Find pinned notes
+  const pinnedNotes = notes.filter(note => note.is_pinned);
 
-  const handleTogglePin = async (noteId: string, currentPinned: boolean) => {
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .update({ pinned: !currentPinned })
-        .eq('id', noteId);
-
-      if (error) throw error;
-      refetchNotes();
-      
-      toast({
-        title: currentPinned ? "Note unpinned" : "Note pinned",
-        description: "Your note has been updated successfully.",
-      });
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error updating note",
-        description: error.message,
-      });
-    }
-  };
-
-  const handleDeleteNote = async (noteId: string) => {
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .delete()
-        .eq('id', noteId);
-
-      if (error) throw error;
-      refetchNotes();
-      setExpandedNote(null);
-      
-      toast({
-        title: "Note deleted",
-        description: "Your note has been deleted successfully.",
-      });
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error deleting note",
-        description: error.message,
-      });
-    }
-  };
-
-  const handleNoteCreated = async () => {
-    console.log('Note created, refreshing notes...');
-    await queryClient.invalidateQueries({ queryKey: ['notes'] });
-    setShowNewNoteDialog(false);
-    toast({
-      title: "Note created",
-      description: "Your note has been created successfully.",
-    });
-  };
-
-  const handleNoteDialogClose = () => {
-    // Refresh notes list after a note dialog is closed to get the updated content
-    queryClient.invalidateQueries({ queryKey: ['notes'] });
-    setExpandedNote(null);
-  };
-
-  const currentNote = expandedNote ? notes.find(note => note.id === expandedNote) : null;
+  // Show loading state while checking authentication
+  if (authChecking) {
+    return <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
+    </div>;
+  }
 
   return (
-    <div className="flex h-screen bg-gray-50">
-      <Sidebar 
-        profile={profile} 
+    <div className="flex h-screen bg-gray-50 overflow-hidden">
+      {/* Main sidebar */}
+      <MainSidebar 
+        profile={profile}
         selectedGroup={selectedGroup}
         groups={groups}
         setSelectedGroup={setSelectedGroup}
       />
       
+      {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex-1 overflow-y-auto">
-          <DashboardHeader
-            profile={profile}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onCreateNote={() => setShowNewNoteDialog(true)}
-          />
-          
-          <div className="px-8 pb-8">
+        <DashboardHeader 
+          onCreateNote={() => setCreateDialogOpen(true)}
+        />
+        
+        <div className="flex-1 overflow-y-auto p-6">
+          {pinnedNotes.length > 0 && (
             <PinnedNotes 
-              notes={pinnedNotes}
-              onNoteClick={(noteId) => setExpandedNote(noteId)}
-              onPinNote={handleTogglePin}
+              notes={pinnedNotes} 
+              onNoteClick={(id) => setSelectedNote(id)}
             />
-            
-            <div className="flex items-center mb-4">
-              <h2 className="text-sm font-medium text-gray-600">All Notes</h2>
-            </div>
-            
-            <NotesList 
-              notes={unpinnedNotes}
-              onNoteClick={(noteId) => setExpandedNote(noteId)}
-              onPinNote={handleTogglePin}
-            />
-
-            <CreateNoteButton onClick={() => setShowNewNoteDialog(true)} />
-          </div>
+          )}
+          
+          <NotesList 
+            notes={filteredNotes} 
+            isLoading={notesLoading}
+            onNoteClick={(id) => setSelectedNote(id)}
+          />
         </div>
       </div>
       
-      {showNewNoteDialog && (
-        <CreateNoteDialog 
-          onClose={() => setShowNewNoteDialog(false)} 
-          onNoteCreated={handleNoteCreated}
-        />
-      )}
+      {/* Dialogs */}
+      <CreateNoteDialog 
+        open={createDialogOpen} 
+        onOpenChange={setCreateDialogOpen} 
+      />
       
-      {expandedNote && currentNote && (
-        <NoteDialog
-          note={currentNote}
-          onClose={handleNoteDialogClose}
-          onPin={handleTogglePin}
-          onDelete={handleDeleteNote}
-        />
-      )}
+      <NoteDialog 
+        noteId={selectedNote} 
+        open={!!selectedNote} 
+        onOpenChange={() => setSelectedNote(null)}
+      />
     </div>
   );
 };

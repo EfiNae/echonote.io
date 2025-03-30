@@ -4,7 +4,6 @@ import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat"
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
 import { supabase } from "@/integrations/supabase/client";
-import Sidebar from '@/components/dashboard/Sidebar';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import EmptyChat from '@/components/brainstorming/EmptyChat';
@@ -12,6 +11,7 @@ import { useBrainstormingState } from '@/hooks/useBrainstormingState';
 import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import { useNavigate } from 'react-router-dom';
+import MainSidebar from '@/components/dashboard/MainSidebar';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -161,7 +161,7 @@ const Brainstorming = () => {
   return (
     <div className="flex h-screen bg-gray-50 overflow-hidden">
       {/* Main EchoNote Sidebar */}
-      <Sidebar 
+      <MainSidebar 
         profile={profile} 
         selectedGroup={selectedGroup}
         groups={groups}

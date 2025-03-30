@@ -10,7 +10,7 @@ interface ChatHeaderProps {
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
   return (
-    <div className="px-4 py-3 border-b flex items-center justify-between">
+    <div className="px-4 py-3 border-b flex items-center justify-between bg-white">
       <h2 className="text-lg font-medium flex-1">{title}</h2>
       <div>
         <Button
