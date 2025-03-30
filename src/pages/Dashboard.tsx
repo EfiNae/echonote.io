@@ -16,13 +16,14 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
-  const { data: notes = [], isLoading: notesLoading } = useNotes();
+  const { data: notes = [], isLoading: notesLoading } = useNotes('all');
   
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -38,13 +39,24 @@ const Dashboard = () => {
     checkAuth();
   }, [navigate]);
 
-  // Filter notes based on selected group
-  const filteredNotes = selectedGroup === 'all'
-    ? notes
-    : notes.filter(note => note.group_id === selectedGroup);
+  // Filter notes based on selected group and search query
+  const filteredNotes = notes.filter(note => {
+    const matchesGroup = selectedGroup === 'all' || note.group_id === selectedGroup;
+    const matchesSearch = !searchQuery || 
+      note.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+      (note.summary && note.summary.toLowerCase().includes(searchQuery.toLowerCase()));
+    
+    return matchesGroup && matchesSearch;
+  });
 
   // Find pinned notes
-  const pinnedNotes = notes.filter(note => note.is_pinned);
+  const pinnedNotes = notes.filter(note => note.pinned);
+
+  // Handle note pin toggle
+  const handlePinNote = (noteId: string, isPinned: boolean) => {
+    // Logic would be implemented here
+    console.log("Toggle pin for note:", noteId, isPinned);
+  };
 
   // Show loading state while checking authentication
   if (authChecking) {
@@ -66,7 +78,10 @@ const Dashboard = () => {
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <DashboardHeader 
+          profile={profile}
           onCreateNote={() => setCreateDialogOpen(true)}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
         />
         
         <div className="flex-1 overflow-y-auto p-6">
@@ -74,21 +89,23 @@ const Dashboard = () => {
             <PinnedNotes 
               notes={pinnedNotes} 
               onNoteClick={(id) => setSelectedNote(id)}
+              onPinNote={handlePinNote}
             />
           )}
           
           <NotesList 
             notes={filteredNotes} 
-            isLoading={notesLoading}
+            loading={notesLoading}
             onNoteClick={(id) => setSelectedNote(id)}
+            onPinNote={handlePinNote}
           />
         </div>
       </div>
       
       {/* Dialogs */}
       <CreateNoteDialog 
-        open={createDialogOpen} 
-        onOpenChange={setCreateDialogOpen} 
+        isOpen={createDialogOpen} 
+        onClose={() => setCreateDialogOpen(false)} 
       />
       
       <NoteDialog 
