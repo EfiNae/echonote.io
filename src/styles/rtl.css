@@ -108,20 +108,3 @@
   text-align: right !important;
   unicode-bidi: bidi-override;
 }
-
-/* Enhanced styling for better readability */
-.prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
-  font-weight: 600;
-  margin-top: 1.5em;
-  margin-bottom: 0.75em;
-}
-
-.prose p {
-  margin-bottom: 1.25em;
-  line-height: 1.7;
-}
-
-.prose ul li,
-.prose ol li {
-  margin-bottom: 0.5em;
-}

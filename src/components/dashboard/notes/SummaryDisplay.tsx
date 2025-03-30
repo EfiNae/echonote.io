@@ -1,11 +1,10 @@
-
 import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import EditableContent from './EditableContent';
 import { isSummaryTruncated } from '@/utils/summaryProcessing';
 
@@ -115,7 +114,7 @@ const SummaryDisplay = ({
         </Alert>
       )}
       
-      <Card className={`w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm overflow-hidden ${isRTL ? 'rtl-container' : ''}`}>
+      <Card className={`w-full flex-1 bg-white rounded-lg border border-gray-100 shadow-sm ${isRTL ? 'rtl-container' : ''}`}>
         <div 
           className={`p-6 h-full ${isRTL ? 'rtl-summary' : ''}`}
           dir={isRTL ? "rtl" : "ltr"}

@@ -39,18 +39,15 @@ const NoteDialogContent = ({
 
   return (
     <div 
-      className="flex-1 overflow-y-auto p-6"
+      className={`flex-1 overflow-y-auto p-6`}
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
-      {/* More compact metadata placement */}
-      <div className="mb-6">
-        <NoteDialogFooter 
-          note={note} 
-          isRTL={isRTL} 
-          onPlayAudio={onPlayAudio}
-        />
-      </div>
+      <NoteDialogFooter 
+        note={note} 
+        isRTL={isRTL} 
+        onPlayAudio={onPlayAudio}
+      />
       
       <SummaryDisplay 
         summary={note.summary || ''} 

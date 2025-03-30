@@ -42,17 +42,16 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
   };
 
   return (
-    <Card className="bg-white relative border border-gray-100 shadow-sm">
+    <Card className="bg-white relative">
       <div className="absolute top-2 right-2 z-10">
         <Button
           variant="ghost"
           size="sm"
           onClick={handleCopyTranscript}
           className="text-gray-500 hover:text-gray-700"
-          title="Copy transcript"
+          title="Copy full transcript"
         >
-          <Copy size={16} className="mr-1.5" />
-          <span className="text-xs">Copy transcript</span>
+          <Copy size={16} />
         </Button>
       </div>
       
@@ -61,7 +60,7 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
         dir={isRTL ? 'rtl' : 'ltr'}
         lang={isRTL ? 'he' : 'en'}
       >
-        <ScrollArea className="h-[200px] pr-4" type="auto">
+        <ScrollArea className="max-h-[300px]" type="always">
           {(showFullTranscript ? formattedTranscriptParagraphs : previewParagraphs).map((paragraph, index) => (
             <p key={index} className={`mb-4 text-gray-700 leading-relaxed last:mb-1 ${isRTL ? 'text-right' : 'text-left'}`}>
               {paragraph}
@@ -72,19 +71,19 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
         {hasMoreContent && (
           <button
             onClick={() => setShowFullTranscript(!showFullTranscript)}
-            className={`flex items-center justify-center w-full mt-4 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors ${
+            className={`flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors ${
               isRTL ? 'flex-row-reverse' : ''
             }`}
           >
             {showFullTranscript ? (
               <>
                 <span>Show less</span>
-                <ChevronUp size={16} className={isRTL ? 'ml-1.5' : 'mr-1.5'} />
+                <ChevronUp size={16} className={isRTL ? 'ml-1' : 'mr-1'} />
               </>
             ) : (
               <>
                 <span>Show more</span>
-                <ChevronDown size={16} className={isRTL ? 'ml-1.5' : 'mr-1.5'} />
+                <ChevronDown size={16} className={isRTL ? 'ml-1' : 'mr-1'} />
               </>
             )}
           </button>

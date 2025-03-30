@@ -1,3 +1,4 @@
+
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
@@ -191,7 +192,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
         }}
       >
         <DialogContent 
-          className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden bg-gray-50 rounded-xl shadow-lg animate-fade-in`}
+          className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
           onInteractOutside={(e) => e.preventDefault()}
           dir={isRTL ? "rtl" : "ltr"}
         >
