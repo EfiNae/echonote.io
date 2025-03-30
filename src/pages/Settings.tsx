@@ -3,10 +3,10 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
-import { Sidebar, SidebarBody, Logo, SidebarLink, SidebarProvider } from '@/components/ui/sidebar';
 import MainSidebar from '@/components/dashboard/MainSidebar';
 import { useGroups } from '@/hooks/useGroups';
 import { useProfile } from '@/hooks/useProfile';
+import { SidebarProvider } from '@/components/ui/sidebar';
 
 const Settings = () => {
   const navigate = useNavigate();
