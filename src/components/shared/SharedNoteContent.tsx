@@ -28,7 +28,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
     >
       <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
         <div className="p-6 sm:p-8">
-          <div className="mb-4 flex justify-between items-center">
+          <div className="mb-3 flex justify-between items-center">
             <Link to="/" className={`inline-flex items-center text-indigo-600 hover:text-indigo-800 transition-colors ${isRTL ? 'flex-row-reverse' : ''}`}>
               <ArrowLeft size={16} className={isRTL ? 'ml-2' : 'mr-2'} />
               <span>Return to Dashboard</span>
@@ -44,7 +44,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           </div>
           
           <h1 
-            className={`text-2xl font-bold text-gray-800 mb-2 ${isRTL ? 'text-right' : 'text-left'}`}
+            className={`text-3xl font-bold text-gray-800 mb-3 ${isRTL ? 'text-right' : 'text-left'}`}
             dir="auto" /* Use auto detection for title as well */
             style={{ textAlign: isRTL ? 'right' : 'left' }}
           >
@@ -52,7 +52,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           </h1>
           
           {note.audio_url && (
-            <div className="mb-2">
+            <div className="mb-3">
               <NoteMetadata 
                 date={note.created_at ? new Date(note.created_at).toLocaleDateString() : 'Unknown date'}
                 language={note.language}

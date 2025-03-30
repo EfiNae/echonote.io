@@ -3,6 +3,7 @@ import { Note } from '@/types/notes';
 import SummaryDisplay from '../SummaryDisplay';
 import NoteDialogFooter from './NoteDialogFooter';
 import { useRef, useState } from 'react';
+import EditableTitle from '../EditableTitle';
 
 interface NoteDialogContentProps {
   note: Note;
@@ -11,6 +12,7 @@ interface NoteDialogContentProps {
   onPlayAudio: () => void;
   onContentChange: (content: string) => void;
   onHasChanges: (hasChanges: boolean) => void;
+  onTitleChange: (title: string) => void;
 }
 
 const NoteDialogContent = ({ 
@@ -19,7 +21,8 @@ const NoteDialogContent = ({
   langAttribute, 
   onPlayAudio,
   onContentChange,
-  onHasChanges
+  onHasChanges,
+  onTitleChange
 }: NoteDialogContentProps) => {
   // Track current content
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -39,15 +42,28 @@ const NoteDialogContent = ({
 
   return (
     <div 
-      className="flex-1 overflow-y-auto p-4 pt-1 bg-background/95"
+      className="flex-1 overflow-y-auto p-6 pt-3 pb-4 bg-background/95"
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
-      <NoteDialogFooter 
-        note={note} 
-        isRTL={isRTL} 
-        onPlayAudio={onPlayAudio}
-      />
+      <div className="mb-2">
+        <EditableTitle 
+          initialTitle={note.title}
+          isRTL={isRTL}
+          onChange={onTitleChange}
+          className={isRTL ? 'text-right' : 'text-left'}
+        />
+      </div>
+      
+      {note.audio_url && (
+        <div className="mb-3">
+          <NoteDialogFooter 
+            note={note} 
+            isRTL={isRTL} 
+            onPlayAudio={onPlayAudio}
+          />
+        </div>
+      )}
       
       <SummaryDisplay 
         summary={note.summary || ''} 

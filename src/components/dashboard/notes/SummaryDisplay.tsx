@@ -112,20 +112,18 @@ const SummaryDisplay = ({
         </Alert>
       )}
       
-      <Card className={`w-full flex-1 bg-background rounded-xl border-border/50 shadow-md transition-all hover:shadow-lg ${isRTL ? 'rtl-container' : ''}`}>
-        <div 
-          className={`p-4 h-full ${isRTL ? 'rtl-summary' : ''}`}
-          dir={isRTL ? "rtl" : "ltr"}
-          lang={langAttribute}
-        >
-          <EditableContent 
-            initialContent={formattedSummary.__html || '<p><br></p>'}
-            isRTL={isRTL}
-            onChange={handleContentUpdate}
-            onContentChanged={handleContentChanged}
-          />
-        </div>
-      </Card>
+      <div 
+        className={`w-full flex-1 ${isRTL ? 'rtl-container' : ''}`}
+        dir={isRTL ? "rtl" : "ltr"}
+        lang={langAttribute}
+      >
+        <EditableContent 
+          initialContent={formattedSummary.__html || '<p><br></p>'}
+          isRTL={isRTL}
+          onChange={handleContentUpdate}
+          onContentChanged={handleContentChanged}
+        />
+      </div>
     </div>
   );
 };

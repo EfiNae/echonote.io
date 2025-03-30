@@ -1,4 +1,3 @@
-
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useState, useEffect } from 'react';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
@@ -208,7 +207,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
           ) : note ? (
             <>
               <NoteDialogHeader 
-                title={note.title}
+                title=""
                 isRTL={isRTL}
                 isExpanded={isExpanded}
                 onPin={handlePinNote}
@@ -217,7 +216,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
                 onClose={handleClose}
                 onCopy={onCopyContent}
                 onShare={onShareNote}
-                onTitleChange={onTitleChange}
               />
               
               <NoteDialogContent
@@ -227,6 +225,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
                 onPlayAudio={onPlayAudio}
                 onContentChange={onContentChange}
                 onHasChanges={handleHasChanges}
+                onTitleChange={onTitleChange}
               />
               
               <NoteDialogTranscript
