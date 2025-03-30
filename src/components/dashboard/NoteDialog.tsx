@@ -1,13 +1,13 @@
 
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { useEffect, useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
+import { Note } from '@/types/notes';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
 import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
-import { useEffect, useState } from 'react';
-import { useNotes } from '@/hooks/useNotes';
-import { useToast } from '@/hooks/use-toast';
-import { updateNote } from '@/services/noteService';
-import LoadingSpinner from '../shared/LoadingSpinner';
+import TranscriptDisplay from './notes/TranscriptDisplay';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -16,136 +16,205 @@ interface NoteDialogProps {
 }
 
 const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
-  const { data: notes = [], refetch } = useNotes('all');
-  const [note, setNote] = useState<any>(null);
+  const [note, setNote] = useState<Note | null>(null);
+  const [loading, setLoading] = useState(false);
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(true);
-  const [isExpanded, setIsExpanded] = useState(false);
   
-  const {
+  const { 
+    isExpanded,
+    handlePlayAudio,
     handleCopyContent,
     handleShareNote,
+    handleToggleExpand,
     handleTitleChange,
-    handleContentChange
+    handleContentChange 
   } = useNoteDialog();
 
-  // Find the note when noteId changes
+  // Effect to fetch note data
   useEffect(() => {
-    if (noteId && notes) {
-      const foundNote = notes.find(n => n.id === noteId);
-      setNote(foundNote);
-      setIsLoading(false);
-    } else {
-      setNote(null);
-      setIsLoading(false);
-    }
-  }, [noteId, notes]);
-
-  // If the note is not found but should be, we can handle that case
-  const handleOpenChange = (newOpenState: boolean) => {
-    onOpenChange(newOpenState);
-    if (!newOpenState) {
-      // Small delay before clearing the note to avoid UI flicker
-      setTimeout(() => {
-        setNote(null);
-        setIsLoading(true);
-        setIsExpanded(false); // Reset expanded state when closing
-      }, 300);
-    }
-  };
-
-  const handlePinNote = async () => {
-    if (!noteId || !note) return;
-    
-    try {
-      const newPinnedState = !note.pinned;
-      await updateNote(noteId, { pinned: newPinnedState });
-      toast({
-        title: newPinnedState ? "Note pinned" : "Note unpinned",
-        description: newPinnedState 
-          ? "Note will appear in pinned section" 
-          : "Note removed from pinned section",
-      });
-      // Update the local state immediately
-      setNote(prev => ({...prev, pinned: newPinnedState}));
-      refetch();
-    } catch (error) {
-      console.error("Error toggling pin status:", error);
-      toast({
-        variant: "destructive",
-        title: "Error",
-        description: "Could not update pin status",
-      });
-    }
-  };
-
-  const handleDeleteNote = async () => {
-    if (!noteId) return;
-    
-    try {
-      // Close the dialog first for better UX
-      handleOpenChange(false);
+    const fetchNoteData = async () => {
+      if (!noteId) return;
       
-      // Here you would implement the actual note deletion
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('notes')
+          .select('*')
+          .eq('id', noteId)
+          .single();
+          
+        if (error) throw error;
+        
+        setNote(data);
+      } catch (error) {
+        console.error('Error fetching note:', error);
+        toast({
+          variant: "destructive",
+          title: "Error",
+          description: "Failed to load note details",
+        });
+      } finally {
+        setLoading(false);
+      }
+    };
+    
+    if (open && noteId) {
+      fetchNoteData();
+    } else {
+      // Reset note when dialog closes
+      setNote(null);
+    }
+  }, [noteId, open, toast]);
+
+  // Handle dialog close
+  const handleClose = () => {
+    onOpenChange(false);
+  };
+  
+  // Handle note deletion
+  const handleDeleteNote = async () => {
+    if (!note) return;
+    
+    try {
+      const { error } = await supabase
+        .from('notes')
+        .delete()
+        .eq('id', note.id);
+        
+      if (error) throw error;
+      
       toast({
         title: "Note deleted",
-        description: "The note has been deleted",
+        description: "Note has been deleted successfully",
       });
-      refetch();
+      
+      handleClose();
     } catch (error) {
-      console.error("Error deleting note:", error);
+      console.error('Error deleting note:', error);
       toast({
         variant: "destructive",
-        title: "Error",
-        description: "Could not delete the note",
+        title: "Delete failed",
+        description: "Failed to delete note",
+      });
+    }
+  };
+  
+  // Handle note pin toggle
+  const handlePinNote = async () => {
+    if (!note) return;
+    
+    try {
+      const { error } = await supabase
+        .from('notes')
+        .update({ pinned: !note.pinned })
+        .eq('id', note.id);
+        
+      if (error) throw error;
+      
+      setNote({ ...note, pinned: !note.pinned });
+      
+      toast({
+        title: note.pinned ? "Note unpinned" : "Note pinned",
+        description: note.pinned ? "Note has been unpinned" : "Note has been pinned",
+      });
+    } catch (error) {
+      console.error('Error toggling pin status:', error);
+      toast({
+        variant: "destructive",
+        title: "Update failed",
+        description: "Failed to update pin status",
       });
     }
   };
 
-  const handleToggleExpand = () => {
-    setIsExpanded(!isExpanded);
+  // Content-specific handlers
+  const onPlayAudio = () => {
+    if (note?.audio_url) {
+      handlePlayAudio(note.audio_url);
+    }
+  };
+  
+  const onCopyContent = () => {
+    if (note?.summary) {
+      handleCopyContent(note.summary);
+    }
+  };
+  
+  const onShareNote = () => {
+    if (note?.id) {
+      handleShareNote(note.id);
+    }
+  };
+  
+  const onTitleChange = (newTitle: string) => {
+    if (note?.id) {
+      handleTitleChange(note.id, newTitle);
+      setNote({ ...note, title: newTitle });
+    }
+  };
+  
+  const onContentChange = (newContent: string) => {
+    if (note?.id) {
+      handleContentChange(note.id, newContent);
+      setNote({ ...note, summary: newContent });
+    }
   };
 
-  // Only render dialog content if we have a valid note
+  // Determine if the content is RTL
+  const isRTL = note?.is_rtl || false;
+  const langAttribute = isRTL ? 'he' : note?.language || 'en';
+  
+  // Dialog size based on expanded state
+  const dialogSize = isExpanded ? 'max-w-[90vw] w-[1500px]' : 'max-w-4xl';
+
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog 
+      open={open} 
+      onOpenChange={onOpenChange}
+    >
       <DialogContent 
-        className={`p-0 bg-transparent border-none shadow-none ${
-          isExpanded ? 'max-w-screen-xl w-[95vw] h-[90vh]' : 'max-w-4xl w-full'
-        }`}
+        className={`${dialogSize} h-[85vh] p-0 flex flex-col overflow-hidden`}
+        onInteractOutside={(e) => e.preventDefault()}
       >
-        {isLoading ? (
-          <div className="flex items-center justify-center h-40 bg-white rounded-lg">
-            <LoadingSpinner />
+        {loading ? (
+          <div className="flex-1 flex justify-center items-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-500"></div>
           </div>
         ) : note ? (
-          <div 
-            className="bg-white rounded-xl shadow-2xl w-full flex flex-col max-h-[90vh]"
-          >
+          <>
             <NoteDialogHeader 
               title={note.title}
-              isRTL={note.is_rtl}
+              isRTL={isRTL}
               isExpanded={isExpanded}
               onPin={handlePinNote}
               onDelete={handleDeleteNote}
               onToggleExpand={handleToggleExpand}
-              onClose={() => handleOpenChange(false)}
-              onCopy={() => handleCopyContent(note.content || note.summary)}
-              onShare={() => handleShareNote(note.id)}
-              onTitleChange={(title) => handleTitleChange(note.id, title)}
+              onClose={handleClose}
+              onCopy={onCopyContent}
+              onShare={onShareNote}
+              onTitleChange={onTitleChange}
             />
             
             <NoteDialogContent
               note={note}
-              isRTL={note.is_rtl}
-              langAttribute={note.is_rtl ? 'he' : (note.language || 'en')}
-              onPlayAudio={() => {}}
-              onContentChange={(content) => handleContentChange(note.id, content)}
+              isRTL={isRTL}
+              langAttribute={langAttribute}
+              onPlayAudio={onPlayAudio}
+              onContentChange={onContentChange}
             />
-          </div>
+            
+            {note.content && (
+              <div className="border-t border-gray-200 p-4 mt-auto">
+                <TranscriptDisplay 
+                  content={note.content} 
+                  isRTL={isRTL} 
+                />
+              </div>
+            )}
+          </>
         ) : (
-          <div className="flex items-center justify-center h-40 bg-white rounded-lg">
-            <p>Note not found</p>
+          <div className="flex-1 flex justify-center items-center text-gray-500">
+            Note not found
           </div>
         )}
       </DialogContent>

@@ -1,7 +1,6 @@
 
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '@/integrations/supabase/client';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import NotesList from '@/components/dashboard/NotesList';
 import { useProfile } from '@/hooks/useProfile';
@@ -15,37 +14,26 @@ import { useSupabaseAuth } from '@/hooks/useSupabaseAuth';
 
 const Index = () => {
   const navigate = useNavigate();
-  const { checkSession } = useSupabaseAuth();
-  const { data: profile } = useProfile();
+  const { session, profile, loading: authLoading } = useSupabaseAuth();
+  const { data: userProfile } = useProfile();
   const { data: groups = [] } = useGroups();
   const { data: notes = [], isLoading: notesLoading } = useNotes('all');
   
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [authChecking, setAuthChecking] = useState(true);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    const checkAuth = async () => {
-      const result = await checkSession();
-      if (!result?.session) {
-        navigate("/auth");
-      } else if (result?.profile && !result.profile.onboarding_completed) {
-        navigate("/onboarding");
-      } else {
-        setIsAuthenticated(true);
-      }
-      setAuthChecking(false);
-    };
-    
-    checkAuth();
-  }, [navigate, checkSession]);
+    // If authenticated but onboarding not completed, redirect to onboarding
+    if (session && profile && !profile.onboarding_completed) {
+      navigate('/onboarding');
+    }
+  }, [session, profile, navigate]);
 
   // Filter notes based on selected group and search query
   const filteredNotes = notes.filter(note => {
-    // Fix: Use optional chaining for group_id since it's now optional
+    // Use optional chaining for group_id since it's optional
     const matchesGroup = selectedGroup === 'all' || note.group_id === selectedGroup;
     const matchesSearch = !searchQuery || 
       note.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -64,7 +52,7 @@ const Index = () => {
   };
 
   // Show loading state while checking authentication
-  if (authChecking) {
+  if (authLoading) {
     return <div className="min-h-screen flex items-center justify-center">
       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
     </div>;
@@ -74,7 +62,7 @@ const Index = () => {
     <div className="flex h-screen bg-gray-50 overflow-hidden">
       {/* Main sidebar */}
       <MainSidebar 
-        profile={profile}
+        profile={userProfile}
         selectedGroup={selectedGroup}
         groups={groups}
         setSelectedGroup={setSelectedGroup}
@@ -83,7 +71,7 @@ const Index = () => {
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
         <DashboardHeader 
-          profile={profile}
+          profile={userProfile}
           onCreateNote={() => setCreateDialogOpen(true)}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}

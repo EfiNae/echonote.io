@@ -10,6 +10,7 @@ import {
   Logo, 
   LogoIcon 
 } from '@/components/ui/sidebar-new';
+import { Button } from '@/components/ui/button';
 
 interface MainSidebarProps {
   profile: {
@@ -24,7 +25,7 @@ interface MainSidebarProps {
 
 const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainSidebarProps) => {
   const location = useLocation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
 
   const mainLinks = [
     {
@@ -49,6 +50,11 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
     },
   ];
 
+  const handleCreateGroup = () => {
+    console.log("Create new group");
+    // Implement group creation logic here
+  };
+
   return (
     <Sidebar open={open} setOpen={setOpen}>
       <SidebarBody className="justify-between gap-10">
@@ -68,7 +74,11 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                 <SidebarLink 
                   key={link.href} 
                   link={link}
-                  isActive={location.pathname === link.href}
+                  isActive={
+                    link.href === '/' 
+                      ? location.pathname === '/'
+                      : location.pathname.startsWith(link.href)
+                  }
                 />
               ))}
             </div>
@@ -80,26 +90,29 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
               <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-2">
                 GROUPS
               </div>
-              <button 
-                className="text-gray-500 hover:text-indigo-600 transition-colors p-1 rounded-md hover:bg-gray-100"
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100"
+                onClick={handleCreateGroup}
                 title="Create new group"
               >
                 <Plus size={16} />
-              </button>
+              </Button>
             </div>
             <div className="flex flex-col gap-2">
               {groups.map(group => (
                 <div key={group.id} className="flex items-center group relative">
                   <button 
                     onClick={() => setSelectedGroup(group.id)}
-                    className={`flex items-center gap-2 py-2 w-full ${
+                    className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
                       selectedGroup === group.id 
-                        ? 'text-indigo-600 font-medium'
-                        : 'text-gray-700 hover:text-indigo-600'
-                    }`}
+                        ? 'bg-gray-100 text-indigo-600 font-medium'
+                        : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
+                    } transition-colors`}
                   >
                     <FolderClosed className="h-4 w-4 flex-shrink-0" />
-                    <span className={`text-sm transition-all duration-150 group-hover:translate-x-1 ${
+                    <span className={`text-sm transition-all duration-150 ${
                       selectedGroup === group.id ? 'text-indigo-600' : ''
                     }`}>
                       {group.name}
@@ -107,13 +120,19 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                   </button>
                 </div>
               ))}
+              
+              {groups.length === 0 && (
+                <div className="text-sm text-gray-500 px-2 py-2">
+                  No groups created yet
+                </div>
+              )}
             </div>
           </div>
         </div>
         
         {/* User Profile Section */}
-        <div className="border-t border-gray-200 pt-4">
-          <div className="flex items-center gap-2">
+        <div className="border-t border-gray-200 pt-4 mt-4">
+          <div className="flex items-center gap-2 px-2">
             <div className="w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold">
               {profile?.first_name?.[0]}{profile?.last_name?.[0]}
             </div>
