@@ -8,8 +8,7 @@ import NoteDialogTranscript from './notes/dialog/NoteDialogTranscript';
 import NoteDialogLoading from './notes/dialog/NoteDialogLoading';
 import NoteDialogNotFound from './notes/dialog/NoteDialogNotFound';
 import { useNoteData } from '@/hooks/useNoteData';
-import { supabase } from '@/integrations/supabase/client';
-import { useToast } from '@/hooks/use-toast';
+import { useNoteActions } from '@/hooks/useNoteActions';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -20,7 +19,13 @@ interface NoteDialogProps {
 const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [showTranscript, setShowTranscript] = useState(false);
   const { note, loading, setNote } = useNoteData(noteId, open);
-  const { toast } = useToast();
+  
+  // Use our new useNoteActions hook
+  const { isDeleting, handleDeleteNote, handlePinNote } = useNoteActions(
+    note, 
+    setNote, 
+    () => onOpenChange(false)
+  );
   
   const { 
     isExpanded,
@@ -35,62 +40,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   // Handle dialog close
   const handleClose = () => {
     onOpenChange(false);
-  };
-  
-  // Handle note deletion
-  const handleDeleteNote = async () => {
-    if (!note) return;
-    
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .delete()
-        .eq('id', note.id);
-        
-      if (error) throw error;
-      
-      toast({
-        title: "Note deleted",
-        description: "Note has been deleted successfully",
-      });
-      
-      handleClose();
-    } catch (error) {
-      console.error('Error deleting note:', error);
-      toast({
-        variant: "destructive",
-        title: "Delete failed",
-        description: "Failed to delete note",
-      });
-    }
-  };
-  
-  // Handle note pin toggle
-  const handlePinNote = async () => {
-    if (!note) return;
-    
-    try {
-      const { error } = await supabase
-        .from('notes')
-        .update({ pinned: !note.pinned })
-        .eq('id', note.id);
-        
-      if (error) throw error;
-      
-      setNote({ ...note, pinned: !note.pinned });
-      
-      toast({
-        title: note.pinned ? "Note unpinned" : "Note pinned",
-        description: note.pinned ? "Note has been unpinned" : "Note has been pinned",
-      });
-    } catch (error) {
-      console.error('Error toggling pin status:', error);
-      toast({
-        variant: "destructive",
-        title: "Update failed",
-        description: "Failed to update pin status",
-      });
-    }
   };
 
   // Content-specific handlers
