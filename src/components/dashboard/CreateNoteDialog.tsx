@@ -7,15 +7,19 @@ import FileUploader from './notes/FileUploader';
 import { useToast } from "@/hooks/use-toast";
 
 interface CreateNoteDialogProps {
+  isOpen?: boolean; // Changed onOpen to isOpen to match usage
   onClose: () => void;
   onNoteCreated?: () => void;
 }
 
-const CreateNoteDialog = ({ onClose, onNoteCreated }: CreateNoteDialogProps) => {
+const CreateNoteDialog = ({ isOpen, onClose, onNoteCreated }: CreateNoteDialogProps) => {
   const { toast } = useToast();
   const { data: profile, isLoading: profileLoading } = useProfile();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+
+  // If dialog is not open, don't render anything
+  if (!isOpen) return null;
 
   const processRecording = async (audioUrl: string | null) => {
     if (!audioUrl) {

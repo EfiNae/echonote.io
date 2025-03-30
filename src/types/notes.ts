@@ -1,4 +1,3 @@
-
 export interface Note {
   id: string;
   title: string;
@@ -12,6 +11,7 @@ export interface Note {
   language?: string;
   is_rtl?: boolean;
   audio_url?: string;
+  group_id?: string; // Added this property
 }
 
 export interface Group {

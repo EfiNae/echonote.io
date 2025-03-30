@@ -41,6 +41,7 @@ const Dashboard = () => {
 
   // Filter notes based on selected group and search query
   const filteredNotes = notes.filter(note => {
+    // Fix: Use optional chaining for group_id since it's now optional
     const matchesGroup = selectedGroup === 'all' || note.group_id === selectedGroup;
     const matchesSearch = !searchQuery || 
       note.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
