@@ -6,64 +6,50 @@ import { ChevronDown } from "lucide-react";
 import { toast } from "@/components/ui/use-toast";
 
 interface StepTwoProps {
-  formData: {
-    userType: string;
-    field: string;
-    topics: string;
-    aiPreferences: string[];
-  };
-  onFormDataChange: (data: Partial<{
-    field: string;
-    topics: string;
-    aiPreferences: string[];
-  }>) => void;
+  field: string;
+  topics: string;
+  aiPreferences: string[];
+  onFieldChange: (field: string) => void;
+  onTopicsChange: (topics: string) => void;
+  onAIPreferencesChange: (preferences: string[]) => void;
   onBack: () => void;
-  onSubmit: () => void;
-  loading: boolean;
+  onComplete: () => Promise<void>;
 }
 
 const StepTwo = ({
-  formData,
-  onFormDataChange,
+  field,
+  topics,
+  aiPreferences,
+  onFieldChange,
+  onTopicsChange,
+  onAIPreferencesChange,
   onBack,
-  onSubmit,
-  loading,
+  onComplete,
 }: StepTwoProps) => {
   const getContextualQuestions = () => [
     {
       id: "expert-answers",
-      text: `Provide expert-level answers to questions in my ${
-        formData.userType === "student" ? "field of study" : "field of work"
-      }`,
+      text: "Provide expert-level answers to questions in my field",
     },
     {
       id: "brainstorm",
-      text: `Assist me in brainstorming and organizing ideas for my ${
-        formData.userType === "student" ? "studies" : "work"
-      }`,
+      text: "Assist me in brainstorming and organizing ideas",
     },
     {
       id: "enhance-notes",
-      text: "Enhance my notes by making them clearer, better structured, and more concise",
+      text: "Enhance my notes by making them clearer and better structured",
     },
     {
       id: "summarize",
-      text: `Summarize key points from my ${
-        formData.userType === "student" ? "classes" : "meetings"
-      } with structured takeaways and action items`,
+      text: "Summarize key points with structured takeaways",
     },
   ];
 
   const handlePreferenceClick = (preference: string) => {
-    const currentPreferences = formData.aiPreferences;
-    if (currentPreferences.includes(preference)) {
-      onFormDataChange({
-        aiPreferences: currentPreferences.filter((p) => p !== preference),
-      });
-    } else if (currentPreferences.length < 2) {
-      onFormDataChange({
-        aiPreferences: [...currentPreferences, preference],
-      });
+    if (aiPreferences.includes(preference)) {
+      onAIPreferencesChange(aiPreferences.filter((p) => p !== preference));
+    } else if (aiPreferences.length < 2) {
+      onAIPreferencesChange([...aiPreferences, preference]);
     } else {
       toast({
         title: "Maximum selections reached",
@@ -73,42 +59,30 @@ const StepTwo = ({
   };
 
   return (
-    <div className="space-y-8 max-w-2xl mx-auto px-4">
+    <div className="space-y-8 max-w-2xl mx-auto px-4 py-4">
       <h2 className="text-2xl font-bold text-center mb-6">Tell us more about yourself</h2>
       <div className="space-y-6">
         <div className="space-y-3">
           <Label htmlFor="field" className="text-base">
-            {formData.userType === "student"
-              ? "What is your field of study?"
-              : "What is your field of work?"}
+            What is your field?
           </Label>
           <Input
             id="field"
-            placeholder={
-              formData.userType === "student"
-                ? "e.g., Business, Economics, Computer Science"
-                : "e.g., Product Management, Software Development"
-            }
-            value={formData.field}
-            onChange={(e) => onFormDataChange({ field: e.target.value })}
+            placeholder="e.g., Business, Economics, Computer Science"
+            value={field}
+            onChange={(e) => onFieldChange(e.target.value)}
             className="w-full"
           />
         </div>
         <div className="space-y-3">
           <Label htmlFor="topics" className="text-base">
-            {formData.userType === "student"
-              ? "What topics are discussed in your classes?"
-              : "What are the main topics in your meetings?"}
+            What are the main topics you're interested in?
           </Label>
           <Input
             id="topics"
-            placeholder={
-              formData.userType === "student"
-                ? "e.g., Marketing strategies, Consumer psychology"
-                : "e.g., Project deadlines, Performance metrics"
-            }
-            value={formData.topics}
-            onChange={(e) => onFormDataChange({ topics: e.target.value })}
+            placeholder="e.g., Marketing strategies, Project management"
+            value={topics}
+            onChange={(e) => onTopicsChange(e.target.value)}
             className="w-full"
           />
         </div>
@@ -124,7 +98,7 @@ const StepTwo = ({
                 variant="outline"
                 onClick={() => handlePreferenceClick(question.text)}
                 className={`w-full h-auto min-h-[3rem] px-4 py-3 text-left justify-between items-center text-base whitespace-normal ${
-                  formData.aiPreferences.includes(question.text)
+                  aiPreferences.includes(question.text)
                     ? "border-primary border-2"
                     : ""
                 }`}
@@ -140,8 +114,11 @@ const StepTwo = ({
         <Button variant="outline" onClick={onBack}>
           Back
         </Button>
-        <Button onClick={onSubmit} disabled={loading}>
-          {loading ? "Saving..." : "Complete Setup"}
+        <Button 
+          onClick={onComplete} 
+          disabled={!field || !topics}
+        >
+          Complete Setup
         </Button>
       </div>
     </div>
