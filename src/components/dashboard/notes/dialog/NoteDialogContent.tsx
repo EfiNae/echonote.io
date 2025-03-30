@@ -2,8 +2,7 @@
 import { Note } from '@/types/notes';
 import SummaryDisplay from '../SummaryDisplay';
 import NoteDialogFooter from './NoteDialogFooter';
-import { useCallback, useState } from 'react';
-import { debounce } from 'lodash';
+import { useRef, useState } from 'react';
 
 interface NoteDialogContentProps {
   note: Note;
@@ -11,6 +10,7 @@ interface NoteDialogContentProps {
   langAttribute: string;
   onPlayAudio: () => void;
   onContentChange: (content: string) => void;
+  onHasChanges: (hasChanges: boolean) => void;
 }
 
 const NoteDialogContent = ({ 
@@ -18,17 +18,30 @@ const NoteDialogContent = ({
   isRTL, 
   langAttribute, 
   onPlayAudio,
-  onContentChange
+  onContentChange,
+  onHasChanges
 }: NoteDialogContentProps) => {
-  // Track if we're currently editing to prevent unnecessary saves
-  const [isEditing, setIsEditing] = useState(false);
-  
-  // Wrap content change in useCallback to maintain reference stability
-  const handleContentChange = useCallback((content: string) => {
-    onContentChange(content);
-    // Indicate successful save
-    setIsEditing(false);
-  }, [onContentChange]);
+  // Track current content
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const contentRef = useRef<string>("");
+
+  // Track changes in the summary content
+  const handleHasChanges = (hasChanges: boolean) => {
+    setHasUnsavedChanges(hasChanges);
+    onHasChanges(hasChanges);
+  };
+
+  // Store content to save later
+  const handleContentUpdate = (content: string) => {
+    contentRef.current = content;
+  };
+
+  // Called when user confirms they want to save
+  const saveContent = () => {
+    if (contentRef.current) {
+      onContentChange(contentRef.current);
+    }
+  };
 
   return (
     <div 
@@ -39,13 +52,14 @@ const NoteDialogContent = ({
       <NoteDialogFooter 
         note={note} 
         isRTL={isRTL} 
-        onPlayAudio={onPlayAudio} 
+        onPlayAudio={onPlayAudio}
       />
       
       <SummaryDisplay 
         summary={note.summary || ''} 
         isRTL={isRTL}
-        onChange={handleContentChange}
+        onChange={handleContentUpdate}
+        onHasChanges={handleHasChanges}
       />
     </div>
   );

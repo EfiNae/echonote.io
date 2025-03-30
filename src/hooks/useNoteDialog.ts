@@ -121,6 +121,7 @@ export function useNoteDialog() {
     }
     
     try {
+      setIsSaving(true);
       await updateNote(noteId, { title });
       toast({
         title: "Title updated",
@@ -133,6 +134,8 @@ export function useNoteDialog() {
         title: "Update failed",
         description: "Could not update note title",
       });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -149,7 +152,6 @@ export function useNoteDialog() {
         is_rtl: contentHasRTL
       });
       
-      // Only show toast when saving is complete
       toast({
         title: "Content updated",
         description: "Note content has been updated",

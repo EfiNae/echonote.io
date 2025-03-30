@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, InfoIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import EditableContent from './EditableContent';
 import { isSummaryTruncated } from '@/utils/summaryProcessing';
 
@@ -13,9 +13,15 @@ interface SummaryDisplayProps {
   summary: string;
   isRTL: boolean;
   onChange?: (content: string) => void;
+  onHasChanges?: (hasChanges: boolean) => void;
 }
 
-const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDisplayProps) => {
+const SummaryDisplay = ({ 
+  summary, 
+  isRTL: initialIsRTL, 
+  onChange,
+  onHasChanges 
+}: SummaryDisplayProps) => {
   const { toast } = useToast();
   const [showDebugInfo, setShowDebugInfo] = useState(false);
   // ALWAYS check content directly for RTL, don't just rely on props
@@ -23,6 +29,8 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary || '', initialIsRTL));
   const [summaryMayBeIncomplete, setSummaryMayBeIncomplete] = useState(false);
   const [summaryWasEdited, setSummaryWasEdited] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const editableContentRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
@@ -67,18 +75,24 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
   // Generate language attribute for proper rendering
   const langAttribute = isRTL ? 'he' : 'en';
 
-  // Handle updates to editable content
-  const handleContentChange = (newContent: string) => {
-    // Mark as edited to bypass truncation checks
+  // Handle notification of content changes
+  const handleContentChanged = () => {
+    // Note that content has changed
+    setHasUnsavedChanges(true);
     setSummaryWasEdited(true);
     
-    // Since content was edited, consider it complete
-    setSummaryMayBeIncomplete(false);
-    
-    if (onChange) {
-      // Pass the content to the parent component
-      onChange(newContent);
+    // Signal to parent component
+    if (onHasChanges) {
+      onHasChanges(true);
     }
+  };
+
+  // This is called when we need to get the current content (on save)
+  const handleGetCurrentContent = (content: string) => {
+    if (onChange) {
+      onChange(content);
+    }
+    setHasUnsavedChanges(false);
   };
 
   return (
@@ -119,6 +133,7 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
             <p>Incomplete: {summaryMayBeIncomplete.toString()}</p>
             <p>RTL mode: {isRTL.toString()}</p>
             <p>RTL detected from content: {detectRTL(summary || '').toString()}</p>
+            <p>Has unsaved changes: {hasUnsavedChanges.toString()}</p>
           </div>
         </Alert>
       )}
@@ -132,7 +147,8 @@ const SummaryDisplay = ({ summary, isRTL: initialIsRTL, onChange }: SummaryDispl
           <EditableContent 
             initialContent={formattedSummary.__html || '<p><br></p>'}
             isRTL={isRTL}
-            onChange={handleContentChange}
+            onChange={handleGetCurrentContent}
+            onContentChanged={handleContentChanged}
           />
         </div>
       </Card>

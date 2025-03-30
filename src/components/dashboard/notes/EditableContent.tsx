@@ -1,21 +1,23 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { debounce } from "lodash";
 
 interface EditableContentProps {
   initialContent: string;
   isRTL: boolean;
   onChange?: (content: string) => void;
+  onContentChanged?: () => void; // Add a callback to notify parent of changes
 }
 
-const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentProps) => {
+const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: EditableContentProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState(false);
+  const [currentContent, setCurrentContent] = useState(initialContent);
   
   // Apply initial content on mount and when it changes
   useEffect(() => {
     if (contentRef.current) {
       contentRef.current.innerHTML = initialContent || '<p><br></p>';
+      setCurrentContent(initialContent);
       
       // Apply RTL-specific settings directly to the DOM element
       if (isRTL) {
@@ -30,16 +32,6 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
     }
   }, [initialContent, isRTL]);
   
-  // Debounced content change function - only triggers save after user stops typing
-  const debouncedContentChange = useCallback(
-    debounce((content: string) => {
-      if (onChange) {
-        onChange(content);
-      }
-    }, 1000), // 1 second debounce delay
-    [onChange]
-  );
-  
   const handleContentChange = () => {
     if (contentRef.current) {
       // Clean the content to remove any unnecessary wrapper divs
@@ -47,8 +39,13 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
       let content = contentRef.current.innerHTML;
       content = cleanContentForSaving(content);
       
-      // Call the debounced function instead of direct onChange
-      debouncedContentChange(content);
+      // Save content to local state but don't send to parent yet
+      setCurrentContent(content);
+      
+      // Signal that there are changes
+      if (content !== initialContent && onContentChanged) {
+        onContentChanged();
+      }
     }
   };
 
@@ -59,12 +56,10 @@ const EditableContent = ({ initialContent, isRTL, onChange }: EditableContentPro
     return tempDiv.innerHTML;
   };
 
-  // Clean up the debounce function on unmount
-  useEffect(() => {
-    return () => {
-      debouncedContentChange.cancel();
-    };
-  }, [debouncedContentChange]);
+  // Public method to get current content
+  const getCurrentContent = (): string => {
+    return currentContent;
+  };
 
   const langAttribute = isRTL ? 'he' : 'en';
 

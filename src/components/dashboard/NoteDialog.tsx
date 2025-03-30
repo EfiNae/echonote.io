@@ -11,6 +11,7 @@ import { useNoteData } from '@/hooks/useNoteData';
 import { useNoteActions } from '@/hooks/useNoteActions';
 import DeleteConfirmationDialog from './notes/dialog/DeleteConfirmationDialog';
 import { shouldUseRTL } from '@/utils/rtlUtils';
+import SaveChangesDialog from './notes/dialog/SaveChangesDialog';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -21,6 +22,11 @@ interface NoteDialogProps {
 const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [showTranscript, setShowTranscript] = useState(false);
   const { note, loading, setNote } = useNoteData(noteId, open);
+  const [unsavedChanges, setUnsavedChanges] = useState(false);
+  const [pendingClose, setPendingClose] = useState(false);
+  const [showSaveDialog, setShowSaveDialog] = useState(false);
+  const [unsavedTitle, setUnsavedTitle] = useState<string | null>(null);
+  const [unsavedContent, setUnsavedContent] = useState<string | null>(null);
   
   // Use our new useNoteActions hook with confirmation dialog
   const { 
@@ -38,6 +44,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   
   const { 
     isExpanded,
+    isSaving,
     handlePlayAudio,
     handleCopyContent,
     handleShareNote,
@@ -46,9 +53,62 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     handleContentChange 
   } = useNoteDialog();
 
-  // Handle dialog close
+  // Handle tracking unsaved changes
+  const handleHasChanges = (hasChanges: boolean) => {
+    setUnsavedChanges(hasChanges);
+  };
+
+  // Store title changes but don't save immediately
+  const onTitleChange = (newTitle: string) => {
+    setUnsavedTitle(newTitle);
+    setUnsavedChanges(true);
+  };
+  
+  // Store content changes but don't save immediately
+  const onContentChange = (newContent: string) => {
+    setUnsavedContent(newContent);
+    setUnsavedChanges(true);
+  };
+
+  // Handle dialog close with confirmation if there are unsaved changes
   const handleClose = () => {
+    if (unsavedChanges) {
+      setPendingClose(true);
+      setShowSaveDialog(true);
+    } else {
+      onOpenChange(false);
+    }
+  };
+
+  // Save changes and close
+  const handleSaveAndClose = () => {
+    // Save title if changed
+    if (unsavedTitle && note?.id) {
+      handleTitleChange(note.id, unsavedTitle);
+      setNote({ ...note, title: unsavedTitle });
+    }
+    
+    // Save content if changed
+    if (unsavedContent && note?.id) {
+      handleContentChange(note.id, unsavedContent);
+      setNote({ ...note, summary: unsavedContent });
+    }
+    
+    setShowSaveDialog(false);
     onOpenChange(false);
+  };
+
+  // Discard changes and close
+  const handleDiscardAndClose = () => {
+    setShowSaveDialog(false);
+    setUnsavedChanges(false);
+    onOpenChange(false);
+  };
+
+  // Cancel closing
+  const handleCancelClose = () => {
+    setShowSaveDialog(false);
+    setPendingClose(false);
   };
 
   // Content-specific handlers
@@ -67,20 +127,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const onShareNote = () => {
     if (note?.id) {
       handleShareNote(note.id);
-    }
-  };
-  
-  const onTitleChange = (newTitle: string) => {
-    if (note?.id) {
-      handleTitleChange(note.id, newTitle);
-      setNote({ ...note, title: newTitle });
-    }
-  };
-  
-  const onContentChange = (newContent: string) => {
-    if (note?.id) {
-      handleContentChange(note.id, newContent);
-      setNote({ ...note, summary: newContent });
     }
   };
 
@@ -103,7 +149,14 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     <>
       <Dialog 
         open={open} 
-        onOpenChange={onOpenChange}
+        onOpenChange={(isOpen) => {
+          if (!isOpen && unsavedChanges) {
+            setPendingClose(true);
+            setShowSaveDialog(true);
+          } else if (!isOpen) {
+            onOpenChange(false);
+          }
+        }}
       >
         <DialogContent 
           className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
@@ -133,6 +186,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
                 langAttribute={langAttribute}
                 onPlayAudio={onPlayAudio}
                 onContentChange={onContentChange}
+                onHasChanges={handleHasChanges}
               />
               
               <NoteDialogTranscript
@@ -158,6 +212,14 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
           onConfirm={handleDeleteNote}
         />
       )}
+
+      {/* Save Changes Confirmation Dialog */}
+      <SaveChangesDialog
+        isOpen={showSaveDialog}
+        onSave={handleSaveAndClose}
+        onDiscard={handleDiscardAndClose}
+        onCancel={handleCancelClose}
+      />
     </>
   );
 };
