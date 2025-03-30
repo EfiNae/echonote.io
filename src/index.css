@@ -120,6 +120,10 @@
   padding-left: 0.75rem;
 }
 
+.dark .chat-group-title {
+  color: #9ca3af;
+}
+
 .chat-list-item {
   display: flex;
   align-items: center;
@@ -131,6 +135,10 @@
 
 .chat-list-item:hover {
   background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dark .chat-list-item:hover {
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
 .project-folder {
@@ -147,6 +155,10 @@
   background-color: rgba(0, 0, 0, 0.05);
 }
 
+.dark .project-folder:hover {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
 .project-folder-content {
   padding-left: 1.5rem;
 }
@@ -154,6 +166,25 @@
 /* Chat input textarea auto-resize */
 textarea.resize-none {
   overflow-y: hidden;
+}
+
+/* Add components for Avatar */
+.avatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.avatar-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 500;
 }
 
 @layer base {
@@ -164,3 +195,74 @@ textarea.resize-none {
     @apply bg-background text-foreground;
   }
 }
+
+/* Dark mode improvements for note dialog content */
+.dark .summary-content {
+  color: hsl(var(--foreground));
+}
+
+.dark .transcript-content {
+  color: hsl(var(--muted-foreground));
+}
+
+/* Improved dark mode for RTL sections */
+.dark .rtl-summary,
+.dark [dir="rtl"] {
+  color: hsl(var(--foreground));
+}
+
+/* Dark mode dialog overrides */
+.dark .dialog-header {
+  border-color: hsl(var(--border));
+}
+
+/* Add UI component for Avatar */
+<lov-write file_path="src/components/ui/avatar.tsx">
+import * as React from "react"
+import * as AvatarPrimitive from "@radix-ui/react-avatar"
+
+import { cn } from "@/lib/utils"
+
+const Avatar = React.forwardRef<
+  React.ElementRef<typeof AvatarPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>
+>(({ className, ...props }, ref) => (
+  <AvatarPrimitive.Root
+    ref={ref}
+    className={cn(
+      "relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full",
+      className
+    )}
+    {...props}
+  />
+))
+Avatar.displayName = AvatarPrimitive.Root.displayName
+
+const AvatarImage = React.forwardRef<
+  React.ElementRef<typeof AvatarPrimitive.Image>,
+  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
+>(({ className, ...props }, ref) => (
+  <AvatarPrimitive.Image
+    ref={ref}
+    className={cn("aspect-square h-full w-full", className)}
+    {...props}
+  />
+))
+AvatarImage.displayName = AvatarPrimitive.Image.displayName
+
+const AvatarFallback = React.forwardRef<
+  React.ElementRef<typeof AvatarPrimitive.Fallback>,
+  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
+>(({ className, ...props }, ref) => (
+  <AvatarPrimitive.Fallback
+    ref={ref}
+    className={cn(
+      "flex h-full w-full items-center justify-center rounded-full bg-muted",
+      className
+    )}
+    {...props}
+  />
+))
+AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName
+
+export { Avatar, AvatarImage, AvatarFallback }
