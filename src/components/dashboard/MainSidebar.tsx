@@ -60,7 +60,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           
           {/* Main Navigation */}
           <div className="mb-6">
-            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2 opacity-0 group-hover:opacity-100 transition-opacity">
+            <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2">
               MAIN
             </div>
             <div className="flex flex-col gap-2">
@@ -77,10 +77,13 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           {/* Groups Section */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-2">
                 GROUPS
               </div>
-              <button className="text-gray-500 hover:text-indigo-600 transition-colors">
+              <button 
+                className="text-gray-500 hover:text-indigo-600 transition-colors p-1 rounded-md hover:bg-gray-100"
+                title="Create new group"
+              >
                 <Plus size={16} />
               </button>
             </div>

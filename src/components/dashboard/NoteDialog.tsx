@@ -20,6 +20,14 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [note, setNote] = useState<any>(null);
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
+  
+  const {
+    handleCopyContent,
+    handleShareNote,
+    handleTitleChange,
+    handleContentChange
+  } = useNoteDialog();
 
   // Find the note when noteId changes
   useEffect(() => {
@@ -45,17 +53,20 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
-  const handlePinNote = async (pinned: boolean) => {
-    if (!noteId) return;
+  const handlePinNote = async () => {
+    if (!noteId || !note) return;
     
     try {
-      await updateNote(noteId, { pinned });
+      const newPinnedState = !note.pinned;
+      await updateNote(noteId, { pinned: newPinnedState });
       toast({
-        title: pinned ? "Note pinned" : "Note unpinned",
-        description: pinned 
+        title: newPinnedState ? "Note pinned" : "Note unpinned",
+        description: newPinnedState 
           ? "Note will appear in pinned section" 
           : "Note removed from pinned section",
       });
+      // Update the local state immediately
+      setNote(prev => ({...prev, pinned: newPinnedState}));
       refetch();
     } catch (error) {
       console.error("Error toggling pin status:", error);
@@ -67,7 +78,9 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
-  const handleDeleteNote = async (noteId: string) => {
+  const handleDeleteNote = async () => {
+    if (!noteId) return;
+    
     try {
       // Close the dialog first for better UX
       handleOpenChange(false);
@@ -88,29 +101,37 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
+  const handleToggleExpand = () => {
+    setIsExpanded(!isExpanded);
+  };
+
   // Only render dialog content if we have a valid note
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="p-0 bg-transparent border-none shadow-none max-w-6xl w-full">
+      <DialogContent 
+        className={`p-0 bg-transparent border-none shadow-none ${
+          isExpanded ? 'max-w-screen-xl w-[95vw] h-[90vh]' : 'max-w-4xl w-full'
+        }`}
+      >
         {isLoading ? (
           <div className="flex items-center justify-center h-40 bg-white rounded-lg">
             <LoadingSpinner />
           </div>
         ) : note ? (
           <div 
-            className="bg-white rounded-xl shadow-2xl w-full flex flex-col max-w-4xl max-h-[90vh]"
+            className="bg-white rounded-xl shadow-2xl w-full flex flex-col max-h-[90vh]"
           >
             <NoteDialogHeader 
               title={note.title}
               isRTL={note.is_rtl}
-              isExpanded={false}
-              onPin={() => handlePinNote(!note.pinned)}
-              onDelete={() => handleDeleteNote(note.id)}
-              onToggleExpand={() => {}}
+              isExpanded={isExpanded}
+              onPin={handlePinNote}
+              onDelete={handleDeleteNote}
+              onToggleExpand={handleToggleExpand}
               onClose={() => handleOpenChange(false)}
-              onCopy={() => {}}
-              onShare={() => {}}
-              onTitleChange={() => {}}
+              onCopy={() => handleCopyContent(note.content || note.summary)}
+              onShare={() => handleShareNote(note.id)}
+              onTitleChange={(title) => handleTitleChange(note.id, title)}
             />
             
             <NoteDialogContent
@@ -118,7 +139,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
               isRTL={note.is_rtl}
               langAttribute={note.is_rtl ? 'he' : (note.language || 'en')}
               onPlayAudio={() => {}}
-              onContentChange={() => {}}
+              onContentChange={(content) => handleContentChange(note.id, content)}
             />
           </div>
         ) : (
