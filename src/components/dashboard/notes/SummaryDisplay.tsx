@@ -30,7 +30,7 @@ const SummaryDisplay = ({
   const [summaryMayBeIncomplete, setSummaryMayBeIncomplete] = useState(false);
   const [summaryWasEdited, setSummaryWasEdited] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const editableContentRef = useRef<HTMLDivElement>(null);
+  const [currentContent, setCurrentContent] = useState("");
   
   useEffect(() => {
     // CRITICAL: Content-based detection always takes priority
@@ -87,12 +87,14 @@ const SummaryDisplay = ({
     }
   };
 
-  // This is called when we need to get the current content (on save)
-  const handleGetCurrentContent = (content: string) => {
+  // Handle content updates
+  const handleContentUpdate = (content: string) => {
+    setCurrentContent(content);
+    
+    // Make content available to parent if needed
     if (onChange) {
       onChange(content);
     }
-    setHasUnsavedChanges(false);
   };
 
   return (
@@ -134,6 +136,7 @@ const SummaryDisplay = ({
             <p>RTL mode: {isRTL.toString()}</p>
             <p>RTL detected from content: {detectRTL(summary || '').toString()}</p>
             <p>Has unsaved changes: {hasUnsavedChanges.toString()}</p>
+            <p>Current content length: {currentContent.length}</p>
           </div>
         </Alert>
       )}
@@ -147,7 +150,7 @@ const SummaryDisplay = ({
           <EditableContent 
             initialContent={formattedSummary.__html || '<p><br></p>'}
             isRTL={isRTL}
-            onChange={handleGetCurrentContent}
+            onChange={handleContentUpdate}
             onContentChanged={handleContentChanged}
           />
         </div>

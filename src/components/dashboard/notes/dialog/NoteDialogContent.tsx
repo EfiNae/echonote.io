@@ -34,13 +34,7 @@ const NoteDialogContent = ({
   // Store content to save later
   const handleContentUpdate = (content: string) => {
     contentRef.current = content;
-  };
-
-  // Called when user confirms they want to save
-  const saveContent = () => {
-    if (contentRef.current) {
-      onContentChange(contentRef.current);
-    }
+    onContentChange(content); // Update parent component with current content
   };
 
   return (

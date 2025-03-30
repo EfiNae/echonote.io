@@ -1,11 +1,11 @@
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 
 interface EditableContentProps {
   initialContent: string;
   isRTL: boolean;
   onChange?: (content: string) => void;
-  onContentChanged?: () => void; // Add a callback to notify parent of changes
+  onContentChanged?: () => void;
 }
 
 const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: EditableContentProps) => {
@@ -39,12 +39,17 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
       let content = contentRef.current.innerHTML;
       content = cleanContentForSaving(content);
       
-      // Save content to local state but don't send to parent yet
+      // Save content to local state
       setCurrentContent(content);
       
       // Signal that there are changes
       if (content !== initialContent && onContentChanged) {
         onContentChanged();
+      }
+      
+      // Store updated content so it can be accessed by parent component
+      if (onChange) {
+        onChange(content);
       }
     }
   };
@@ -54,11 +59,6 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
     const tempDiv = document.createElement('div');
     tempDiv.innerHTML = html;
     return tempDiv.innerHTML;
-  };
-
-  // Public method to get current content
-  const getCurrentContent = (): string => {
-    return currentContent;
   };
 
   const langAttribute = isRTL ? 'he' : 'en';

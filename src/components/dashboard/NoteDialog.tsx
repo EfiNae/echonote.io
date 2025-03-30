@@ -1,6 +1,6 @@
 
-import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { useState } from 'react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useState, useEffect } from 'react';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
 import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
@@ -12,6 +12,7 @@ import { useNoteActions } from '@/hooks/useNoteActions';
 import DeleteConfirmationDialog from './notes/dialog/DeleteConfirmationDialog';
 import { shouldUseRTL } from '@/utils/rtlUtils';
 import SaveChangesDialog from './notes/dialog/SaveChangesDialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -67,7 +68,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   // Store content changes but don't save immediately
   const onContentChange = (newContent: string) => {
     setUnsavedContent(newContent);
-    setUnsavedChanges(true);
   };
 
   // Handle dialog close with confirmation if there are unsaved changes
@@ -80,21 +80,40 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
+  // Effect to reset unsaved changes state when dialog opens with a different note
+  useEffect(() => {
+    if (open && note) {
+      setUnsavedChanges(false);
+      setUnsavedTitle(null);
+      setUnsavedContent(null);
+    }
+  }, [open, note?.id]);
+
   // Save changes and close
   const handleSaveAndClose = () => {
     // Save title if changed
     if (unsavedTitle && note?.id) {
+      console.log("Saving title:", unsavedTitle);
       handleTitleChange(note.id, unsavedTitle);
-      setNote({ ...note, title: unsavedTitle });
     }
     
     // Save content if changed
     if (unsavedContent && note?.id) {
+      console.log("Saving content:", unsavedContent.substring(0, 50) + "...");
       handleContentChange(note.id, unsavedContent);
-      setNote({ ...note, summary: unsavedContent });
+    }
+    
+    // Update local note object to reflect changes
+    if (note && (unsavedTitle || unsavedContent)) {
+      setNote({
+        ...note,
+        title: unsavedTitle || note.title,
+        summary: unsavedContent || note.summary
+      });
     }
     
     setShowSaveDialog(false);
+    setUnsavedChanges(false);
     onOpenChange(false);
   };
 
@@ -163,6 +182,13 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
           onInteractOutside={(e) => e.preventDefault()}
           dir={isRTL ? "rtl" : "ltr"}
         >
+          {/* Add hidden DialogTitle for accessibility */}
+          <VisuallyHidden>
+            <DialogTitle>
+              {note?.title || 'Note Details'}
+            </DialogTitle>
+          </VisuallyHidden>
+
           {loading ? (
             <NoteDialogLoading />
           ) : note ? (

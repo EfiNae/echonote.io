@@ -122,6 +122,7 @@ export function useNoteDialog() {
     
     try {
       setIsSaving(true);
+      console.log("Saving title for note:", noteId, title);
       await updateNote(noteId, { title });
       toast({
         title: "Title updated",
@@ -140,13 +141,16 @@ export function useNoteDialog() {
   };
 
   const handleContentChange = async (noteId: string, content: string) => {
-    if (!noteId || content === undefined || isSaving) {
+    if (!noteId || content === undefined) {
+      console.error("Missing note ID or content for save");
       return;
     }
     
     try {
       setIsSaving(true);
       const contentHasRTL = isRTL(content);
+      
+      console.log("Saving content for note:", noteId, content.substring(0, 50) + "...");
       await updateNote(noteId, { 
         summary: content,
         is_rtl: contentHasRTL
