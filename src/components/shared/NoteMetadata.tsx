@@ -1,6 +1,6 @@
 
 import React from 'react';
-import { PlayCircle, Calendar, Globe } from 'lucide-react';
+import { PlayCircle, Calendar } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
@@ -21,7 +21,6 @@ const NoteMetadata: React.FC<NoteMetadataProps> = ({
 }) => {
   // Safeguard display values
   const displayDate = date || 'Unknown date';
-  const displayLanguage = language || (isRTL ? 'Hebrew' : 'English');
   
   return (
     <div className={`flex ${isRTL ? 'justify-end' : 'justify-start'}`}>
@@ -41,11 +40,6 @@ const NoteMetadata: React.FC<NoteMetadataProps> = ({
         <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0 flex items-center gap-1">
           <Calendar size={12} />
           {displayDate}
-        </Card>
-        
-        <Card className="text-xs text-gray-500 px-2 py-1 bg-gray-100 border-0 flex items-center gap-1">
-          <Globe size={12} />
-          {isRTL ? 'Hebrew' : displayLanguage}
         </Card>
       </div>
     </div>

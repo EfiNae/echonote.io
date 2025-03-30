@@ -2,7 +2,7 @@
 import { formatSummary } from '@/utils/summaryFormatting';
 import { isRTL as detectRTL } from '@/utils/rtlDetection';
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { AlertTriangle, InfoIcon } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState, useRef } from "react";
@@ -23,7 +23,6 @@ const SummaryDisplay = ({
   onHasChanges 
 }: SummaryDisplayProps) => {
   const { toast } = useToast();
-  const [showDebugInfo, setShowDebugInfo] = useState(false);
   // ALWAYS check content directly for RTL, don't just rely on props
   const [isRTL, setIsRTL] = useState(initialIsRTL);
   const [formattedSummary, setFormattedSummary] = useState(() => formatSummary(summary || '', initialIsRTL));
@@ -99,19 +98,10 @@ const SummaryDisplay = ({
 
   return (
     <div className="h-full flex flex-col">
-      <div className={`flex justify-between items-center mb-4 ${isRTL ? 'flex-row-reverse' : ''}`}>
-        <h4 className={`text-sm font-medium text-gray-700 ${
-          isRTL ? 'text-right' : 'text-left'
-        }`}>AI Summary</h4>
-        
-        <button 
-          onClick={() => setShowDebugInfo(!showDebugInfo)}
-          className="text-xs text-gray-500 flex items-center gap-1 hover:text-gray-700 transition-colors"
-          aria-label={showDebugInfo ? "Hide debug information" : "Show debug information"}
-        >
-          <InfoIcon size={14} />
-          {showDebugInfo ? "Hide Details" : "Show Details"}
-        </button>
+      <div className={`mb-4 ${isRTL ? 'text-right' : 'text-left'}`}>
+        <h4 className={`text-sm font-medium text-gray-700`}>
+          EchoNote Summary
+        </h4>
       </div>
       
       {/* Show UI warning only when needed, don't inject into content */}
@@ -121,23 +111,6 @@ const SummaryDisplay = ({
           <AlertDescription>
             Summary may be incomplete. Please check for any missing content.
           </AlertDescription>
-        </Alert>
-      )}
-      
-      {showDebugInfo && (
-        <Alert variant="default" className="mb-4 text-xs">
-          <div className="space-y-1">
-            <p>Summary length: {(summary || '').length} characters</p>
-            <p>Sections: {((summary || '').match(/\*\*[^*]+\*\*/g) || []).length}</p>
-            <p>Hebrew chars: {((summary || '').match(/[\u0590-\u05FF\uFB1D-\uFB4F]/g) || []).length}</p>
-            <p>Last 20 chars: "{(summary || '').slice(-20)}"</p>
-            <p>Edited: {summaryWasEdited.toString()}</p>
-            <p>Incomplete: {summaryMayBeIncomplete.toString()}</p>
-            <p>RTL mode: {isRTL.toString()}</p>
-            <p>RTL detected from content: {detectRTL(summary || '').toString()}</p>
-            <p>Has unsaved changes: {hasUnsavedChanges.toString()}</p>
-            <p>Current content length: {currentContent.length}</p>
-          </div>
         </Alert>
       )}
       
