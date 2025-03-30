@@ -5,33 +5,33 @@ import { motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 import { useSidebar } from "./sidebar-context";
+import { SidebarProvider } from "./sidebar-context";
 
 export const Sidebar = ({
   children,
-  open,
-  setOpen,
-  animate,
 }: {
   children: React.ReactNode;
-  open?: boolean;
-  setOpen?: React.Dispatch<React.SetStateAction<boolean>>;
-  animate?: boolean;
 }) => {
   return (
-    <SidebarProvider open={open} setOpen={setOpen} animate={animate}>
+    <>
       {children}
-    </SidebarProvider>
+    </>
   );
 };
 
-// Import here to avoid circular dependency
-import { SidebarProvider } from "./sidebar-context";
-
-export const SidebarBody = (props: React.ComponentProps<typeof motion.div>) => {
+export const SidebarBody = ({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof motion.div>) => {
   return (
     <>
-      <DesktopSidebar {...props} />
-      <MobileSidebar {...(props as unknown as React.HTMLAttributes<HTMLDivElement>)} />
+      <DesktopSidebar className={className} {...props}>
+        {children}
+      </DesktopSidebar>
+      <MobileSidebar className={className as string} {...(props as unknown as React.HTMLAttributes<HTMLDivElement>)}>
+        {children}
+      </MobileSidebar>
     </>
   );
 };

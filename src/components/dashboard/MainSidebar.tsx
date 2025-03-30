@@ -8,11 +8,11 @@ import {
   SidebarBody, 
   SidebarLink,
   Logo, 
-  LogoIcon 
+  LogoIcon,
+  useSidebar
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useSidebar } from '@/components/ui/sidebar';
 
 interface MainSidebarProps {
   profile: {
@@ -58,7 +58,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
   };
 
   return (
-    <Sidebar open={open} setOpen={setOpen}>
+    <Sidebar>
       <SidebarBody className="justify-between gap-10">
         <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
           {/* Logo */}
