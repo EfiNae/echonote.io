@@ -18,6 +18,7 @@ interface NoteDialogProps {
 const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   const [note, setNote] = useState<Note | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showTranscript, setShowTranscript] = useState(false);
   const { toast } = useToast();
   
   const { 
@@ -60,6 +61,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     
     if (open && noteId) {
       fetchNoteData();
+      setShowTranscript(false); // Reset transcript visibility when opening a note
     } else {
       // Reset note when dialog closes
       setNote(null);
@@ -160,12 +162,17 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     }
   };
 
+  // Toggle transcript visibility
+  const toggleTranscript = () => {
+    setShowTranscript(!showTranscript);
+  };
+
   // Determine if the content is RTL
   const isRTL = note?.is_rtl || false;
   const langAttribute = isRTL ? 'he' : note?.language || 'en';
   
   // Dialog size based on expanded state
-  const dialogSize = isExpanded ? 'max-w-[90vw] w-[1500px]' : 'max-w-4xl';
+  const dialogSize = isExpanded ? 'max-w-[95vw] w-[1800px] h-[90vh]' : 'max-w-4xl';
 
   return (
     <Dialog 
@@ -205,10 +212,22 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
             
             {note.content && (
               <div className="border-t border-gray-200 p-4 mt-auto">
-                <TranscriptDisplay 
-                  content={note.content} 
-                  isRTL={isRTL} 
-                />
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-sm font-medium text-gray-700">Full Transcript</h3>
+                  <button 
+                    onClick={toggleTranscript}
+                    className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors"
+                  >
+                    {showTranscript ? "Hide Transcript" : "Show Transcript"}
+                  </button>
+                </div>
+                
+                {showTranscript && (
+                  <TranscriptDisplay 
+                    content={note.content} 
+                    isRTL={isRTL} 
+                  />
+                )}
               </div>
             )}
           </>

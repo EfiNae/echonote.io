@@ -28,13 +28,13 @@ export function useNoteDialog() {
       return;
     }
     
-    // Remove HTML tags for clipboard
+    // Copy only the summary content, not the full transcript
     const plainText = content.replace(/<[^>]*>?/gm, '');
     
     navigator.clipboard.writeText(plainText).then(() => {
       toast({
         title: "Content copied",
-        description: "Note content has been copied to clipboard",
+        description: "Note summary has been copied to clipboard",
       });
     }).catch(err => {
       console.error('Failed to copy content: ', err);
