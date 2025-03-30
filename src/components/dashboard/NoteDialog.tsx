@@ -1,15 +1,15 @@
 
 import { Dialog, DialogContent } from '@/components/ui/dialog';
-import { useEffect, useState } from 'react';
-import { useToast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
-import { Note } from '@/types/notes';
+import { useState } from 'react';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
 import NoteDialogHeader from './notes/dialog/NoteDialogHeader';
 import NoteDialogContent from './notes/dialog/NoteDialogContent';
-import TranscriptDisplay from './notes/TranscriptDisplay';
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import NoteDialogTranscript from './notes/dialog/NoteDialogTranscript';
+import NoteDialogLoading from './notes/dialog/NoteDialogLoading';
+import NoteDialogNotFound from './notes/dialog/NoteDialogNotFound';
+import { useNoteData } from '@/hooks/useNoteData';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
 
 interface NoteDialogProps {
   noteId: string | null;
@@ -18,9 +18,8 @@ interface NoteDialogProps {
 }
 
 const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
-  const [note, setNote] = useState<Note | null>(null);
-  const [loading, setLoading] = useState(false);
   const [showTranscript, setShowTranscript] = useState(false);
+  const { note, loading, setNote } = useNoteData(noteId, open);
   const { toast } = useToast();
   
   const { 
@@ -32,43 +31,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
     handleTitleChange,
     handleContentChange 
   } = useNoteDialog();
-
-  // Effect to fetch note data
-  useEffect(() => {
-    const fetchNoteData = async () => {
-      if (!noteId) return;
-      
-      setLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from('notes')
-          .select('*')
-          .eq('id', noteId)
-          .single();
-          
-        if (error) throw error;
-        
-        setNote(data);
-      } catch (error) {
-        console.error('Error fetching note:', error);
-        toast({
-          variant: "destructive",
-          title: "Error",
-          description: "Failed to load note details",
-        });
-      } finally {
-        setLoading(false);
-      }
-    };
-    
-    if (open && noteId) {
-      fetchNoteData();
-      setShowTranscript(false); // Reset transcript visibility when opening a note
-    } else {
-      // Reset note when dialog closes
-      setNote(null);
-    }
-  }, [noteId, open, toast]);
 
   // Handle dialog close
   const handleClose = () => {
@@ -183,9 +145,7 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
         onInteractOutside={(e) => e.preventDefault()}
       >
         {loading ? (
-          <div className="flex-1 flex justify-center items-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-indigo-500"></div>
-          </div>
+          <NoteDialogLoading />
         ) : note ? (
           <>
             <NoteDialogHeader 
@@ -209,44 +169,15 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
               onContentChange={onContentChange}
             />
             
-            {note.content && (
-              <div className="border-t border-gray-200 p-4 mt-auto">
-                <Collapsible 
-                  open={showTranscript} 
-                  onOpenChange={setShowTranscript}
-                  className="w-full"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-medium text-gray-700">Full Transcript</h3>
-                    <CollapsibleTrigger className="text-xs text-indigo-600 hover:text-indigo-800 transition-colors flex items-center">
-                      {showTranscript ? (
-                        <>
-                          <span>Hide Transcript</span>
-                          <ChevronUp size={14} className="ml-1" />
-                        </>
-                      ) : (
-                        <>
-                          <span>Show Transcript</span>
-                          <ChevronDown size={14} className="ml-1" />
-                        </>
-                      )}
-                    </CollapsibleTrigger>
-                  </div>
-                  
-                  <CollapsibleContent className="mt-2">
-                    <TranscriptDisplay 
-                      content={note.content} 
-                      isRTL={isRTL} 
-                    />
-                  </CollapsibleContent>
-                </Collapsible>
-              </div>
-            )}
+            <NoteDialogTranscript
+              content={note.content}
+              isRTL={isRTL}
+              showTranscript={showTranscript}
+              setShowTranscript={setShowTranscript}
+            />
           </>
         ) : (
-          <div className="flex-1 flex justify-center items-center text-gray-500">
-            Note not found
-          </div>
+          <NoteDialogNotFound />
         )}
       </DialogContent>
     </Dialog>
