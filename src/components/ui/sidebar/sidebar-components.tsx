@@ -1,11 +1,10 @@
 
 import React from "react";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
+import { motion, HTMLMotionProps } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 import { useSidebar } from "./sidebar-context";
-import { SidebarProvider } from "./sidebar-context";
 
 export const Sidebar = ({
   children,
@@ -40,7 +39,7 @@ export const DesktopSidebar = ({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof motion.div>) => {
+}: HTMLMotionProps<"div">) => {
   const { open, setOpen, animate } = useSidebar();
   
   return (
