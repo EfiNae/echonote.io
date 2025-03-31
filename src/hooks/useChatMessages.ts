@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from "@/hooks/use-toast";
 
 interface Message {
@@ -12,14 +12,14 @@ export const useChatMessages = (initialMessage?: string) => {
     { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
   ]);
   const [isLoading, setIsLoading] = useState(false);
-  const [initialMessageProcessed, setInitialMessageProcessed] = useState(false);
+  const initialMessageProcessedRef = useRef(false);
 
   // Process initial message if provided
   useEffect(() => {
     const processInitialMessage = async () => {
-      if (initialMessage && !initialMessageProcessed) {
+      if (initialMessage && !initialMessageProcessedRef.current) {
         console.log("Processing initial message in hook:", initialMessage);
-        setInitialMessageProcessed(true);
+        initialMessageProcessedRef.current = true;
         
         // Add user message
         const userMessage = { role: 'user' as const, content: initialMessage };
@@ -44,9 +44,17 @@ export const useChatMessages = (initialMessage?: string) => {
     };
     
     processInitialMessage();
-  }, [initialMessage, initialMessageProcessed]);
+  }, [initialMessage]);
 
-  const addMessage = (message: string) => {
+  // Reset the processed flag when initial message changes
+  useEffect(() => {
+    if (initialMessage) {
+      initialMessageProcessedRef.current = false;
+      console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
+    }
+  }, [initialMessage]);
+
+  const addMessage = useCallback((message: string) => {
     // Don't add empty messages
     if (!message.trim()) return;
     
@@ -75,19 +83,19 @@ export const useChatMessages = (initialMessage?: string) => {
         });
       }
     }, 1000);
-  };
+  }, []);
 
-  const addSystemMessage = (message: string) => {
+  const addSystemMessage = useCallback((message: string) => {
     console.log("Adding system message:", message);
     const systemMessage = { role: 'system' as const, content: message };
     setMessages(prev => [...prev, systemMessage]);
-  };
+  }, []);
 
-  const addAssistantMessage = (message: string) => {
+  const addAssistantMessage = useCallback((message: string) => {
     console.log("Adding assistant message:", message);
     const assistantMessage = { role: 'assistant' as const, content: message };
     setMessages(prev => [...prev, assistantMessage]);
-  };
+  }, []);
 
   return {
     messages,
