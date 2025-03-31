@@ -2,12 +2,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
+import { useNavigate } from 'react-router-dom';
+import { toast } from '@/hooks/use-toast';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
   projects: BrainstormingProject[],
   createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat | null>,
 ) {
+  const navigate = useNavigate();
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedProjects, setExpandedProjects] = useState<Set<string>>(new Set(projects.map(p => p.id)));
@@ -48,6 +51,7 @@ export function useBrainstormingState(
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
+        console.log(`Created new chat with ID: ${newChat.id}, navigating...`);
         setSelectedChat(newChat.id);
         setNewChatInput('');
         
@@ -61,6 +65,11 @@ export function useBrainstormingState(
       return null;
     } catch (error) {
       console.error('Error creating chat:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to create new chat.',
+        variant: 'destructive',
+      });
       return null;
     } finally {
       setIsCreating(false);
@@ -80,13 +89,22 @@ export function useBrainstormingState(
       
       // Set this chat as selected
       if (newChat && newChat.id) {
-        setSelectedChat(newChat.id);
+        console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
+        
         // Store the initial message to be displayed in the chat
         setInitialChatMessage(message);
         setNewChatInput('');
+        
+        // Force navigation immediately - this is critical
+        setSelectedChat(newChat.id);
       }
     } catch (error) {
       console.error('Error creating chat:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to create new chat.',
+        variant: 'destructive',
+      });
     } finally {
       setIsCreating(false);
     }
@@ -106,6 +124,7 @@ export function useBrainstormingState(
   };
 
   const handleSelectChat = (chat: BrainstormingChat) => {
+    console.log(`Selecting chat: ${chat.id}`);
     setSelectedChat(chat.id);
     // Clear any initial message when explicitly selecting a chat
     setInitialChatMessage(undefined);
