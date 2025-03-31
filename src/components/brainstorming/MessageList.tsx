@@ -23,7 +23,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }, [messages]);
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6 chat-messages bg-white/50 dark:bg-gray-900 dark:text-white">
+    <div className="flex-1 overflow-y-auto p-6 space-y-6 chat-messages bg-white/50 dark:bg-gray-900/95 dark:text-white">
       {messages.map((message, index) => {
         // Skip system messages in the UI (they're for context only)
         if (message.role === 'system') return null;
