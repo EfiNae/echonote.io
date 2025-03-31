@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import { createChatWithFirstMessage } from '@/services/chatMessageService';
+import { toast } from '@/hooks/use-toast';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
@@ -99,6 +100,11 @@ export function useBrainstormingState(
       return null;
     } catch (error) {
       console.error('Error creating chat from message:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create a new chat. Please try again.",
+        variant: "destructive",
+      });
       return null;
     } finally {
       setIsCreating(false);

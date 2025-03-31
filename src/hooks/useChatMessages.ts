@@ -12,22 +12,29 @@ export const useChatMessages = (chatId?: string) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const chatKeyRef = useRef(Date.now().toString());
+  const hasLoadedMessages = useRef(false);
   
   // Fetch messages when chatId changes
   useEffect(() => {
     const loadMessages = async () => {
       if (!chatId) {
         setMessages([]);
+        hasLoadedMessages.current = false;
         return;
       }
       
       try {
         setIsLoading(true);
+        console.log(`Fetching messages for chat ID: ${chatId}`);
         const fetchedMessages = await fetchChatMessages(chatId);
+        console.log(`Fetched ${fetchedMessages.length} messages for chat ID: ${chatId}`, fetchedMessages);
+        
         setMessages(fetchedMessages.map(msg => ({ 
           role: msg.role, 
           content: msg.content 
         })));
+        
+        hasLoadedMessages.current = true;
         
         // If no messages found, add a welcome message
         if (fetchedMessages.length === 0) {
@@ -55,6 +62,7 @@ export const useChatMessages = (chatId?: string) => {
     console.log("Resetting chat messages");
     chatKeyRef.current = Date.now().toString();
     setMessages([]);
+    hasLoadedMessages.current = false;
   }, []);
   
   const addMessage = useCallback(async (message: string) => {
@@ -162,6 +170,7 @@ export const useChatMessages = (chatId?: string) => {
     addSystemMessage,
     addAssistantMessage,
     resetChat,
-    chatKey: chatKeyRef.current
+    chatKey: chatKeyRef.current,
+    hasLoadedMessages: hasLoadedMessages.current
   };
 };

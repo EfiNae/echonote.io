@@ -49,7 +49,7 @@ export const createChatWithFirstMessage = async (
     throw new Error('Not authenticated');
   }
   
-  // Start a transaction
+  // Create new chat
   const { data: chat, error: chatError } = await supabase
     .from('brainstorming_chats')
     .insert([{

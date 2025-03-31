@@ -1,6 +1,6 @@
 
 import { useRef, useEffect } from 'react';
-import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
+import { BrainstormingChat as BrainstormingChatComponent } from "@/components/brainstorming/BrainstormingChat";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
 import EmptyChat from '@/components/brainstorming/EmptyChat';
@@ -19,7 +19,8 @@ const BrainstormingContent = () => {
     deleteChat, 
     updateChat,
     moveToProject,
-    isDeleting
+    isDeleting,
+    refetch: refetchChats
   } = useBrainstormingChats();
   
   const { 
@@ -55,6 +56,13 @@ const BrainstormingContent = () => {
     toggleProjectExpanded,
     handleSelectChat
   } = useBrainstormingState(chats, projects, createChat);
+
+  // Effect to refetch chats when a new chat is created
+  useEffect(() => {
+    if (!isCreating && selectedChat) {
+      refetchChats();
+    }
+  }, [isCreating, selectedChat, refetchChats]);
 
   // Handle project operations
   const handleCreateProject = async () => {
@@ -135,6 +143,7 @@ const BrainstormingContent = () => {
     try {
       // Create a new chat with this message
       await handleSendNewMessage(message);
+      // The chat will automatically be selected via the effect in useBrainstormingState
     } catch (error) {
       console.error("Error handling empty state message:", error);
       toast({
@@ -181,7 +190,7 @@ const BrainstormingContent = () => {
       {/* Chat content area */}
       <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
         {selectedChat && currentChat ? (
-          <BrainstormingChat 
+          <BrainstormingChatComponent 
             key={`brainstorm-chat-${selectedChat}`}
             chatId={currentChat.id} 
             title={currentChat.title} 
