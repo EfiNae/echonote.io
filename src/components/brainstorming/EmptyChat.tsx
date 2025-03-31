@@ -27,10 +27,10 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 
   // Sync local state with parent state
   useEffect(() => {
-    if (setInputValue) {
+    if (setInputValue && message !== inputValue) {
       setInputValue(message);
     }
-  }, [message, setInputValue]);
+  }, [message, setInputValue, inputValue]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setMessage(e.target.value);
@@ -38,15 +38,20 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 
   const handleSend = async () => {
     if (message.trim() && !isLoading) {
-      await onSendMessage(message.trim());
-      setMessage('');
+      console.log("EmptyChat sending message:", message);
+      try {
+        await onSendMessage(message.trim());
+        setMessage('');
+      } catch (error) {
+        console.error("Error sending message from EmptyChat:", error);
+      }
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   };
 
@@ -63,23 +68,23 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   }, [message]);
 
   return (
-    <div className="flex flex-col h-full justify-center items-center px-4">
+    <div className="flex flex-col h-full justify-center items-center px-4 dark:bg-gray-900 dark:text-white">
       <div className="w-full max-w-xl text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">What can I help with?</h1>
-        <p className="text-gray-600">
+        <p className="text-gray-600 dark:text-gray-300">
           Share your thoughts, ideas, or questions, and I'll help you organize and develop them.
         </p>
       </div>
 
       <div className="w-full max-w-xl">
-        <div className="relative rounded-lg border shadow-sm bg-white">
+        <div className="relative rounded-lg border shadow-sm bg-white dark:bg-gray-800 dark:border-gray-700">
           <Textarea
             ref={textareaRef}
             value={message}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
-            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none"
+            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none dark:bg-gray-800 dark:text-white"
             rows={1}
             disabled={isLoading}
           />
@@ -94,8 +99,8 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
             <span className="sr-only">Send message</span>
           </Button>
         </div>
-        <div className="mt-2 text-xs text-center text-gray-500">
-          AI-powered brainstorming assistant. Press Enter to send.
+        <div className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
+          {isLoading ? 'Creating new chat...' : 'AI-powered brainstorming assistant. Press Enter to send.'}
         </div>
       </div>
     </div>

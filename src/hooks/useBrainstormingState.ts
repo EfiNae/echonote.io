@@ -21,22 +21,27 @@ export function useBrainstormingState(
   const [isCreating, setIsCreating] = useState(false);
   const [chatCreated, setChatCreated] = useState<BrainstormingChat | null>(null);
   const didSetSelectedChat = useRef(false);
+  const previousSelectedChat = useRef<string | null>(null);
 
   // Effect to automatically select newly created chat
   useEffect(() => {
     if (chatCreated && chatCreated.id) {
       console.log("Chat created effect - setting selected chat:", chatCreated.id);
       setSelectedChat(chatCreated.id);
+      previousSelectedChat.current = chatCreated.id;
       didSetSelectedChat.current = true;
       setChatCreated(null); // Reset for next use
     }
   }, [chatCreated]);
 
-  // Scroll chat to bottom when selecting a new chat
+  // Track selected chat changes
   useEffect(() => {
-    if (selectedChat) {
+    if (selectedChat && selectedChat !== previousSelectedChat.current) {
       console.log("Selected chat changed to:", selectedChat);
-      didSetSelectedChat.current = true; // Mark that we've set a selected chat
+      previousSelectedChat.current = selectedChat;
+      didSetSelectedChat.current = true;
+      // Clear any initial message when chat selection changes
+      setInitialChatMessage(undefined);
     }
   }, [selectedChat]);
 
@@ -45,6 +50,7 @@ export function useBrainstormingState(
     if (selectedChat && !chats.find(chat => chat.id === selectedChat)) {
       console.log("Selected chat not found in chats list, clearing selection");
       setSelectedChat(null);
+      previousSelectedChat.current = null;
     }
   }, [chats, selectedChat]);
 
@@ -62,7 +68,7 @@ export function useBrainstormingState(
       if (newChat && newChat.id) {
         console.log("Chat created successfully with ID:", newChat.id);
         
-        // Store the newly created chat
+        // Store the newly created chat and set it as selected
         setChatCreated(newChat);
         setNewChatInput('');
         
@@ -129,6 +135,7 @@ export function useBrainstormingState(
   const handleSelectChat = (chat: BrainstormingChat) => {
     console.log("Manually selecting chat:", chat.id);
     setSelectedChat(chat.id);
+    previousSelectedChat.current = chat.id;
     // Clear any initial message when explicitly selecting a chat
     setInitialChatMessage(undefined);
     didSetSelectedChat.current = true;
@@ -162,6 +169,7 @@ export function useBrainstormingState(
     toggleProjectExpanded,
     handleSelectChat,
     chatCreated,
-    didSelectChat: didSetSelectedChat
+    didSelectChat: didSetSelectedChat,
+    previousSelectedChat
   };
 }

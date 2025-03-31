@@ -1,5 +1,5 @@
 
-import { useRef } from 'react';
+import { useRef, useEffect } from 'react';
 import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
@@ -7,6 +7,7 @@ import EmptyChat from '@/components/brainstorming/EmptyChat';
 import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import { useBrainstormingState } from '@/hooks/useBrainstormingState';
+import { toast } from "@/hooks/use-toast";
 
 const BrainstormingContent = () => {
   const chatContentRef = useRef<HTMLDivElement>(null);
@@ -56,12 +57,29 @@ const BrainstormingContent = () => {
     handleSelectChat
   } = useBrainstormingState(chats, projects, createChat);
 
+  // Scroll to bottom when a new chat is selected
+  useEffect(() => {
+    if (selectedChat && chatContentRef.current) {
+      const messagesContainer = chatContentRef.current.querySelector('.messages-container');
+      if (messagesContainer) {
+        setTimeout(() => {
+          messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }, 100);
+      }
+    }
+  }, [selectedChat]);
+
   // Handle project operations
   const handleCreateProject = async () => {
     try {
       await createProject("New Project");
     } catch (error) {
       console.error('Error creating project:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create project.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -128,31 +146,31 @@ const BrainstormingContent = () => {
     console.log("Empty state - sending message:", message);
     
     try {
-      // Create a new chat
+      // Create a new chat with this message
       const newChat = await handleSendNewMessage(message);
-      console.log("Created chat from empty state:", newChat);
       
       if (newChat && newChat.id) {
-        console.log("Setting selected chat to:", newChat.id);
-        // Force the UI to update and select the new chat
-        setTimeout(() => {
-          setSelectedChat(newChat.id);
-          console.log("Selected chat set with timeout:", newChat.id);
-        }, 50);
+        console.log("Created chat from empty state with ID:", newChat.id);
+        // The chat will be automatically selected in the useBrainstormingState hook
       }
     } catch (error) {
       console.error("Error handling empty state message:", error);
+      toast({
+        title: "Error",
+        description: "Failed to create new chat.",
+        variant: "destructive",
+      });
     }
   };
 
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
-
   const isLoading = isChatsLoading || isProjectsLoading;
 
-  console.log('Rendering condition check:', { 
+  console.log('BrainstormingContent render:', { 
     selectedChat, 
-    currentChat: currentChat ? currentChat.id : 'none',  
+    currentChat: currentChat ? currentChat.id : 'none',
+    initialMessage: initialChatMessage,
     chatsLength: chats.length 
   });
 
@@ -183,6 +201,7 @@ const BrainstormingContent = () => {
       <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
         {selectedChat && currentChat ? (
           <BrainstormingChat 
+            key={`brainstorm-chat-${selectedChat}`}
             chatId={currentChat.id} 
             title={currentChat.title} 
             initialMessage={initialChatMessage}

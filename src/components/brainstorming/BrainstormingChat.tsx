@@ -25,24 +25,27 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
-  const [chatKey, setChatKey] = useState(chatId);
-  
-  // When the chat ID changes, update the key to force re-render
-  useEffect(() => {
-    console.log("Chat ID changed, updating key", { oldId: chatKey, newId: chatId });
-    setChatKey(chatId);
-  }, [chatId]);
+  const [chatInstanceKey, setChatInstanceKey] = useState(`chat-${chatId}-${Date.now()}`);
   
   // Use the custom hook for handling chat messages
-  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage);
+  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage, resetChat, chatKey } = useChatMessages(initialMessage);
 
   console.log("BrainstormingChat rendering:", { 
     chatId, 
     initialMessage, 
-    messagesCount: messages.length 
+    messagesCount: messages.length,
+    chatInstanceKey,
+    chatKey
   });
 
-  // Load attached notes when component mounts
+  // Reset chat when the chat ID changes
+  useEffect(() => {
+    console.log("Chat ID changed, resetting chat", { oldId: chatInstanceKey.split('-')[1], newId: chatId });
+    resetChat();
+    setChatInstanceKey(`chat-${chatId}-${Date.now()}`);
+  }, [chatId, resetChat]);
+
+  // Load attached notes when component mounts or chat changes
   useEffect(() => {
     const loadAttachedNotes = async () => {
       if (noteIds && noteIds.length > 0) {
@@ -52,11 +55,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         } catch (error) {
           console.error('Error loading attached notes:', error);
         }
+      } else {
+        setAttachedNotes([]);
       }
     };
     
     loadAttachedNotes();
-  }, [noteIds, fetchNotesForChat]);
+  }, [noteIds, fetchNotesForChat, chatId]);
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
     try {
@@ -90,7 +95,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white">
+    <div className="flex flex-col h-full bg-white dark:bg-gray-800">
       {/* Chat header component */}
       <ChatHeader 
         title={title} 

@@ -13,6 +13,15 @@ export const useChatMessages = (initialMessage?: string) => {
   ]);
   const [isLoading, setIsLoading] = useState(false);
   const initialMessageProcessedRef = useRef(false);
+  const chatKeyRef = useRef(Date.now().toString());
+
+  // Reset messages and refs when chat key changes
+  useEffect(() => {
+    setMessages([
+      { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
+    ]);
+    initialMessageProcessedRef.current = false;
+  }, [chatKeyRef.current]);
 
   // Process initial message if provided
   useEffect(() => {
@@ -44,15 +53,22 @@ export const useChatMessages = (initialMessage?: string) => {
     };
     
     processInitialMessage();
-  }, [initialMessage]);
+  }, [initialMessage, chatKeyRef.current]);
 
   // Reset the processed flag when initial message changes
   useEffect(() => {
-    if (initialMessage) {
-      initialMessageProcessedRef.current = false;
-      console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
-    }
+    initialMessageProcessedRef.current = false;
+    console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
   }, [initialMessage]);
+
+  const resetChat = useCallback(() => {
+    console.log("Resetting chat messages");
+    chatKeyRef.current = Date.now().toString();
+    setMessages([
+      { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
+    ]);
+    initialMessageProcessedRef.current = false;
+  }, []);
 
   const addMessage = useCallback((message: string) => {
     // Don't add empty messages
@@ -102,6 +118,8 @@ export const useChatMessages = (initialMessage?: string) => {
     isLoading,
     addMessage,
     addSystemMessage,
-    addAssistantMessage
+    addAssistantMessage,
+    resetChat,
+    chatKey: chatKeyRef.current
   };
 };
