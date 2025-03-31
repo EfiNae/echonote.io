@@ -11,39 +11,45 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => {
+  const [theme, setThemeState] = useState<Theme>('light'); // Default to light initially
+  const [mounted, setMounted] = useState(false);
+
+  // Only run this effect on the client side after mounting
+  useEffect(() => {
     // Check if theme is stored in localStorage
     const storedTheme = getStoredTheme();
     
     // Check user system preference if no stored theme
-    if (!storedTheme) {
-      return getSystemTheme();
-    }
+    const initialTheme = storedTheme || getSystemTheme();
+    console.log("Initial theme:", initialTheme);
     
-    return storedTheme;
-  });
+    setThemeState(initialTheme);
+    setMounted(true);
+  }, []);
 
   // Setup transitions once on mount
   useEffect(() => {
     setupThemeTransitions();
   }, []);
 
+  // Apply theme when it changes or on mount
   useEffect(() => {
-    // Apply theme to document when component mounts or theme changes
-    applyTheme(theme);
+    if (!mounted) return;
     
-    // Store the theme in localStorage for persistence
-    localStorage.setItem('theme', theme);
-  }, [theme]);
+    console.log("Applying theme:", theme);
+    applyTheme(theme);
+    storeTheme(theme);
+  }, [theme, mounted]);
 
   // Set theme with immediate DOM update for faster visual feedback
   const setTheme = (newTheme: Theme) => {
+    console.log("Setting theme to:", newTheme);
     setThemeState(newTheme);
-    storeTheme(newTheme);
   };
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
+    console.log("Toggling theme to:", newTheme);
     setTheme(newTheme);
   };
 

@@ -1,6 +1,5 @@
 
 import { Moon, Sun } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useTheme } from "@/contexts/ThemeContext";
 import { 
   Tooltip,
@@ -8,48 +7,37 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  // Add no-transition class briefly when toggling to prevent transition flicker
+  const [mounted, setMounted] = useState(false);
+  
+  // After mounting, we have access to the theme
   useEffect(() => {
-    const button = buttonRef.current;
-    if (!button) return;
-    
-    const handleClick = () => {
-      document.documentElement.classList.add('no-theme-transition');
-      
-      // Remove the class after the toggle is complete
-      setTimeout(() => {
-        document.documentElement.classList.remove('no-theme-transition');
-      }, 100);
-    };
-    
-    button.addEventListener('click', handleClick);
-    return () => button.removeEventListener('click', handleClick);
+    setMounted(true);
   }, []);
+  
+  // Don't render anything until mounted to avoid hydration mismatch
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            ref={buttonRef}
-            variant="ghost"
-            size="icon"
+          <button
             onClick={toggleTheme}
-            className="h-9 w-9 rounded-md hover:bg-gray-100 dark:hover:bg-gray-800"
+            className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            aria-label="Toggle theme"
           >
             {theme === 'light' ? (
-              <Moon className="h-[1.2rem] w-[1.2rem] rotate-0 scale-100 transition-all dark:rotate-90 dark:scale-0" />
+              <Moon className="h-[1.2rem] w-[1.2rem]" />
             ) : (
-              <Sun className="h-[1.2rem] w-[1.2rem] rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100 text-yellow-400" />
+              <Sun className="h-[1.2rem] w-[1.2rem] text-yellow-400" />
             )}
-            <span className="sr-only">Toggle theme</span>
-          </Button>
+          </button>
         </TooltipTrigger>
         <TooltipContent>
           <p>Toggle {theme === 'light' ? 'dark' : 'light'} mode</p>
