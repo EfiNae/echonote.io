@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 // Define the structure of a chat message
 interface ChatMessage {
   id?: string;
-  role: string;
+  role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp?: string;
 }
@@ -44,14 +44,15 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           if (data && data.length > 0) {
             setMessages(data.map(msg => ({
               id: msg.id,
-              role: msg.role,
+              // Ensure role is cast to one of the valid types
+              role: msg.role as 'user' | 'assistant' | 'system',
               content: msg.content,
               timestamp: msg.created_at
             })));
           } else if (initialMessage) {
             // If we have an initial message but no messages in the database,
             // add it as the first user message and respond with an assistant message
-            const userMsg = { role: 'user', content: initialMessage };
+            const userMsg = { role: 'user' as const, content: initialMessage };
             setMessages([userMsg]);
             
             // Save the initial message to the database
@@ -134,6 +135,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
+      // Fix the promise chain by adding then() with an empty handler before catch()
       supabase
         .from('brainstorming_chat_messages')
         .insert({
@@ -141,7 +143,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           role: 'system',
           content
         })
-        .then()
+        .then(() => {})
         .catch(error => console.error('Error adding system message:', error));
     }
   };
@@ -157,6 +159,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
+      // Fix the promise chain by adding then() with an empty handler before catch()
       supabase
         .from('brainstorming_chat_messages')
         .insert({
@@ -164,7 +167,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           role: 'assistant',
           content
         })
-        .then()
+        .then(() => {})
         .catch(error => console.error('Error adding assistant message:', error));
     }
   };
