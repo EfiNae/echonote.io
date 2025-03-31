@@ -26,8 +26,8 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   
-  // Use the custom hook for handling chat messages
-  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage);
+  // Use the custom hook for handling chat messages, passing the chatId
+  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage, chatId);
 
   // Load attached notes when component mounts
   useEffect(() => {

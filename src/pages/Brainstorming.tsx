@@ -1,6 +1,6 @@
 
 import { useState, useEffect } from 'react';
-import { BrainstormingChat } from "@/components/brainstorming/BrainstormingChat";
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,11 +10,11 @@ import EmptyChat from '@/components/brainstorming/EmptyChat';
 import { useBrainstormingState } from '@/hooks/useBrainstormingState';
 import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
-import { useNavigate } from 'react-router-dom';
 import MainSidebar from '@/components/dashboard/MainSidebar';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
   const { 
@@ -37,6 +37,9 @@ const Brainstorming = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState('all');
+
+  // We'll check if we're on the main brainstorming page
+  const isMainBrainstormingPage = location.pathname === '/brainstorming';
 
   // Get state from custom hook
   const {
@@ -191,16 +194,9 @@ const Brainstorming = () => {
         isCreating={isCreating}
       />
       
-      {/* Chat content area */}
+      {/* Chat content area - Only show the empty chat if we're on the main brainstorming page */}
       <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
-        {selectedChat && currentChat ? (
-          <BrainstormingChat 
-            chatId={currentChat.id} 
-            title={currentChat.title} 
-            initialMessage={initialChatMessage}
-            noteIds={currentChat.note_ids}
-          />
-        ) : (
+        {isMainBrainstormingPage && (
           <EmptyChat
             onSendMessage={handleSendNewMessage}
             isLoading={isCreating}

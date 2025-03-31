@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Send } from 'lucide-react';
 import { Textarea } from '@/components/ui/textarea';
+import { useNavigate } from 'react-router-dom';
 
 interface EmptyChatProps {
   onSendMessage: (message: string) => Promise<void>;
@@ -19,6 +20,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 }) => {
   const [message, setMessage] = useState(inputValue);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const navigate = useNavigate();
 
   // Update local state when props change
   useEffect(() => {

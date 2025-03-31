@@ -52,6 +52,11 @@ export function useBrainstormingState(
       
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id}, navigating...`);
+        
+        // Instead of just setting the selected chat, navigate to the chat page
+        navigate(`/brainstorming/${newChat.id}`);
+        
+        // We still set these values for state consistency
         setSelectedChat(newChat.id);
         setNewChatInput('');
         
@@ -87,7 +92,7 @@ export function useBrainstormingState(
         title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
       });
       
-      // Set this chat as selected
+      // Set this chat as selected and navigate
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
         
@@ -95,7 +100,10 @@ export function useBrainstormingState(
         setInitialChatMessage(message);
         setNewChatInput('');
         
-        // Force navigation immediately - this is critical
+        // Force navigation to the new chat page
+        navigate(`/brainstorming/${newChat.id}`);
+        
+        // We still set the selected chat for state consistency
         setSelectedChat(newChat.id);
       }
     } catch (error) {
@@ -125,6 +133,8 @@ export function useBrainstormingState(
 
   const handleSelectChat = (chat: BrainstormingChat) => {
     console.log(`Selecting chat: ${chat.id}`);
+    // Navigate to the chat page instead of just setting state
+    navigate(`/brainstorming/${chat.id}`);
     setSelectedChat(chat.id);
     // Clear any initial message when explicitly selecting a chat
     setInitialChatMessage(undefined);

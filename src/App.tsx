@@ -10,6 +10,7 @@ import Onboarding from "./pages/Onboarding";
 import Settings from "./pages/Settings";
 import SharedNote from "./pages/SharedNote";
 import Brainstorming from "./pages/Brainstorming";
+import BrainstormingChat from "./pages/BrainstormingChat"; // Import the new page
 import Index from "./pages/Index";
 import { useSupabaseAuth } from './hooks/useSupabaseAuth';
 import LoadingSpinner from "./components/shared/LoadingSpinner";
@@ -82,6 +83,15 @@ const App = () => (
               element={
                 <AuthGuard>
                   <Brainstorming />
+                </AuthGuard>
+              } 
+            />
+            {/* New route for individual chats */}
+            <Route 
+              path="/brainstorming/:chatId" 
+              element={
+                <AuthGuard>
+                  <BrainstormingChat />
                 </AuthGuard>
               } 
             />

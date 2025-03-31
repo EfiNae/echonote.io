@@ -1,91 +1,179 @@
 
-import { useState, useEffect } from 'react';
-import { toast } from "@/hooks/use-toast";
+import { useEffect, useState } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
-interface Message {
-  role: 'user' | 'assistant' | 'system';
+// Define the structure of a chat message
+interface ChatMessage {
+  id?: string;
+  role: string;
   content: string;
+  timestamp?: string;
 }
 
-export const useChatMessages = (initialMessage?: string) => {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
-  ]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [initialMessageProcessed, setInitialMessageProcessed] = useState(false);
+// Define the hook props
+interface UseChatMessagesProps {
+  (initialMessage?: string, chatId?: string): {
+    messages: ChatMessage[];
+    isLoading: boolean;
+    addMessage: (message: string) => Promise<void>;
+    addSystemMessage: (message: string) => void;
+    addAssistantMessage: (message: string) => void;
+  };
+}
 
-  // Process initial message if provided
+export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) => {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  
+  // Load existing messages if chatId is provided
   useEffect(() => {
-    const processInitialMessage = async () => {
-      if (initialMessage && !initialMessageProcessed) {
-        setInitialMessageProcessed(true);
-        
-        // Add user message
-        const userMessage = { role: 'user' as const, content: initialMessage };
-        setMessages(prev => [...prev, userMessage]);
-        
-        // Simulate AI response
+    if (chatId) {
+      const loadMessages = async () => {
         setIsLoading(true);
-        setTimeout(() => {
-          try {
-            const aiResponse = {
-              role: 'assistant' as const,
-              content: `I've noted your thoughts on "${initialMessage}". Let's explore that further. What specific aspects would you like to develop?`
-            };
-            setMessages(prev => [...prev, aiResponse]);
-            setIsLoading(false);
-          } catch (error) {
-            console.error('Error generating response for initial message:', error);
-            setIsLoading(false);
+        try {
+          const { data, error } = await supabase
+            .from('brainstorming_chat_messages')
+            .select('*')
+            .eq('chat_id', chatId)
+            .order('created_at', { ascending: true });
+            
+          if (error) {
+            throw error;
           }
-        }, 1000);
-      }
+          
+          if (data && data.length > 0) {
+            setMessages(data.map(msg => ({
+              id: msg.id,
+              role: msg.role,
+              content: msg.content,
+              timestamp: msg.created_at
+            })));
+          } else if (initialMessage) {
+            // If we have an initial message but no messages in the database,
+            // add it as the first user message and respond with an assistant message
+            const userMsg = { role: 'user', content: initialMessage };
+            setMessages([userMsg]);
+            
+            // Save the initial message to the database
+            await supabase
+              .from('brainstorming_chat_messages')
+              .insert({
+                chat_id: chatId,
+                role: 'user',
+                content: initialMessage
+              });
+              
+            // Add initial AI response
+            setTimeout(() => {
+              addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
+            }, 1000);
+          }
+        } catch (error) {
+          console.error('Error loading messages:', error);
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      
+      loadMessages();
+    } else if (initialMessage) {
+      // If no chatId but we have an initial message, just add it to the local state
+      setMessages([{ role: 'user', content: initialMessage }]);
+      
+      // Add initial AI response
+      setTimeout(() => {
+        addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
+      }, 1000);
+    }
+  }, [chatId, initialMessage]);
+
+  const addMessage = async (content: string): Promise<void> => {
+    if (!content.trim()) return;
+    
+    const userMessage: ChatMessage = {
+      role: 'user',
+      content,
+      timestamp: new Date().toISOString(),
     };
     
-    processInitialMessage();
-  }, [initialMessage, initialMessageProcessed]);
-
-  const addMessage = (message: string) => {
-    const userMessage = { role: 'user' as const, content: message };
+    // Add the user message to the UI immediately
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
     
-    // Simulate AI response - this would be replaced with actual API call
-    setTimeout(() => {
-      try {
-        const aiResponse = { 
-          role: 'assistant' as const, 
-          content: `I've noted your thoughts on "${message}". Let's explore that further. What specific aspects would you like to develop?` 
-        };
-        setMessages(prev => [...prev, aiResponse]);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error generating response:', error);
-        setIsLoading(false);
-        toast({
-          title: "Error",
-          description: "Failed to generate AI response. Please try again.",
-          variant: "destructive",
-        });
+    try {
+      // Save message to database if chatId is provided
+      if (chatId) {
+        await supabase
+          .from('brainstorming_chat_messages')
+          .insert({
+            chat_id: chatId,
+            role: 'user',
+            content
+          });
       }
-    }, 1000);
+      
+      // Simulate AI response for now
+      setTimeout(() => {
+        addAssistantMessage(`Thanks for sharing. I'm thinking about your message: "${content}". What specific aspects would you like to explore?`);
+        setIsLoading(false);
+      }, 1500);
+    } catch (error) {
+      console.error('Error adding message:', error);
+      setIsLoading(false);
+    }
   };
-
-  const addSystemMessage = (message: string) => {
-    const systemMessage = { role: 'system' as const, content: message };
+  
+  const addSystemMessage = (content: string): void => {
+    const systemMessage: ChatMessage = {
+      role: 'system',
+      content,
+      timestamp: new Date().toISOString(),
+    };
+    
     setMessages(prev => [...prev, systemMessage]);
+    
+    // Save to database if chatId is provided
+    if (chatId) {
+      supabase
+        .from('brainstorming_chat_messages')
+        .insert({
+          chat_id: chatId,
+          role: 'system',
+          content
+        })
+        .then()
+        .catch(error => console.error('Error adding system message:', error));
+    }
   };
-
-  const addAssistantMessage = (message: string) => {
-    const assistantMessage = { role: 'assistant' as const, content: message };
+  
+  const addAssistantMessage = (content: string): void => {
+    const assistantMessage: ChatMessage = {
+      role: 'assistant',
+      content,
+      timestamp: new Date().toISOString(),
+    };
+    
     setMessages(prev => [...prev, assistantMessage]);
+    
+    // Save to database if chatId is provided
+    if (chatId) {
+      supabase
+        .from('brainstorming_chat_messages')
+        .insert({
+          chat_id: chatId,
+          role: 'assistant',
+          content
+        })
+        .then()
+        .catch(error => console.error('Error adding assistant message:', error));
+    }
   };
-
+  
   return {
     messages,
     isLoading,
     addMessage,
     addSystemMessage,
-    addAssistantMessage
+    addAssistantMessage,
   };
 };
