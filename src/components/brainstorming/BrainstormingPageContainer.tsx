@@ -7,7 +7,11 @@ import { useGroups } from '@/hooks/useGroups';
 import MainSidebar from '@/components/dashboard/MainSidebar';
 import BrainstormingContent from './BrainstormingContent';
 
-const BrainstormingPageContainer = () => {
+interface BrainstormingPageContainerProps {
+  resetView?: boolean;
+}
+
+const BrainstormingPageContainer = ({ resetView = false }: BrainstormingPageContainerProps) => {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
@@ -47,7 +51,7 @@ const BrainstormingPageContainer = () => {
         setSelectedGroup={setSelectedGroup}
       />
       
-      <BrainstormingContent />
+      <BrainstormingContent resetView={resetView} />
     </div>
   );
 };

@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import { createChatWithFirstMessage } from '@/services/chatMessageService';
@@ -23,6 +23,14 @@ export function useBrainstormingState(
   const [chatCreated, setChatCreated] = useState<BrainstormingChat | null>(null);
   const didSetSelectedChat = useRef(false);
   const previousSelectedChat = useRef<string | null>(null);
+
+  // Reset chat selection
+  const resetChatSelection = useCallback(() => {
+    console.log("Resetting chat selection");
+    setSelectedChat(null);
+    previousSelectedChat.current = null;
+    didSetSelectedChat.current = false;
+  }, []);
 
   // Effect to automatically select newly created chat
   useEffect(() => {
@@ -158,6 +166,7 @@ export function useBrainstormingState(
     handleSelectChat,
     chatCreated,
     didSelectChat: didSetSelectedChat,
-    previousSelectedChat
+    previousSelectedChat,
+    resetChatSelection
   };
 }

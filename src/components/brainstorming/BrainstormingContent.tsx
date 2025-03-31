@@ -1,4 +1,3 @@
-
 import { useRef, useEffect } from 'react';
 import { BrainstormingChat as BrainstormingChatComponent } from "@/components/brainstorming/BrainstormingChat";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
@@ -9,7 +8,11 @@ import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialog
 import { useBrainstormingState } from '@/hooks/useBrainstormingState';
 import { toast } from "@/hooks/use-toast";
 
-const BrainstormingContent = () => {
+interface BrainstormingContentProps {
+  resetView?: boolean;
+}
+
+const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) => {
   const chatContentRef = useRef<HTMLDivElement>(null);
   
   const { 
@@ -54,9 +57,18 @@ const BrainstormingContent = () => {
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
-    handleSelectChat
+    handleSelectChat,
+    resetChatSelection
   } = useBrainstormingState(chats, projects, createChat);
 
+  // Effect to handle resetView prop - clear selected chat when true
+  useEffect(() => {
+    if (resetView) {
+      console.log("Resetting view - clearing selected chat");
+      resetChatSelection();
+    }
+  }, [resetView, resetChatSelection]);
+  
   // Effect to refetch chats when a new chat is created
   useEffect(() => {
     if (selectedChat) {
@@ -68,27 +80,6 @@ const BrainstormingContent = () => {
       }
     }
   }, [selectedChat, chats, isCreating, refetch]);
-  
-  // Effect to detect if a new chat was created but screen hasn't updated
-  useEffect(() => {
-    const checkNewChat = async () => {
-      // If we're not in chat creation mode and don't have a selected chat,
-      // but we have chats available, select the most recent one
-      if (!isCreating && !selectedChat && chats.length > 0 && !isChatsLoading) {
-        console.log("Auto-selecting most recent chat since no chat is selected");
-        const sortedChats = [...chats].sort((a, b) => 
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-        
-        if (sortedChats.length > 0) {
-          console.log("Auto-selected chat:", sortedChats[0].id);
-          setSelectedChat(sortedChats[0].id);
-        }
-      }
-    };
-    
-    checkNewChat();
-  }, [chats, selectedChat, isCreating, isChatsLoading, setSelectedChat]);
 
   // Handle project operations
   const handleCreateProject = async () => {
@@ -200,7 +191,8 @@ const BrainstormingContent = () => {
   console.log('BrainstormingContent render:', { 
     selectedChat, 
     currentChat: currentChat ? currentChat.id : 'none',
-    chatsLength: chats.length 
+    chatsLength: chats.length,
+    resetView
   });
 
   return (
