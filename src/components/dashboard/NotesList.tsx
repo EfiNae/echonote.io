@@ -38,8 +38,8 @@ const NotesList = ({ notes, loading, onNoteClick, onPinNote }: NotesListProps) =
         <NoteCard
           key={note.id}
           note={note}
-          onClick={() => onNoteClick(note.id)}
-          onPinToggle={() => onPinNote(note.id, note.pinned)}
+          onNoteClick={() => onNoteClick(note.id)}
+          onPinNote={() => onPinNote(note.id, note.pinned)}
           variant="default"
         />
       ))}

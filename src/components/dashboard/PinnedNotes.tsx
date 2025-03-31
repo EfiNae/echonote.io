@@ -25,8 +25,8 @@ const PinnedNotes = ({ notes, onNoteClick, onPinNote }: PinnedNotesProps) => {
           <NoteCard
             key={note.id}
             note={note}
-            onClick={() => onNoteClick(note.id)}
-            onPinToggle={() => onPinNote(note.id, note.pinned)}
+            onNoteClick={() => onNoteClick(note.id)}
+            onPinNote={() => onPinNote(note.id, note.pinned)}
             variant="pinned"
           />
         ))}
