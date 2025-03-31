@@ -29,6 +29,14 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Use the custom hook for handling chat messages
   const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage);
 
+  // Effect to add the initial message when first rendered with one
+  useEffect(() => {
+    if (initialMessage && messages.length === 0) {
+      // We need to add the initialMessage to the chat
+      addMessage(initialMessage);
+    }
+  }, [initialMessage, messages.length, addMessage]);
+
   // Load attached notes when component mounts
   useEffect(() => {
     const loadAttachedNotes = async () => {

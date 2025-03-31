@@ -6,7 +6,7 @@ import { BrainstormingProject } from '@/services/projectService';
 export function useBrainstormingState(
   chats: BrainstormingChat[],
   projects: BrainstormingProject[],
-  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat | null>,
+  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat>,
 ) {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,6 +48,7 @@ export function useBrainstormingState(
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
+        // Immediately set this chat as active
         setSelectedChat(newChat.id);
         setNewChatInput('');
         
@@ -78,12 +79,14 @@ export function useBrainstormingState(
         title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
       });
       
-      // Set this chat as selected
+      // Set this chat as selected and store initial message
       if (newChat && newChat.id) {
         setSelectedChat(newChat.id);
-        // Store the initial message to be displayed in the chat
         setInitialChatMessage(message);
         setNewChatInput('');
+        
+        // Ensure the UI updates to show the new chat immediately
+        return newChat;
       }
     } catch (error) {
       console.error('Error creating chat:', error);
