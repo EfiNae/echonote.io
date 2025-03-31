@@ -32,21 +32,18 @@ export const applyTheme = (theme: Theme) => {
   // Temporarily disable transitions to prevent flashing
   document.documentElement.classList.add('disable-transitions');
   
-  // Preload theme-specific styles before applying them
-  // This helps prevent the flash of unstyled content
-  if (theme === 'dark') {
-    document.documentElement.classList.add('dark-preload');
-    setTimeout(() => {
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('dark-preload');
-    }, 10);
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
+  // Set theme-specific CSS variable changes and class changes simultaneously
+  const html = document.documentElement;
   
-  document.documentElement.setAttribute('data-theme', theme);
+  if (theme === 'dark') {
+    html.classList.add('dark');
+  } else {
+    html.classList.remove('dark');
+  }
+  html.setAttribute('data-theme', theme);
   
   // Re-enable transitions after a very brief delay
+  // This is enough time for the browser to apply the class changes
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
       document.documentElement.classList.remove('disable-transitions');
@@ -81,11 +78,6 @@ export const setupThemeTransitions = () => {
       transition: none !important;
     }
     
-    /* Dark preload prevents content from being visible during theme switch */
-    html.dark-preload {
-      background-color: rgb(17, 24, 39) !important;
-    }
-    
     /* Disable transitions during page load */
     .preload * {
       transition: none !important;
@@ -115,7 +107,6 @@ export const preloadTheme = () => {
     // Apply theme without transitions for instant effect
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
-      document.body.style.backgroundColor = 'rgb(17, 24, 39)';
     } else {
       document.documentElement.classList.remove('dark');
     }
@@ -124,9 +115,6 @@ export const preloadTheme = () => {
     // Remove the disable-transitions class after a short delay
     setTimeout(() => {
       document.documentElement.classList.remove('disable-transitions');
-      if (theme === 'dark') {
-        document.body.style.backgroundColor = '';
-      }
     }, 100);
   } catch (e) {
     // Fallback to light theme if any error occurs
