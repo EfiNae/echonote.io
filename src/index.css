@@ -120,6 +120,10 @@
   padding-left: 0.75rem;
 }
 
+.dark .chat-group-title {
+  color: #9ca3af;
+}
+
 .chat-list-item {
   display: flex;
   align-items: center;
@@ -131,6 +135,10 @@
 
 .chat-list-item:hover {
   background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dark .chat-list-item:hover {
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
 .project-folder {
@@ -145,6 +153,10 @@
 
 .project-folder:hover {
   background-color: rgba(0, 0, 0, 0.05);
+}
+
+.dark .project-folder:hover {
+  background-color: rgba(255, 255, 255, 0.05);
 }
 
 .project-folder-content {
@@ -163,4 +175,49 @@ textarea.resize-none {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* Dark mode improvements for note dialog content */
+.dark .summary-content {
+  @apply text-gray-200;
+}
+
+.dark .transcript-content {
+  @apply text-gray-300;
+}
+
+/* Improved dark mode for RTL sections */
+.dark .rtl-summary,
+.dark [dir="rtl"] {
+  @apply text-gray-100;
+}
+
+/* Dark mode dialog overrides */
+.dark .dialog-header {
+  @apply border-gray-700;
+}
+
+.dark .dialog-content {
+  @apply bg-gray-900 text-gray-100;
+}
+
+.dark .dialog-footer {
+  @apply border-gray-700 bg-gray-900;
+}
+
+/* Dark note card styling */
+.dark .note-card {
+  @apply bg-gray-800 border-gray-700;
+}
+
+.dark .note-card-title {
+  @apply text-gray-100;
+}
+
+.dark .note-card-content {
+  @apply text-gray-300;
+}
+
+.dark .note-card-meta {
+  @apply text-gray-400;
 }

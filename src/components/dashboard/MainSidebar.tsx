@@ -11,7 +11,6 @@ import {
   LogoIcon 
 } from '@/components/ui/sidebar-new';
 import { Button } from '@/components/ui/button';
-import { motion } from 'framer-motion';
 
 interface MainSidebarProps {
   profile: {
@@ -68,7 +67,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           {/* Main Navigation */}
           <div className="mb-6">
             {open && (
-              <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 px-2">
                 MAIN
               </div>
             )}
@@ -91,14 +90,14 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           <div>
             <div className="flex items-center justify-between mb-3">
               {open && (
-                <div className="text-xs font-semibold text-gray-500 uppercase tracking-wider px-2">
+                <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2">
                   GROUPS
                 </div>
               )}
               <Button
                 variant="ghost"
                 size="icon"
-                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 ${!open ? 'mx-auto' : ''}`}
+                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 dark:text-gray-400 dark:hover:text-indigo-400 ${!open ? 'mx-auto' : ''}`}
                 onClick={handleCreateGroup}
                 title="Create new group"
               >
@@ -112,14 +111,14 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                     onClick={() => setSelectedGroup(group.id)}
                     className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
                       selectedGroup === group.id 
-                        ? 'bg-gray-100 text-indigo-600 font-medium'
-                        : 'text-gray-700 hover:bg-gray-100 hover:text-indigo-600'
+                        ? 'bg-gray-100 dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-medium'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-indigo-600 dark:hover:text-indigo-400'
                     } transition-colors`}
                   >
                     <FolderClosed className="h-4 w-4 flex-shrink-0" />
                     {open && (
                       <span className={`text-sm transition-all duration-150 ${
-                        selectedGroup === group.id ? 'text-indigo-600' : ''
+                        selectedGroup === group.id ? 'text-indigo-600 dark:text-indigo-400' : ''
                       }`}>
                         {group.name}
                       </span>
@@ -129,7 +128,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
               ))}
               
               {groups.length === 0 && open && (
-                <div className="text-sm text-gray-500 px-2 py-2">
+                <div className="text-sm text-gray-500 dark:text-gray-400 px-2 py-2">
                   No groups created yet
                 </div>
               )}
@@ -138,15 +137,15 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
         </div>
         
         {/* User Profile Section */}
-        <div className="border-t border-gray-200 pt-4 mt-4">
+        <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
           <div className="flex items-center gap-2 px-2">
             <div className="w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold">
               {profile?.first_name?.[0]}{profile?.last_name?.[0]}
             </div>
             {open && (
               <div className="flex flex-col">
-                <p className="text-sm font-medium text-gray-800">{profile?.first_name} {profile?.last_name}</p>
-                <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">
+                <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{profile?.first_name} {profile?.last_name}</p>
+                <span className="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-full">
                   {profile?.user_type === 'student' ? 'Student' : 'Professional'}
                 </span>
               </div>

@@ -13,6 +13,7 @@ import Brainstorming from "./pages/Brainstorming";
 import Index from "./pages/Index";
 import { useSupabaseAuth } from './hooks/useSupabaseAuth';
 import LoadingSpinner from "./components/shared/LoadingSpinner";
+import { ThemeProvider } from "./contexts/ThemeContext";
 
 // Create QueryClient instance for React Query
 const queryClient = new QueryClient({
@@ -41,51 +42,53 @@ const AuthGuard = ({ children }: { children: JSX.Element }) => {
 };
 
 const App = () => (
-  <QueryClientProvider client={queryClient}>
-    <TooltipProvider>
-      <Toaster />
-      <Sonner />
-      <BrowserRouter>
-        <Routes>
-          <Route 
-            path="/" 
-            element={
-              <AuthGuard>
-                <Index />
-              </AuthGuard>
-            } 
-          />
-          <Route path="/auth" element={<Auth />} />
-          <Route 
-            path="/onboarding" 
-            element={
-              <AuthGuard>
-                <Onboarding />
-              </AuthGuard>
-            } 
-          />
-          <Route 
-            path="/settings" 
-            element={
-              <AuthGuard>
-                <Settings />
-              </AuthGuard>
-            } 
-          />
-          <Route path="/shared/:token" element={<SharedNote />} />
-          <Route 
-            path="/brainstorming" 
-            element={
-              <AuthGuard>
-                <Brainstorming />
-              </AuthGuard>
-            } 
-          />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
-      </BrowserRouter>
-    </TooltipProvider>
-  </QueryClientProvider>
+  <ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <BrowserRouter>
+          <Routes>
+            <Route 
+              path="/" 
+              element={
+                <AuthGuard>
+                  <Index />
+                </AuthGuard>
+              } 
+            />
+            <Route path="/auth" element={<Auth />} />
+            <Route 
+              path="/onboarding" 
+              element={
+                <AuthGuard>
+                  <Onboarding />
+                </AuthGuard>
+              } 
+            />
+            <Route 
+              path="/settings" 
+              element={
+                <AuthGuard>
+                  <Settings />
+                </AuthGuard>
+              } 
+            />
+            <Route path="/shared/:token" element={<SharedNote />} />
+            <Route 
+              path="/brainstorming" 
+              element={
+                <AuthGuard>
+                  <Brainstorming />
+                </AuthGuard>
+              } 
+            />
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </BrowserRouter>
+      </TooltipProvider>
+    </QueryClientProvider>
+  </ThemeProvider>
 );
 
 export default App;
