@@ -77,8 +77,8 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   const { today, yesterday, previousDays } = groupChatsByDate();
 
   return (
-    <div className="w-64 border-r bg-white overflow-y-auto flex flex-col animate-fade-in">
-      <div className="p-3 border-b">
+    <div className="w-64 border-r dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto flex flex-col animate-fade-in">
+      <div className="p-3 border-b dark:border-gray-700">
         <Button 
           onClick={handleCreateChat} 
           disabled={isCreating}
@@ -96,7 +96,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
             placeholder="Search chats..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm"
+            className="w-full pl-9 pr-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-200 dark:placeholder-gray-400 dark:border-gray-600"
           />
         </div>
       </div>
@@ -111,7 +111,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
             {/* Projects first */}
             {projects.length > 0 && (
               <div>
-                <div className="chat-group-title">Projects</div>
+                <div className="chat-group-title dark:text-gray-300">Projects</div>
                 {projects.map(project => (
                   <ProjectFolder 
                     key={project.id}
@@ -150,7 +150,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
               <Button 
                 variant="ghost" 
                 size="sm" 
-                className="w-full mt-4 text-sm flex items-center justify-center"
+                className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
                 onClick={handleCreateProject}
               >
                 <FolderPlus className="h-4 w-4 mr-2" />

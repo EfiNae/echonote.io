@@ -150,7 +150,7 @@ const Brainstorming = () => {
 
   // Show loading state while checking authentication
   if (authChecking) {
-    return <div className="min-h-screen flex items-center justify-center">
+    return <div className="min-h-screen flex items-center justify-center dark:bg-gray-900">
       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
     </div>;
   }
@@ -159,7 +159,7 @@ const Brainstorming = () => {
 
   // Authenticated users will see the brainstorming interface
   return (
-    <div className="flex h-screen bg-gray-50 overflow-hidden">
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
       {/* Main EchoNote Sidebar */}
       <MainSidebar 
         profile={profile} 
@@ -190,7 +190,7 @@ const Brainstorming = () => {
       />
       
       {/* Chat content area */}
-      <div className="flex-1 flex flex-col animate-fade-in" ref={chatContentRef}>
+      <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
         {selectedChat && currentChat ? (
           <BrainstormingChat 
             chatId={currentChat.id} 

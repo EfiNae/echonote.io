@@ -104,7 +104,7 @@ const Index = () => {
           onSearchChange={setSearchQuery}
         />
         
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-gray-900">
           {pinnedNotes.length > 0 && (
             <PinnedNotes 
               notes={pinnedNotes} 

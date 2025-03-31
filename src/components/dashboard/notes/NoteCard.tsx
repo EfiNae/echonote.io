@@ -28,7 +28,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
   
   return (
     <div 
-      className={`bg-white rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 ${
+      className={`bg-white dark:bg-gray-800 note-card rounded-lg shadow-sm hover:shadow-md transition-all cursor-pointer overflow-hidden flex flex-col border border-gray-100 dark:border-gray-700 ${
         isPinned ? 'h-64' : ''
       }`}
       style={!isPinned ? { minHeight: '200px', maxHeight: '280px' } : undefined}
@@ -37,11 +37,11 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
     >
       <div className="p-5 flex-1 flex flex-col h-full">
         <div className="flex justify-between items-start mb-3">
-          <h3 className={`font-semibold text-gray-900 line-clamp-2 ${isPinned ? 'text-lg' : ''} ${textAlignment}`}>
+          <h3 className={`font-semibold text-gray-900 dark:text-gray-100 note-card-title line-clamp-2 ${isPinned ? 'text-lg' : ''} ${textAlignment}`}>
             {note.title}
           </h3>
           <button 
-            className="text-gray-400 hover:text-gray-600 flex-shrink-0 p-1"
+            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 flex-shrink-0 p-1"
             onClick={(e) => {
               e.stopPropagation();
               onPinNote(note.id, note.pinned);
@@ -51,23 +51,23 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           </button>
         </div>
         
-        <p className="text-xs text-gray-500 mb-3 flex items-center">
+        <p className="text-xs text-gray-500 dark:text-gray-400 mb-3 flex items-center">
           <span>{formatDate(note.created_at)}</span>
-          <span className="ml-2 px-1.5 py-0.5 bg-gray-100 text-gray-600 rounded text-[10px] uppercase">
+          <span className="ml-2 px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded text-[10px] uppercase">
             {displayLanguage}
           </span>
         </p>
         
-        <p className={`text-sm text-gray-700 line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
+        <p className={`text-sm text-gray-700 dark:text-gray-300 note-card-content line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
         
         {!isPinned && (
-          <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100">
-            <span className="text-xs px-2 py-1 bg-gray-50 text-gray-700 rounded-full">
+          <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100 dark:border-gray-700">
+            <span className="text-xs px-2 py-1 bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-full">
               {note.type}
             </span>
             <div className="flex items-center space-x-2">
               <button 
-                className={`text-gray-300 hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
+                className={`text-gray-300 dark:text-gray-600 hover:text-amber-400 dark:hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
                 title={note.pinned ? "Unpin note" : "Pin note"}
                 onClick={(e) => {
                   e.stopPropagation();

@@ -31,22 +31,22 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
     {
       label: "Dashboard",
       href: "/",
-      icon: <Home className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: <Home className="text-gray-700 dark:text-gray-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: "Brainstorming",
       href: "/brainstorming",
-      icon: <MessageSquare className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: <MessageSquare className="text-gray-700 dark:text-gray-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: "Saved",
       href: "/saved",
-      icon: <Bookmark className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: <Bookmark className="text-gray-700 dark:text-gray-200 h-5 w-5 flex-shrink-0" />,
     },
     {
       label: "Settings",
       href: "/settings",
-      icon: <Settings className="text-neutral-700 dark:text-neutral-200 h-5 w-5 flex-shrink-0" />,
+      icon: <Settings className="text-gray-700 dark:text-gray-200 h-5 w-5 flex-shrink-0" />,
     },
   ];
 
@@ -57,7 +57,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
 
   return (
     <Sidebar open={open} setOpen={setOpen}>
-      <SidebarBody className="justify-between gap-10">
+      <SidebarBody className="justify-between gap-10 dark:bg-gray-800">
         <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
           {/* Logo */}
           <div className="mb-6">
@@ -67,7 +67,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           {/* Main Navigation */}
           <div className="mb-6">
             {open && (
-              <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3 px-2">
+              <div className="text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider mb-3 px-2">
                 MAIN
               </div>
             )}
@@ -81,6 +81,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                       ? location.pathname === '/'
                       : location.pathname.startsWith(link.href)
                   }
+                  className="dark:hover:bg-gray-700 dark:text-gray-200"
                 />
               ))}
             </div>
@@ -90,14 +91,14 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
           <div>
             <div className="flex items-center justify-between mb-3">
               {open && (
-                <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-2">
+                <div className="text-xs font-semibold text-gray-500 dark:text-gray-300 uppercase tracking-wider px-2">
                   GROUPS
                 </div>
               )}
               <Button
                 variant="ghost"
                 size="icon"
-                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 dark:hover:bg-gray-800 dark:text-gray-400 dark:hover:text-indigo-400 ${!open ? 'mx-auto' : ''}`}
+                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-400 dark:hover:text-indigo-400 ${!open ? 'mx-auto' : ''}`}
                 onClick={handleCreateGroup}
                 title="Create new group"
               >
@@ -111,8 +112,8 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: MainS
                     onClick={() => setSelectedGroup(group.id)}
                     className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
                       selectedGroup === group.id 
-                        ? 'bg-gray-100 dark:bg-gray-800 text-indigo-600 dark:text-indigo-400 font-medium'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-indigo-600 dark:hover:text-indigo-400'
+                        ? 'bg-gray-100 dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 font-medium'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400'
                     } transition-colors`}
                   >
                     <FolderClosed className="h-4 w-4 flex-shrink-0" />

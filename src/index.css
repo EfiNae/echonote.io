@@ -221,3 +221,28 @@ textarea.resize-none {
 .dark .note-card-meta {
   @apply text-gray-400;
 }
+
+/* Dark mode styling for chat groups in brainstorming sidebar */
+.dark .chat-group-title {
+  @apply text-gray-300;
+}
+
+.dark .chat-list-item {
+  @apply text-gray-200 hover:bg-gray-700;
+}
+
+.dark .chat-list-item:hover {
+  @apply bg-gray-700;
+}
+
+.dark .project-folder {
+  @apply text-gray-200;
+}
+
+.dark .project-folder:hover {
+  @apply bg-gray-700;
+}
+
+.dark .project-folder-content {
+  @apply text-gray-200;
+}
