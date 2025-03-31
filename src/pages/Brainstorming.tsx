@@ -137,9 +137,10 @@ const Brainstorming = () => {
         setChatToDelete(null);
       } catch (error) {
         console.error('Error deleting chat:', error);
-        return null; // Add null return to fix TypeScript error
       }
+      return null;
     }
+    return null;
   };
 
   const handleMoveChat = (chatId: string, projectId: string | null) => {
@@ -201,10 +202,7 @@ const Brainstorming = () => {
           />
         ) : (
           <EmptyChat
-            onSendMessage={async (message) => {
-              await handleSendNewMessage(message);
-              return null; // Add null return to fix TypeScript error
-            }}
+            onSendMessage={handleSendNewMessage}
             isLoading={isCreating}
             setInputValue={setNewChatInput}
             inputValue={newChatInput}
