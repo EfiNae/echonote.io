@@ -1,4 +1,3 @@
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -111,6 +110,7 @@
   transition: height 0.3s ease, opacity 0.3s ease;
 }
 
+/* Chat group styling */
 .chat-group-title {
   font-size: 0.875rem;
   font-weight: 500;
@@ -179,11 +179,11 @@ textarea.resize-none {
 
 /* Dark mode improvements for note dialog content */
 .dark .summary-content {
-  @apply text-gray-200;
+  @apply text-gray-100;
 }
 
 .dark .transcript-content {
-  @apply text-gray-300;
+  @apply text-gray-100;
 }
 
 /* Improved dark mode for RTL sections */
@@ -205,30 +205,46 @@ textarea.resize-none {
   @apply border-gray-700 bg-gray-900;
 }
 
-/* Dark note card styling */
+/* Dark note card styling with improved text contrast */
 .dark .note-card {
   @apply bg-gray-800 border-gray-700;
 }
 
 .dark .note-card-title {
-  @apply text-gray-100;
+  @apply text-gray-100; /* Brighter title text */
 }
 
 .dark .note-card-content {
-  @apply text-gray-300;
+  @apply text-gray-200; /* Brighter content text */
 }
 
 .dark .note-card-meta {
-  @apply text-gray-400;
+  @apply text-gray-300; /* Brighter metadata text */
+}
+
+/* Enhanced dark mode styling for content in note cards */
+.dark p, 
+.dark li, 
+.dark h1, 
+.dark h2, 
+.dark h3, 
+.dark h4, 
+.dark h5, 
+.dark h6 {
+  @apply text-gray-100; /* Ensure all text elements are bright in dark mode */
+}
+
+.dark .text-gray-700 {
+  @apply text-gray-200; /* Override any text-gray-700 class in dark mode */
 }
 
 /* Dark mode styling for chat groups in brainstorming sidebar */
 .dark .chat-group-title {
-  @apply text-gray-300;
+  @apply text-gray-200; /* Much brighter group titles */
 }
 
 .dark .chat-list-item {
-  @apply text-gray-200 hover:bg-gray-700;
+  @apply text-gray-100 hover:bg-gray-700; /* Brighter text and darker hover */
 }
 
 .dark .chat-list-item:hover {
@@ -236,7 +252,7 @@ textarea.resize-none {
 }
 
 .dark .project-folder {
-  @apply text-gray-200;
+  @apply text-gray-200; /* Brighter folder text */
 }
 
 .dark .project-folder:hover {
@@ -244,5 +260,5 @@ textarea.resize-none {
 }
 
 .dark .project-folder-content {
-  @apply text-gray-200;
+  @apply text-gray-200; /* Brighter folder content */
 }

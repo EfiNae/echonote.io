@@ -73,7 +73,7 @@ const TranscriptDisplay = ({ content, isRTL }: TranscriptDisplayProps) => {
         {hasMoreContent && (
           <button
             onClick={() => setShowFullTranscript(!showFullTranscript)}
-            className={`flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 transition-colors ${
+            className={`flex items-center justify-center w-full mt-2 py-2 text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors ${
               isRTL ? 'flex-row-reverse' : ''
             }`}
           >

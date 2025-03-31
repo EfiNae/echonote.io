@@ -22,21 +22,21 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
 }) => {
   return (
     <div 
-      className="min-h-screen bg-gray-50 p-4 sm:p-6 lg:p-8"
+      className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 lg:p-8"
       dir="auto" /* Use auto detection instead of forcing RTL/LTR */
       lang={langAttribute}
     >
-      <div className="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden">
+      <div className="max-w-4xl mx-auto bg-white dark:bg-gray-800 rounded-xl shadow-md overflow-hidden">
         <div className="p-6 sm:p-8">
           <div className="mb-3 flex justify-between items-center">
-            <Link to="/" className={`inline-flex items-center text-indigo-600 hover:text-indigo-800 transition-colors ${isRTL ? 'flex-row-reverse' : ''}`}>
+            <Link to="/" className={`inline-flex items-center text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors ${isRTL ? 'flex-row-reverse' : ''}`}>
               <ArrowLeft size={16} className={isRTL ? 'ml-2' : 'mr-2'} />
               <span>Return to Dashboard</span>
             </Link>
             
             <Badge 
               variant="outline" 
-              className="bg-gray-100 text-gray-700 flex items-center gap-1"
+              className="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 flex items-center gap-1"
             >
               <Eye size={12} />
               <span>Read-Only View</span>
@@ -44,7 +44,7 @@ const SharedNoteContent: React.FC<SharedNoteContentProps> = ({
           </div>
           
           <h1 
-            className={`text-3xl font-bold text-gray-800 mb-3 ${isRTL ? 'text-right' : 'text-left'}`}
+            className={`text-3xl font-bold text-gray-800 dark:text-gray-100 mb-3 ${isRTL ? 'text-right' : 'text-left'}`}
             dir="auto" /* Use auto detection for title as well */
             style={{ textAlign: isRTL ? 'right' : 'left' }}
           >

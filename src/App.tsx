@@ -14,6 +14,7 @@ import Index from "./pages/Index";
 import { useSupabaseAuth } from './hooks/useSupabaseAuth';
 import LoadingSpinner from "./components/shared/LoadingSpinner";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import GlobalHeader from "./components/layout/GlobalHeader";
 
 // Create QueryClient instance for React Query
 const queryClient = new QueryClient({
@@ -48,6 +49,7 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
+          <GlobalHeader />
           <Routes>
             <Route 
               path="/" 

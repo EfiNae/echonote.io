@@ -58,7 +58,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
           </span>
         </p>
         
-        <p className={`text-sm text-gray-700 dark:text-gray-300 note-card-content line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
+        <p className={`text-sm text-gray-700 dark:text-gray-200 note-card-content line-clamp-4 flex-1 ${textAlignment}`}>{cleanSummary}</p>
         
         {!isPinned && (
           <div className="flex justify-between items-center pt-3 mt-auto border-t border-gray-100 dark:border-gray-700">

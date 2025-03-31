@@ -42,7 +42,7 @@ const NoteDialogContent = ({
 
   return (
     <div 
-      className="flex-1 overflow-y-auto p-4 pb-4 bg-background/95"
+      className="flex-1 overflow-y-auto p-4 pb-4 bg-background/95 text-foreground"
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
@@ -63,7 +63,7 @@ const NoteDialogContent = ({
         />
       )}
       
-      <div className="mt-0.5">
+      <div className="mt-0.5 text-foreground">
         <SummaryDisplay 
           summary={note.summary || ''} 
           isRTL={isRTL}
