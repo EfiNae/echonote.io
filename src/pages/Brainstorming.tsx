@@ -12,7 +12,6 @@ import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSideba
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import { useNavigate } from 'react-router-dom';
 import MainSidebar from '@/components/dashboard/MainSidebar';
-import GlobalHeader from '@/components/layout/GlobalHeader';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -61,19 +60,11 @@ const Brainstorming = () => {
     setNewChatInput,
     initialChatMessage,
     isCreating,
-    viewState,
-    setViewState,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
-    handleSelectChat,
-    forceUpdateKey
+    handleSelectChat
   } = useBrainstormingState(chats, projects, createChat);
-
-  // Debug state and re-rendering
-  useEffect(() => {
-    console.log("[DEBUG] Brainstorming render - viewState:", viewState, "selectedChat:", selectedChat);
-  }, [viewState, selectedChat]);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -156,17 +147,6 @@ const Brainstorming = () => {
 
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
-  
-  // Debug log to verify currentChat is found
-  useEffect(() => {
-    if (selectedChat) {
-      console.log("[DEBUG] Looking for chat with ID:", selectedChat);
-      console.log("[DEBUG] Current chat found?", !!currentChat);
-      if (!currentChat) {
-        console.log("[DEBUG] Available chats:", chats.map(c => c.id));
-      }
-    }
-  }, [selectedChat, currentChat, chats]);
 
   // Show loading state while checking authentication
   if (authChecking) {
@@ -177,12 +157,9 @@ const Brainstorming = () => {
 
   const isLoading = isChatsLoading || isProjectsLoading;
 
-  // Force key to re-render on view state changes
-  const renderKey = `brainstorming-${viewState}-${selectedChat}-${forceUpdateKey.current}`;
-
   // Authenticated users will see the brainstorming interface
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden" key={renderKey}>
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
       {/* Main EchoNote Sidebar */}
       <MainSidebar 
         profile={profile} 
@@ -201,7 +178,7 @@ const Brainstorming = () => {
         setSearchQuery={setSearchQuery}
         expandedProjects={expandedProjects}
         toggleProjectExpanded={toggleProjectExpanded}
-        handleCreateChat={handleCreateChat}
+        handleCreateChat={() => handleCreateChat()}
         handleCreateProject={handleCreateProject}
         handleSelectChat={handleSelectChat}
         handleRenameProject={handleRenameProject}
@@ -212,20 +189,10 @@ const Brainstorming = () => {
         isCreating={isCreating}
       />
       
-      {/* Global Header for theme toggle (only on main brainstorming page) */}
-      <GlobalHeader />
-      
-      {/* Chat content area - explicitly keyed for re-rendering */}
-      <div 
-        className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" 
-        ref={chatContentRef}
-      >
-        {/* Use this line instead of just a console.log which returns void */}
-        {console.log("[DEBUG] Rendering main content - viewState:", viewState, "currentChat:", !!currentChat) || null}
-        
-        {viewState === 'chat' && currentChat ? (
+      {/* Chat content area */}
+      <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
+        {selectedChat && currentChat ? (
           <BrainstormingChat 
-            key={`chat-${currentChat.id}`}
             chatId={currentChat.id} 
             title={currentChat.title} 
             initialMessage={initialChatMessage}
@@ -233,9 +200,7 @@ const Brainstorming = () => {
           />
         ) : (
           <EmptyChat
-            key="empty-chat"
             onSendMessage={async (message) => {
-              console.log("[DEBUG] EmptyChat onSendMessage called with:", message);
               await handleSendNewMessage(message);
             }}
             isLoading={isCreating}

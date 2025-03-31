@@ -37,15 +37,9 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   };
 
   const handleSend = async () => {
-    console.log("[DEBUG] EmptyChat - Sending message:", message);
     if (message.trim() && !isLoading) {
-      try {
-        await onSendMessage(message.trim());
-        console.log("[DEBUG] EmptyChat - Message sent, clearing input");
-        setMessage('');
-      } catch (error) {
-        console.error("[DEBUG] EmptyChat - Error sending message:", error);
-      }
+      await onSendMessage(message.trim());
+      setMessage('');
     }
   };
 
@@ -69,23 +63,23 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   }, [message]);
 
   return (
-    <div className="flex flex-col h-full justify-center items-center px-4 empty-state-container">
+    <div className="flex flex-col h-full justify-center items-center px-4">
       <div className="w-full max-w-xl text-center mb-8">
         <h1 className="text-3xl font-bold mb-2">What can I help with?</h1>
-        <p className="text-gray-600 dark:text-gray-400">
+        <p className="text-gray-600">
           Share your thoughts, ideas, or questions, and I'll help you organize and develop them.
         </p>
       </div>
 
       <div className="w-full max-w-xl">
-        <div className="relative rounded-lg border shadow-sm bg-white dark:bg-gray-800 dark:border-gray-700">
+        <div className="relative rounded-lg border shadow-sm bg-white">
           <Textarea
             ref={textareaRef}
             value={message}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder="Type a message..."
-            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none dark:bg-gray-800 dark:text-white"
+            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none"
             rows={1}
             disabled={isLoading}
           />
@@ -100,7 +94,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
             <span className="sr-only">Send message</span>
           </Button>
         </div>
-        <div className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
+        <div className="mt-2 text-xs text-center text-gray-500">
           AI-powered brainstorming assistant. Press Enter to send.
         </div>
       </div>

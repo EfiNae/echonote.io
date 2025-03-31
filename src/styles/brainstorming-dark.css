@@ -1,50 +1,64 @@
 
-/* Dark mode styles for brainstorming */
-.dark .chat-messages {
-  background-color: rgba(31, 41, 55, 0.95);
-  color: white;
+/* Dark mode styling for brainstorming chat UI */
+.dark .message-list {
+  @apply bg-gray-900;
 }
 
-/* Custom scrollbar for dark mode */
+.dark .message-bubble {
+  @apply bg-gray-800 text-white;
+}
+
+.dark .message-bubble.assistant {
+  @apply bg-gray-800 text-white;
+}
+
+.dark .message-bubble.user {
+  @apply bg-indigo-700 text-white;
+}
+
+.dark .message-bubble.system {
+  @apply bg-gray-600 text-white;
+}
+
+.dark .chat-input {
+  @apply bg-gray-800 border-gray-700 text-white;
+}
+
+.dark .chat-input-container {
+  @apply border-gray-700 bg-gray-900;
+}
+
+/* Empty chat styling for dark mode */
+.dark .empty-chat {
+  @apply bg-gray-900 text-white;
+}
+
+.dark .empty-chat-input {
+  @apply bg-gray-800 border-gray-700 text-white;
+}
+
+/* Improved dark mode styling for the brainstorming chat's scrolling areas */
+.dark .chat-messages {
+  background-color: #1a1a1a !important; 
+  scrollbar-color: #4b5563 #1f2937;
+}
+
+/* Scrollbar customization for dark mode in brainstorming */
 .dark .chat-messages::-webkit-scrollbar {
   width: 8px;
 }
 
 .dark .chat-messages::-webkit-scrollbar-track {
-  background: rgba(31, 41, 55, 0.6);
-  border-radius: 10px;
+  background: #1f2937;
+  border-radius: 8px;
 }
 
 .dark .chat-messages::-webkit-scrollbar-thumb {
-  background: rgba(75, 85, 99, 0.8);
-  border-radius: 10px;
+  background: #4b5563;
+  border-radius: 8px;
 }
 
-.dark .chat-messages::-webkit-scrollbar-thumb:hover {
-  background: rgba(75, 85, 99, 1);
-}
-
-/* Firefox scrollbar */
-.dark .chat-messages {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(75, 85, 99, 0.8) rgba(31, 41, 55, 0.6);
-}
-
-/* Enhanced dark mode for empty state */
-.dark .empty-state-container {
-  background-color: #111827;
-}
-
-.dark .empty-state-container h1 {
-  color: #f9fafb;
-}
-
-/* Fix for scrolling areas in dark mode */
-.dark .chat-content-area {
-  background-color: #1f2937;
-}
-
-/* Ensure proper transitions */
-.chat-messages, .empty-state-container {
-  transition: background-color 0.3s ease;
+/* Brainstorming-specific scroll area styles */
+.brainstorming-scroll-area {
+  @apply bg-white dark:bg-gray-900;
 }

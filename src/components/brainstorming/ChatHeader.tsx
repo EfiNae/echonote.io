@@ -13,10 +13,8 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
   return (
     <div className="px-4 py-3 border-b flex items-center justify-between bg-white dark:bg-gray-900 dark:border-gray-700">
       <div className="flex items-center">
-        <div className="mr-2">
-          <ThemeToggle />
-        </div>
-        <h2 className="text-lg font-medium dark:text-white">{title}</h2>
+        <ThemeToggle />
+        <h2 className="text-lg font-medium ml-2 dark:text-white">{title}</h2>
       </div>
       <div className="flex items-center gap-2">
         <Button
