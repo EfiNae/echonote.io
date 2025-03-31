@@ -14,13 +14,22 @@ export const useChatMessages = (chatId?: string) => {
   const chatKeyRef = useRef(Date.now().toString());
   const hasLoadedMessages = useRef(false);
   const previousChatIdRef = useRef<string | undefined>(chatId);
+  const isFetchingRef = useRef(false);
+  
+  console.log("useChatMessages initialized or re-rendered:", {
+    chatId,
+    previousChatId: previousChatIdRef.current,
+    messageCount: messages.length,
+    hasLoadedMessages: hasLoadedMessages.current,
+    isLoading
+  });
   
   // Fetch messages when chatId changes
   useEffect(() => {
     const loadMessages = async () => {
-      if (!chatId) {
-        setMessages([]);
-        hasLoadedMessages.current = false;
+      // Skip if no chatId or already fetching
+      if (!chatId || isFetchingRef.current) {
+        console.log(`useChatMessages: Skipping fetch - ${!chatId ? 'no chatId' : 'already fetching'}`);
         return;
       }
       
@@ -31,8 +40,9 @@ export const useChatMessages = (chatId?: string) => {
       }
       
       try {
+        console.log(`Starting to fetch messages for chat ID: ${chatId}`);
+        isFetchingRef.current = true;
         setIsLoading(true);
-        console.log(`Fetching messages for chat ID: ${chatId}`);
         const fetchedMessages = await fetchChatMessages(chatId);
         console.log(`Fetched ${fetchedMessages.length} messages for chat ID: ${chatId}`, fetchedMessages);
         
@@ -46,6 +56,7 @@ export const useChatMessages = (chatId?: string) => {
         
         // If no messages found, add a welcome message
         if (fetchedMessages.length === 0) {
+          console.log("No messages found, adding welcome message");
           setMessages([{ 
             role: 'assistant', 
             content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" 
@@ -60,6 +71,7 @@ export const useChatMessages = (chatId?: string) => {
         });
       } finally {
         setIsLoading(false);
+        isFetchingRef.current = false;
       }
     };
     
@@ -68,15 +80,15 @@ export const useChatMessages = (chatId?: string) => {
   
   useEffect(() => {
     // Reset state if chat ID changes
-    if (chatId && chatId !== previousChatIdRef.current) {
-      previousChatIdRef.current = chatId;
+    if (chatId !== previousChatIdRef.current) {
+      console.log(`Chat ID changed from ${previousChatIdRef.current} to ${chatId}, resetting state`);
       hasLoadedMessages.current = false;
       chatKeyRef.current = Date.now().toString();
     }
   }, [chatId]);
   
   const resetChat = useCallback(() => {
-    console.log("Resetting chat messages");
+    console.log("Explicitly resetting chat messages");
     chatKeyRef.current = Date.now().toString();
     setMessages([]);
     hasLoadedMessages.current = false;
@@ -85,9 +97,12 @@ export const useChatMessages = (chatId?: string) => {
   
   const addMessage = useCallback(async (message: string) => {
     // Don't add empty messages
-    if (!message.trim() || !chatId) return Promise.resolve();
+    if (!message.trim() || !chatId) {
+      console.log("Skipping empty message or no chatId", { message, chatId });
+      return Promise.resolve();
+    }
     
-    console.log("Adding new message:", message);
+    console.log(`Adding new user message to chat ${chatId}:`, message);
     
     const userMessage = { role: 'user' as const, content: message };
     setMessages(prev => [...prev, userMessage]);
@@ -95,6 +110,7 @@ export const useChatMessages = (chatId?: string) => {
     
     try {
       // Save the user message to the database
+      console.log("Saving user message to database");
       await createChatMessage({
         chat_id: chatId,
         role: 'user',
@@ -102,6 +118,7 @@ export const useChatMessages = (chatId?: string) => {
       });
       
       // Simulate AI response - this would be replaced with actual API call
+      console.log("Generating AI response");
       setTimeout(async () => {
         try {
           const aiResponse = { 
@@ -110,12 +127,14 @@ export const useChatMessages = (chatId?: string) => {
           };
           
           // Save the AI response to the database
+          console.log("Saving AI response to database");
           await createChatMessage({
             chat_id: chatId,
             role: 'assistant',
             content: aiResponse.content
           });
           
+          console.log("Adding AI response to UI");
           setMessages(prev => [...prev, aiResponse]);
           setIsLoading(false);
         } catch (error) {
@@ -140,9 +159,12 @@ export const useChatMessages = (chatId?: string) => {
   }, [chatId]);
   
   const addSystemMessage = useCallback(async (message: string) => {
-    if (!chatId) return;
+    if (!chatId) {
+      console.log("Skipping system message - no chatId");
+      return;
+    }
     
-    console.log("Adding system message:", message);
+    console.log(`Adding system message to chat ${chatId}:`, message);
     
     try {
       const systemMessage = { role: 'system' as const, content: message };
@@ -161,9 +183,12 @@ export const useChatMessages = (chatId?: string) => {
   }, [chatId]);
   
   const addAssistantMessage = useCallback(async (message: string) => {
-    if (!chatId) return;
+    if (!chatId) {
+      console.log("Skipping assistant message - no chatId");
+      return;
+    }
     
-    console.log("Adding assistant message:", message);
+    console.log(`Adding assistant message to chat ${chatId}:`, message);
     
     try {
       const assistantMessage = { role: 'assistant' as const, content: message };

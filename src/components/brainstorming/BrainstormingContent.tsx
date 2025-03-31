@@ -62,10 +62,17 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
     resetChatSelection
   } = useBrainstormingState(chats, projects, createChat);
 
+  console.log("BrainstormingContent render:", { 
+    resetView, 
+    selectedChat, 
+    chatCount: chats.length, 
+    isCreating 
+  });
+
   // Effect to handle resetView prop - clear selected chat when true
   useEffect(() => {
     if (resetView) {
-      console.log("Resetting view - clearing selected chat");
+      console.log("Resetting view due to resetView prop = true");
       resetChatSelection();
     }
   }, [resetView, resetChatSelection]);
@@ -85,6 +92,7 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
   // Handle project operations
   const handleCreateProject = async () => {
     try {
+      console.log("Creating new project");
       await createProject("New Project");
     } catch (error) {
       console.error('Error creating project:', error);
@@ -160,6 +168,7 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
     
     try {
       // Create a new chat with this message
+      console.log("About to call handleSendNewMessage");
       const chat = await handleSendNewMessage(message);
       
       if (chat && chat.id) {
@@ -167,9 +176,13 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
         
         // Explicitly set the selected chat
         setSelectedChat(chat.id);
+        console.log("Selected chat set to:", chat.id);
         
         // Force a refetch to update the chat list
+        console.log("Triggering refetch after new chat creation");
         refetch();
+      } else {
+        console.log("No chat returned from handleSendNewMessage");
       }
     } catch (error) {
       console.error("Error handling empty state message:", error);
@@ -184,13 +197,6 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
   const isLoading = isChatsLoading || isProjectsLoading;
-
-  console.log('BrainstormingContent render:', { 
-    selectedChat, 
-    currentChat: currentChat ? currentChat.id : 'none',
-    chatsLength: chats.length,
-    resetView
-  });
 
   return (
     <>

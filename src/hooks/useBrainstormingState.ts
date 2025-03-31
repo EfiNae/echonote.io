@@ -24,6 +24,15 @@ export function useBrainstormingState(
   const didSetSelectedChat = useRef(false);
   const previousSelectedChat = useRef<string | null>(null);
 
+  console.log("useBrainstormingState render:", {
+    selectedChat,
+    previousSelectedChat: previousSelectedChat.current,
+    chatCreated: chatCreated?.id,
+    isCreating,
+    didSetSelectedChat: didSetSelectedChat.current,
+    chatCount: chats.length
+  });
+
   // Reset chat selection
   const resetChatSelection = useCallback(() => {
     console.log("Resetting chat selection");
@@ -62,11 +71,12 @@ export function useBrainstormingState(
   }, [chats, selectedChat]);
 
   const handleCreateChat = async () => {
+    console.log("Starting handleCreateChat");
     setIsCreating(true);
-    console.log("Creating empty chat");
     
     try {
       // Create a new chat with a default title
+      console.log("Creating empty chat...");
       const newChat = await createChat({ title: "Untitled Chat" });
       
       if (newChat && newChat.id) {
@@ -88,13 +98,18 @@ export function useBrainstormingState(
   };
 
   const handleSendNewMessage = async (message: string) => {
-    if (!message.trim() || isCreating) return null;
-    console.log("Sending new message to create chat:", message);
+    if (!message.trim() || isCreating) {
+      console.log("Skipping empty message or already creating:", { message, isCreating });
+      return null;
+    }
+    
+    console.log("Starting handleSendNewMessage with:", message);
     
     try {
       setIsCreating(true);
       
       // Create a new chat with first message
+      console.log("Creating chat with first message...");
       const { chat } = await createChatWithFirstMessage(message);
       
       // Set this chat as selected

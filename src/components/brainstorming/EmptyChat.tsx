@@ -21,14 +21,31 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isSending, setIsSending] = useState(false);
 
+  console.log("EmptyChat render:", { 
+    message, 
+    inputValue, 
+    isLoading, 
+    isSending 
+  });
+
   // Update local state when props change
   useEffect(() => {
-    setMessage(inputValue);
-  }, [inputValue]);
+    if (message !== inputValue) {
+      console.log("EmptyChat updating message from props:", { 
+        currentMessage: message,
+        newInputValue: inputValue 
+      });
+      setMessage(inputValue);
+    }
+  }, [inputValue, message]);
 
   // Sync local state with parent state
   useEffect(() => {
     if (setInputValue && message !== inputValue) {
+      console.log("EmptyChat syncing message to parent:", { 
+        message, 
+        currentInputValue: inputValue 
+      });
       setInputValue(message);
     }
   }, [message, setInputValue, inputValue]);
@@ -45,8 +62,10 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
         const messageCopy = message.trim(); // Create a copy before resetting
         setMessage(''); // Reset message immediately for better UX
         
+        console.log("EmptyChat awaiting parent onSendMessage with:", messageCopy);
         // Wait for the parent component to process the message
         await onSendMessage(messageCopy);
+        console.log("EmptyChat parent onSendMessage complete");
       } catch (error) {
         console.error("Error sending message from EmptyChat:", error);
         // Restore message if there was an error
@@ -54,6 +73,12 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
       } finally {
         setIsSending(false);
       }
+    } else {
+      console.log("EmptyChat send conditions not met:", {
+        messageEmpty: !message.trim(),
+        isLoading,
+        isSending
+      });
     }
   };
 

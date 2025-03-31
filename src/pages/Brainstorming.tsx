@@ -4,6 +4,7 @@ import BrainstormingPageContainer from "@/components/brainstorming/Brainstorming
 
 const Brainstorming = () => {
   const location = useLocation();
+  console.log("Brainstorming page rendered with pathname:", location.pathname);
   
   // Always pass resetView=true to ensure we start with a clean slate
   // This will show the empty chat interface when navigating to this page

@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
@@ -23,6 +23,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { addNotesToChat, fetchNotesForChat, updateChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
+  const notesLoadedRef = useRef(false);
   
   // Use the custom hook for handling chat messages
   const { 
@@ -38,7 +39,10 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   console.log("BrainstormingChat rendering:", { 
     chatId, 
     messagesCount: messages.length,
-    hasLoadedMessages
+    hasLoadedMessages,
+    noteIdsLength: noteIds?.length,
+    attachedNotesLength: attachedNotes.length,
+    notesLoadedRef: notesLoadedRef.current
   });
 
   // Load attached notes when component mounts or chat changes
@@ -46,33 +50,48 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     let isMounted = true;
     
     const loadAttachedNotes = async () => {
-      if (noteIds && noteIds.length > 0) {
-        try {
-          const notes = await fetchNotesForChat(noteIds);
-          if (isMounted) {
-            setAttachedNotes(notes);
-          }
-        } catch (error) {
-          console.error('Error loading attached notes:', error);
+      // Skip if we've already loaded notes or there are no note IDs
+      if (notesLoadedRef.current || !noteIds || noteIds.length === 0) {
+        console.log("Skipping notes loading - already loaded or no note IDs", {
+          notesLoadedRef: notesLoadedRef.current,
+          noteIds
+        });
+        return;
+      }
+      
+      console.log("Loading attached notes for chat:", { chatId, noteIds });
+      
+      try {
+        const notes = await fetchNotesForChat(noteIds);
+        console.log("Fetched notes:", notes);
+        
+        if (isMounted) {
+          notesLoadedRef.current = true;
+          setAttachedNotes(notes);
         }
-      } else if (isMounted) {
-        setAttachedNotes([]);
+      } catch (error) {
+        console.error('Error loading attached notes:', error);
       }
     };
     
     loadAttachedNotes();
     
     return () => {
+      console.log("BrainstormingChat unmounting for chatId:", chatId);
       isMounted = false;
     };
   }, [noteIds, fetchNotesForChat, chatId]);
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
     try {
+      console.log("Attaching notes to chat:", { chatId, selectedNoteIds });
+      
       await addNotesToChat({ chatId, noteIds: selectedNoteIds });
       
       // Fetch the newly attached notes
       const newNotes = await fetchNotesForChat(selectedNoteIds);
+      console.log("Newly attached notes:", newNotes);
+      
       setAttachedNotes(prev => [...prev, ...newNotes]);
       
       // Add a system message with context from the notes
