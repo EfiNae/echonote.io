@@ -12,37 +12,57 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>(() => {
+    // We can't access localStorage during SSR, so we'll initialize with a placeholder
+    // and update it in useEffect
+    return 'light';
+  });
+
+  // Initialize theme on mount
+  useEffect(() => {
+    console.log('ThemeProvider: initializing theme');
     // Check if theme is stored in localStorage
     const storedTheme = getStoredTheme();
     
     // Check user system preference if no stored theme
     if (!storedTheme) {
-      return getSystemTheme();
+      const systemTheme = getSystemTheme();
+      console.log('ThemeProvider: no stored theme, using system theme:', systemTheme);
+      setThemeState(systemTheme);
+    } else {
+      console.log('ThemeProvider: using stored theme:', storedTheme);
+      setThemeState(storedTheme);
     }
     
-    return storedTheme;
-  });
-
-  // Setup transitions once on mount
-  useEffect(() => {
+    // Setup transitions once on mount
     setupThemeTransitions();
   }, []);
 
+  // Apply theme to document when theme changes
   useEffect(() => {
-    // Apply theme to document when component mounts or theme changes
+    console.log('ThemeProvider: applying theme:', theme);
+    
+    // Apply theme to document
+    if (theme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    
+    // Also apply using the utility function for backwards compatibility
     applyTheme(theme);
     
     // Store the theme in localStorage for persistence
-    localStorage.setItem('theme', theme);
+    storeTheme(theme);
   }, [theme]);
 
   // Set theme with immediate DOM update for faster visual feedback
   const setTheme = (newTheme: Theme) => {
+    console.log('ThemeProvider: setTheme called with:', newTheme);
     setThemeState(newTheme);
-    storeTheme(newTheme);
   };
 
   const toggleTheme = () => {
+    console.log('ThemeProvider: toggleTheme called, current theme:', theme);
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
   };
