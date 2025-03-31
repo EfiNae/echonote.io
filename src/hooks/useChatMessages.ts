@@ -1,80 +1,65 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { toast } from "@/hooks/use-toast";
+import { fetchChatMessages, createChatMessage, ChatMessage } from '@/services/chatMessageService';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
   content: string;
 }
 
-export const useChatMessages = (initialMessage?: string) => {
-  const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
-  ]);
+export const useChatMessages = (chatId?: string) => {
+  const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const initialMessageProcessedRef = useRef(false);
   const chatKeyRef = useRef(Date.now().toString());
-
-  // Reset messages and refs when chat key changes
+  
+  // Fetch messages when chatId changes
   useEffect(() => {
-    setMessages([
-      { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
-    ]);
-    initialMessageProcessedRef.current = false;
-  }, [chatKeyRef.current]);
-
-  // Process initial message if provided
-  useEffect(() => {
-    const processInitialMessage = async () => {
-      if (initialMessage && !initialMessageProcessedRef.current) {
-        console.log("Processing initial message in hook:", initialMessage);
-        initialMessageProcessedRef.current = true;
-        
-        // Add user message
-        const userMessage = { role: 'user' as const, content: initialMessage };
-        setMessages(prev => [...prev, userMessage]);
-        
-        // Simulate AI response
+    const loadMessages = async () => {
+      if (!chatId) {
+        setMessages([]);
+        return;
+      }
+      
+      try {
         setIsLoading(true);
-        setTimeout(() => {
-          try {
-            const aiResponse = {
-              role: 'assistant' as const,
-              content: `I've received your message about "${initialMessage}". What specific aspects would you like to explore further?`
-            };
-            setMessages(prev => [...prev, aiResponse]);
-            setIsLoading(false);
-          } catch (error) {
-            console.error('Error generating response for initial message:', error);
-            setIsLoading(false);
-          }
-        }, 1000);
+        const fetchedMessages = await fetchChatMessages(chatId);
+        setMessages(fetchedMessages.map(msg => ({ 
+          role: msg.role, 
+          content: msg.content 
+        })));
+        
+        // If no messages found, add a welcome message
+        if (fetchedMessages.length === 0) {
+          setMessages([{ 
+            role: 'assistant', 
+            content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" 
+          }]);
+        }
+      } catch (error) {
+        console.error('Error loading chat messages:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load chat messages.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoading(false);
       }
     };
     
-    processInitialMessage();
-  }, [initialMessage, chatKeyRef.current]);
-
-  // Reset the processed flag when initial message changes
-  useEffect(() => {
-    if (initialMessage) {
-      initialMessageProcessedRef.current = false;
-      console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
-    }
-  }, [initialMessage]);
-
+    loadMessages();
+  }, [chatId]);
+  
   const resetChat = useCallback(() => {
     console.log("Resetting chat messages");
     chatKeyRef.current = Date.now().toString();
-    setMessages([
-      { role: 'assistant', content: "Hello! I'm your AI assistant. Let's brainstorm some ideas together. What topic would you like to explore today?" }
-    ]);
-    initialMessageProcessedRef.current = false;
+    setMessages([]);
   }, []);
-
-  const addMessage = useCallback((message: string) => {
+  
+  const addMessage = useCallback(async (message: string) => {
     // Don't add empty messages
-    if (!message.trim()) return Promise.resolve();
+    if (!message.trim() || !chatId) return Promise.resolve();
     
     console.log("Adding new message:", message);
     
@@ -82,17 +67,31 @@ export const useChatMessages = (initialMessage?: string) => {
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
     
-    return new Promise<void>((resolve) => {
+    try {
+      // Save the user message to the database
+      await createChatMessage({
+        chat_id: chatId,
+        role: 'user',
+        content: message
+      });
+      
       // Simulate AI response - this would be replaced with actual API call
-      setTimeout(() => {
+      setTimeout(async () => {
         try {
           const aiResponse = { 
             role: 'assistant' as const, 
             content: `I've received your message about "${message}". What specific aspects would you like to explore further?` 
           };
+          
+          // Save the AI response to the database
+          await createChatMessage({
+            chat_id: chatId,
+            role: 'assistant',
+            content: aiResponse.content
+          });
+          
           setMessages(prev => [...prev, aiResponse]);
           setIsLoading(false);
-          resolve();
         } catch (error) {
           console.error('Error generating response:', error);
           setIsLoading(false);
@@ -101,24 +100,61 @@ export const useChatMessages = (initialMessage?: string) => {
             description: "Failed to generate AI response. Please try again.",
             variant: "destructive",
           });
-          resolve();
         }
       }, 1000);
-    });
-  }, []);
-
-  const addSystemMessage = useCallback((message: string) => {
+    } catch (error) {
+      console.error('Error saving message:', error);
+      setIsLoading(false);
+      toast({
+        title: "Error",
+        description: "Failed to save your message. Please try again.",
+        variant: "destructive",
+      });
+    }
+  }, [chatId]);
+  
+  const addSystemMessage = useCallback(async (message: string) => {
+    if (!chatId) return;
+    
     console.log("Adding system message:", message);
-    const systemMessage = { role: 'system' as const, content: message };
-    setMessages(prev => [...prev, systemMessage]);
-  }, []);
-
-  const addAssistantMessage = useCallback((message: string) => {
+    
+    try {
+      const systemMessage = { role: 'system' as const, content: message };
+      
+      // Save the system message to the database
+      await createChatMessage({
+        chat_id: chatId,
+        role: 'system',
+        content: message
+      });
+      
+      setMessages(prev => [...prev, systemMessage]);
+    } catch (error) {
+      console.error('Error saving system message:', error);
+    }
+  }, [chatId]);
+  
+  const addAssistantMessage = useCallback(async (message: string) => {
+    if (!chatId) return;
+    
     console.log("Adding assistant message:", message);
-    const assistantMessage = { role: 'assistant' as const, content: message };
-    setMessages(prev => [...prev, assistantMessage]);
-  }, []);
-
+    
+    try {
+      const assistantMessage = { role: 'assistant' as const, content: message };
+      
+      // Save the assistant message to the database
+      await createChatMessage({
+        chat_id: chatId,
+        role: 'assistant',
+        content: message
+      });
+      
+      setMessages(prev => [...prev, assistantMessage]);
+    } catch (error) {
+      console.error('Error saving assistant message:', error);
+    }
+  }, [chatId]);
+  
   return {
     messages,
     isLoading,

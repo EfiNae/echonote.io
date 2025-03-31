@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
+import { createChatWithFirstMessage } from '@/services/chatMessageService';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
@@ -17,7 +18,6 @@ export function useBrainstormingState(
   const [chatToRename, setChatToRename] = useState<{id: string, title: string} | null>(null);
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
   const [newChatInput, setNewChatInput] = useState('');
-  const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
   const [chatCreated, setChatCreated] = useState<BrainstormingChat | null>(null);
   const didSetSelectedChat = useRef(false);
@@ -52,12 +52,12 @@ export function useBrainstormingState(
     }
   }, [chats, selectedChat]);
 
-  const handleCreateChat = async (initialMessage?: string) => {
+  const handleCreateChat = async () => {
     setIsCreating(true);
-    console.log("Creating chat with initial message:", initialMessage || "none");
+    console.log("Creating empty chat");
     
     try {
-      // Create a new chat with a default title instead of using the message text
+      // Create a new chat with a default title
       const newChat = await createChat({ title: "Untitled Chat" });
       
       if (newChat && newChat.id) {
@@ -66,12 +66,6 @@ export function useBrainstormingState(
         // Store the newly created chat and set it as selected
         setChatCreated(newChat);
         setNewChatInput('');
-        
-        // Set the initial message for the chat if provided
-        if (initialMessage) {
-          setInitialChatMessage(initialMessage);
-          console.log("Set initial chat message:", initialMessage);
-        }
         
         return newChat;
       }
@@ -91,17 +85,16 @@ export function useBrainstormingState(
     try {
       setIsCreating(true);
       
-      // Create a new chat with a default title instead of using the message as title
-      const newChat = await createChat({ title: "Untitled Chat" });
+      // Create a new chat with first message
+      const { chat } = await createChatWithFirstMessage(message);
       
-      // Set this chat as selected and store initial message
-      if (newChat && newChat.id) {
-        console.log("Created new chat from message with ID:", newChat.id);
-        setChatCreated(newChat);
-        setInitialChatMessage(message);
+      // Set this chat as selected
+      if (chat && chat.id) {
+        console.log("Created new chat from message with ID:", chat.id);
+        setChatCreated(chat);
         setNewChatInput('');
         
-        return newChat;
+        return chat;
       }
       return null;
     } catch (error) {
@@ -129,8 +122,6 @@ export function useBrainstormingState(
     console.log("Manually selecting chat:", chat.id);
     setSelectedChat(chat.id);
     previousSelectedChat.current = chat.id;
-    // Clear any initial message when explicitly selecting a chat
-    setInitialChatMessage(undefined);
     didSetSelectedChat.current = true;
   };
 
@@ -153,8 +144,6 @@ export function useBrainstormingState(
     setChatToDelete,
     newChatInput,
     setNewChatInput,
-    initialChatMessage,
-    setInitialChatMessage,
     isCreating,
     setIsCreating,
     handleCreateChat,

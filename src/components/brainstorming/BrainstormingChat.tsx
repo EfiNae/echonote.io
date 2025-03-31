@@ -13,59 +13,24 @@ interface BrainstormingChatProps {
   chatId: string;
   title: string;
   noteIds?: string[];
-  initialMessage?: string;
 }
 
 export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ 
   chatId, 
   title, 
-  noteIds = [],
-  initialMessage
+  noteIds = []
 }) => {
   const { addNotesToChat, fetchNotesForChat, updateChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
-  const [chatInstanceKey, setChatInstanceKey] = useState(`chat-${chatId}-${Date.now()}`);
   
   // Use the custom hook for handling chat messages
-  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage, resetChat, chatKey } = useChatMessages(initialMessage);
+  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage, resetChat } = useChatMessages(chatId);
 
   console.log("BrainstormingChat rendering:", { 
     chatId, 
-    initialMessage, 
-    messagesCount: messages.length,
-    chatInstanceKey,
-    chatKey
+    messagesCount: messages.length
   });
-
-  // Reset chat when the chat ID changes
-  useEffect(() => {
-    console.log("Chat ID changed, resetting chat", { oldId: chatInstanceKey.split('-')[1], newId: chatId });
-    resetChat();
-    setChatInstanceKey(`chat-${chatId}-${Date.now()}`);
-  }, [chatId, resetChat]);
-
-  // When there's an initial message and this is a new chat with a generic title,
-  // update the title based on the message after a short delay
-  useEffect(() => {
-    if (initialMessage && title === "Untitled Chat") {
-      // Wait for the chat to be fully established
-      const timer = setTimeout(() => {
-        // Create a title from the first message (truncated)
-        const messageTitle = initialMessage.length > 30 
-          ? initialMessage.substring(0, 27) + "..." 
-          : initialMessage;
-        
-        // Update the chat title
-        updateChat({ 
-          id: chatId, 
-          updates: { title: messageTitle } 
-        });
-      }, 2000); // Delay to ensure chat is created first
-      
-      return () => clearTimeout(timer);
-    }
-  }, [initialMessage, title, chatId, updateChat]);
 
   // Load attached notes when component mounts or chat changes
   useEffect(() => {
@@ -99,7 +64,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
           `Note ${i+1}: ${note.title}\n${note.summary || note.content || "No content"}`
         ).join('\n\n')}`;
         
-        addSystemMessage(contextMessage);
+        await addSystemMessage(contextMessage);
         
         // Add AI response acknowledging the added context
         setTimeout(() => {

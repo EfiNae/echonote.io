@@ -49,25 +49,12 @@ const BrainstormingContent = () => {
     setChatToDelete,
     newChatInput,
     setNewChatInput,
-    initialChatMessage,
     isCreating,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
     handleSelectChat
   } = useBrainstormingState(chats, projects, createChat);
-
-  // Scroll to bottom when a new chat is selected
-  useEffect(() => {
-    if (selectedChat && chatContentRef.current) {
-      const messagesContainer = chatContentRef.current.querySelector('.messages-container');
-      if (messagesContainer) {
-        setTimeout(() => {
-          messagesContainer.scrollTop = messagesContainer.scrollHeight;
-        }, 100);
-      }
-    }
-  }, [selectedChat]);
 
   // Handle project operations
   const handleCreateProject = async () => {
@@ -147,12 +134,7 @@ const BrainstormingContent = () => {
     
     try {
       // Create a new chat with this message
-      const newChat = await handleSendNewMessage(message);
-      
-      if (newChat && newChat.id) {
-        console.log("Created chat from empty state with ID:", newChat.id);
-        // The chat will be automatically selected in the useBrainstormingState hook
-      }
+      await handleSendNewMessage(message);
     } catch (error) {
       console.error("Error handling empty state message:", error);
       toast({
@@ -170,7 +152,6 @@ const BrainstormingContent = () => {
   console.log('BrainstormingContent render:', { 
     selectedChat, 
     currentChat: currentChat ? currentChat.id : 'none',
-    initialMessage: initialChatMessage,
     chatsLength: chats.length 
   });
 
@@ -186,7 +167,7 @@ const BrainstormingContent = () => {
         setSearchQuery={setSearchQuery}
         expandedProjects={expandedProjects}
         toggleProjectExpanded={toggleProjectExpanded}
-        handleCreateChat={() => handleCreateChat()}
+        handleCreateChat={handleCreateChat}
         handleCreateProject={handleCreateProject}
         handleSelectChat={handleSelectChat}
         handleRenameProject={handleRenameProject}
@@ -204,7 +185,6 @@ const BrainstormingContent = () => {
             key={`brainstorm-chat-${selectedChat}`}
             chatId={currentChat.id} 
             title={currentChat.title} 
-            initialMessage={initialChatMessage}
             noteIds={currentChat.note_ids}
           />
         ) : (
