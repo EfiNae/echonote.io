@@ -135,16 +135,20 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
-      // Fix the promise chain by adding then() with an empty handler before catch()
-      supabase
-        .from('brainstorming_chat_messages')
-        .insert({
-          chat_id: chatId,
-          role: 'system',
-          content
-        })
-        .then(() => {})
-        .catch(error => console.error('Error adding system message:', error));
+      // Fix the promise chain handling
+      (async () => {
+        try {
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: chatId,
+              role: 'system',
+              content
+            });
+        } catch (error) {
+          console.error('Error adding system message:', error);
+        }
+      })();
     }
   };
   
@@ -159,16 +163,20 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
-      // Fix the promise chain by adding then() with an empty handler before catch()
-      supabase
-        .from('brainstorming_chat_messages')
-        .insert({
-          chat_id: chatId,
-          role: 'assistant',
-          content
-        })
-        .then(() => {})
-        .catch(error => console.error('Error adding assistant message:', error));
+      // Fix the promise chain handling
+      (async () => {
+        try {
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: chatId,
+              role: 'assistant',
+              content
+            });
+        } catch (error) {
+          console.error('Error adding assistant message:', error);
+        }
+      })();
     }
   };
   
