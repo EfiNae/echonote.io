@@ -41,7 +41,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
             {note.title}
           </h3>
           <button 
-            className="text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 flex-shrink-0 p-1"
+            className="text-gray-400 dark:text-gray-300 hover:text-gray-600 dark:hover:text-white flex-shrink-0 p-1"
             onClick={(e) => {
               e.stopPropagation();
               onPinNote(note.id, note.pinned);
@@ -67,7 +67,7 @@ const NoteCard = ({ note, onNoteClick, onPinNote, variant = 'default' }: NoteCar
             </span>
             <div className="flex items-center space-x-2">
               <button 
-                className={`text-gray-300 dark:text-gray-600 hover:text-amber-400 dark:hover:text-amber-400 ${note.pinned ? 'text-amber-400' : ''}`}
+                className={`text-gray-300 dark:text-gray-500 hover:text-amber-400 dark:hover:text-amber-300 ${note.pinned ? 'text-amber-400 dark:text-amber-300' : ''}`}
                 title={note.pinned ? "Unpin note" : "Pin note"}
                 onClick={(e) => {
                   e.stopPropagation();

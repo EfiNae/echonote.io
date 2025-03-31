@@ -18,7 +18,7 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   }
 
   return (
-    <div className="fixed top-4 right-4 z-50">
+    <div className="fixed top-4 right-4 z-50 bg-background/40 backdrop-blur-sm rounded-lg shadow-sm">
       <ThemeToggle />
     </div>
   );

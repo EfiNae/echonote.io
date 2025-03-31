@@ -1,7 +1,6 @@
 
 import { createContext, useContext, useEffect, useState } from 'react';
-
-type Theme = 'light' | 'dark';
+import { Theme, getSystemTheme, getStoredTheme, storeTheme, applyTheme, setupThemeTransitions } from '@/utils/theme';
 
 interface ThemeContextType {
   theme: Theme;
@@ -12,34 +11,40 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => {
+  const [theme, setThemeState] = useState<Theme>(() => {
     // Check if theme is stored in localStorage
-    const storedTheme = localStorage.getItem('theme');
+    const storedTheme = getStoredTheme();
     
     // Check user system preference if no stored theme
     if (!storedTheme) {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      return getSystemTheme();
     }
     
-    return (storedTheme as Theme) || 'light';
+    return storedTheme;
   });
 
+  // Setup transitions once on mount
   useEffect(() => {
-    // Update localStorage when theme changes
+    setupThemeTransitions();
+  }, []);
+
+  useEffect(() => {
+    // Apply theme to document when component mounts or theme changes
+    applyTheme(theme);
+    
+    // Store the theme in localStorage for persistence
     localStorage.setItem('theme', theme);
-    
-    // Update document class for tailwind dark mode
-    const root = window.document.documentElement;
-    
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
   }, [theme]);
 
+  // Set theme with immediate DOM update for faster visual feedback
+  const setTheme = (newTheme: Theme) => {
+    setThemeState(newTheme);
+    storeTheme(newTheme);
+  };
+
   const toggleTheme = () => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
   };
 
   return (
