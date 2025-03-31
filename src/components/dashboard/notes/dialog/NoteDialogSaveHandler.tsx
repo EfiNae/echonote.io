@@ -2,6 +2,7 @@
 import { Note } from '@/types/notes';
 import SaveChangesDialog from './SaveChangesDialog';
 import { useNoteDialog } from '@/hooks/useNoteDialog';
+import { useEffect } from 'react';
 
 interface NoteDialogSaveHandlerProps {
   isOpen: boolean;
@@ -27,6 +28,14 @@ const NoteDialogSaveHandler = ({
   queryClient
 }: NoteDialogSaveHandlerProps) => {
   const { handleTitleChange, handleContentChange } = useNoteDialog();
+  
+  // Effect to handle dialog cleanup when closed externally
+  useEffect(() => {
+    if (!isOpen) {
+      // Reset handler's internal state when the dialog is closed externally
+      setUnsavedChanges(false);
+    }
+  }, [isOpen, setUnsavedChanges]);
   
   // Save changes and close
   const handleSaveAndClose = async () => {
@@ -57,11 +66,13 @@ const NoteDialogSaveHandler = ({
         queryClient.invalidateQueries({ queryKey: ['notes'] });
       }
       
+      // Reset unsaved changes flag and close dialog
       setUnsavedChanges(false);
       onClose();
     } catch (error) {
       console.error("Error saving changes:", error);
       // Still close even if there's an error
+      setUnsavedChanges(false);
       onClose();
     }
   };

@@ -18,8 +18,22 @@ interface SaveChangesDialogProps {
 }
 
 const SaveChangesDialog = ({ isOpen, onSave, onDiscard, onCancel }: SaveChangesDialogProps) => {
+  // Handle save action
+  const handleSave = () => {
+    onSave();
+  };
+  
+  // Handle discard action
+  const handleDiscard = () => {
+    onDiscard();
+  };
+  
   return (
-    <AlertDialog open={isOpen}>
+    <AlertDialog open={isOpen} onOpenChange={(open) => {
+      if (!open) {
+        onCancel();
+      }
+    }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Save changes?</AlertDialogTitle>
@@ -30,13 +44,13 @@ const SaveChangesDialog = ({ isOpen, onSave, onDiscard, onCancel }: SaveChangesD
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onCancel}>Cancel</AlertDialogCancel>
           <AlertDialogAction 
-            onClick={onDiscard} 
+            onClick={handleDiscard} 
             className="bg-red-500 hover:bg-red-600"
           >
             Discard
           </AlertDialogAction>
           <AlertDialogAction 
-            onClick={onSave}
+            onClick={handleSave}
           >
             Save
           </AlertDialogAction>

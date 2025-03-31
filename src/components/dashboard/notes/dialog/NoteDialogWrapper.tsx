@@ -146,7 +146,11 @@ const NoteDialogWrapper = ({
         unsavedContent={unsavedContent}
         setNote={setNote}
         setUnsavedChanges={setUnsavedChanges}
-        onClose={onOpenChange.bind(null, false)}
+        onClose={() => {
+          setShowSaveDialog(false);
+          setPendingClose(false);
+          onOpenChange(false);
+        }}
         onCancel={() => {
           setShowSaveDialog(false);
           setPendingClose(false);

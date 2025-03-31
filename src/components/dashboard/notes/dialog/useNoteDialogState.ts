@@ -51,6 +51,13 @@ export function useNoteDialogState(
       setUnsavedTitle(null);
       setUnsavedContent(null);
     }
+    
+    // Reset states when the dialog is closed
+    if (!open) {
+      setPendingClose(false);
+      setShowSaveDialog(false);
+      setUnsavedChanges(false);
+    }
   }, [open, note?.id]);
 
   return {
