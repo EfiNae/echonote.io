@@ -45,6 +45,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
         const messageCopy = message.trim(); // Create a copy before resetting
         setMessage(''); // Reset message immediately for better UX
         
+        // Wait for the parent component to process the message
         await onSendMessage(messageCopy);
       } catch (error) {
         console.error("Error sending message from EmptyChat:", error);

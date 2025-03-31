@@ -1,3 +1,4 @@
+
 import { useRef, useEffect } from 'react';
 import { BrainstormingChat as BrainstormingChatComponent } from "@/components/brainstorming/BrainstormingChat";
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
@@ -74,12 +75,12 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
     if (selectedChat) {
       // Make sure the selected chat exists in our chats array
       const foundChat = chats.find(c => c.id === selectedChat);
-      if (!foundChat && !isCreating && refetch) {
+      if (!foundChat) {
         console.log("Selected chat not found in chats list, refetching...");
         refetch();
       }
     }
-  }, [selectedChat, chats, isCreating, refetch]);
+  }, [selectedChat, chats, refetch]);
 
   // Handle project operations
   const handleCreateProject = async () => {
@@ -168,11 +169,7 @@ const BrainstormingContent = ({ resetView = false }: BrainstormingContentProps) 
         setSelectedChat(chat.id);
         
         // Force a refetch to update the chat list
-        if (refetch) {
-          setTimeout(() => {
-            refetch();
-          }, 300);
-        }
+        refetch();
       }
     } catch (error) {
       console.error("Error handling empty state message:", error);

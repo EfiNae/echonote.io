@@ -5,8 +5,8 @@ import BrainstormingPageContainer from "@/components/brainstorming/Brainstorming
 const Brainstorming = () => {
   const location = useLocation();
   
-  // Pass a resetView prop to BrainstormingPageContainer
-  // This will be true when directly navigating to the page
+  // Always pass resetView=true to ensure we start with a clean slate
+  // This will show the empty chat interface when navigating to this page
   return <BrainstormingPageContainer resetView={true} />;
 };
 
