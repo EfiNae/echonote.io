@@ -43,20 +43,31 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
 
   // Load attached notes when component mounts or chat changes
   useEffect(() => {
+    let isMounted = true; // Add a flag to prevent state updates after unmount
+    
     const loadAttachedNotes = async () => {
       if (noteIds && noteIds.length > 0) {
         try {
           const notes = await fetchNotesForChat(noteIds);
-          setAttachedNotes(notes);
+          
+          // Only update state if component is still mounted
+          if (isMounted) {
+            setAttachedNotes(notes);
+          }
         } catch (error) {
           console.error('Error loading attached notes:', error);
         }
-      } else {
+      } else if (isMounted) {
         setAttachedNotes([]);
       }
     };
     
     loadAttachedNotes();
+    
+    // Cleanup function to set mounted flag to false when unmounting
+    return () => {
+      isMounted = false;
+    };
   }, [noteIds, fetchNotesForChat, chatId]);
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {

@@ -20,7 +20,7 @@ const BrainstormingContent = () => {
     updateChat,
     moveToProject,
     isDeleting,
-    refetch: refetchChats
+    refetch 
   } = useBrainstormingChats();
   
   const { 
@@ -59,10 +59,10 @@ const BrainstormingContent = () => {
 
   // Effect to refetch chats when a new chat is created
   useEffect(() => {
-    if (!isCreating && selectedChat && refetchChats) {
-      refetchChats();
+    if (!isCreating && selectedChat && refetch) {
+      refetch();
     }
-  }, [isCreating, selectedChat, refetchChats]);
+  }, [isCreating, selectedChat, refetch]);
 
   // Handle project operations
   const handleCreateProject = async () => {
