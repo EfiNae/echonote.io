@@ -53,13 +53,13 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-lg font-medium mb-2">Upload Audio File</h3>
-        <p className="text-sm text-gray-500 mb-4">
+        <h3 className="text-lg font-medium mb-2 dark:text-white">Upload Audio File</h3>
+        <p className="text-sm text-gray-500 dark:text-gray-300 mb-4">
           Upload an audio file to transcribe and summarize.
         </p>
         
         {isCheckingApiKey ? (
-          <div className="text-sm text-amber-600 mb-4">
+          <div className="text-sm text-amber-600 dark:text-amber-400 mb-4">
             Checking CloudConvert API key configuration...
           </div>
         ) : apiKeyValid === false ? (

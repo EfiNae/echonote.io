@@ -7,7 +7,7 @@ import FileUploader from './notes/FileUploader';
 import { useToast } from "@/hooks/use-toast";
 
 interface CreateNoteDialogProps {
-  isOpen?: boolean; // Changed onOpen to isOpen to match usage
+  isOpen?: boolean;
   onClose: () => void;
   onNoteCreated?: () => void;
 }
@@ -46,13 +46,13 @@ const CreateNoteDialog = ({ isOpen, onClose, onNoteCreated }: CreateNoteDialogPr
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-md">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md">
         <div className="p-6">
           <div className="flex justify-between items-center mb-6">
-            <h3 className="text-xl font-semibold text-gray-800">Create New Note</h3>
+            <h3 className="text-xl font-semibold text-gray-800 dark:text-white">Create New Note</h3>
             <button 
               onClick={onClose}
-              className="text-gray-500 hover:text-gray-700"
+              className="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-100"
               disabled={isProcessing}
             >
               <X size={20} />
@@ -76,7 +76,7 @@ const CreateNoteDialog = ({ isOpen, onClose, onNoteCreated }: CreateNoteDialogPr
           </div>
 
           {isProcessing && (
-            <div className="mt-4 text-center text-sm text-gray-500">
+            <div className="mt-4 text-center text-sm text-gray-500 dark:text-gray-300">
               Processing your audio... This may take a moment.
             </div>
           )}

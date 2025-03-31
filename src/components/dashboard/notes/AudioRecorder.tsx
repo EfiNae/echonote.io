@@ -85,7 +85,7 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-medium">Record Audio</h3>
+      <h3 className="text-lg font-medium dark:text-white">Record Audio</h3>
       <AudioRecorderControls
         isRecording={isRecording}
         onStartRecording={startRecording}
