@@ -6,7 +6,7 @@ import { BrainstormingProject } from '@/services/projectService';
 export function useBrainstormingState(
   chats: BrainstormingChat[],
   projects: BrainstormingProject[],
-  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat | null>,
+  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat>,
 ) {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -20,6 +20,16 @@ export function useBrainstormingState(
   const [newChatInput, setNewChatInput] = useState('');
   const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
+  const [viewState, setViewState] = useState<'empty' | 'chat'>('empty');
+
+  // Set viewState based on selected chat
+  useEffect(() => {
+    if (selectedChat) {
+      setViewState('chat');
+    } else {
+      setViewState('empty');
+    }
+  }, [selectedChat]);
 
   // Scroll chat to bottom when selecting a new chat
   useEffect(() => {
@@ -48,7 +58,11 @@ export function useBrainstormingState(
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
+        console.log("New chat created with ID:", newChat.id);
+        console.log("Setting selected chat to:", newChat.id);
+        
         setSelectedChat(newChat.id);
+        setViewState('chat');
         setNewChatInput('');
         
         // Set the initial message for the chat if provided
@@ -71,6 +85,7 @@ export function useBrainstormingState(
     if (!message.trim() || isCreating) return;
     
     try {
+      console.log("Creating new chat from empty state message...");
       setIsCreating(true);
       
       // Create a new chat with the message as the title
@@ -80,7 +95,13 @@ export function useBrainstormingState(
       
       // Set this chat as selected
       if (newChat && newChat.id) {
+        console.log("New chat created with ID:", newChat.id);
+        console.log("Setting view state to chat");
+        console.log("Setting selected chat to:", newChat.id);
+        
         setSelectedChat(newChat.id);
+        setViewState('chat');
+        
         // Store the initial message to be displayed in the chat
         setInitialChatMessage(message);
         setNewChatInput('');
@@ -106,7 +127,9 @@ export function useBrainstormingState(
   };
 
   const handleSelectChat = (chat: BrainstormingChat) => {
+    console.log("Selecting existing chat:", chat.id);
     setSelectedChat(chat.id);
+    setViewState('chat');
     // Clear any initial message when explicitly selecting a chat
     setInitialChatMessage(undefined);
   };
@@ -135,6 +158,8 @@ export function useBrainstormingState(
     setInitialChatMessage,
     isCreating,
     setIsCreating,
+    viewState,
+    setViewState,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,

@@ -12,6 +12,7 @@ import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSideba
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import { useNavigate } from 'react-router-dom';
 import MainSidebar from '@/components/dashboard/MainSidebar';
+import GlobalHeader from '@/components/layout/GlobalHeader';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -60,6 +61,7 @@ const Brainstorming = () => {
     setNewChatInput,
     initialChatMessage,
     isCreating,
+    viewState,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
@@ -178,7 +180,7 @@ const Brainstorming = () => {
         setSearchQuery={setSearchQuery}
         expandedProjects={expandedProjects}
         toggleProjectExpanded={toggleProjectExpanded}
-        handleCreateChat={() => handleCreateChat()}
+        handleCreateChat={handleCreateChat}
         handleCreateProject={handleCreateProject}
         handleSelectChat={handleSelectChat}
         handleRenameProject={handleRenameProject}
@@ -189,9 +191,12 @@ const Brainstorming = () => {
         isCreating={isCreating}
       />
       
+      {/* Global Header for theme toggle (only on main brainstorming page) */}
+      <GlobalHeader />
+      
       {/* Chat content area */}
       <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
-        {selectedChat && currentChat ? (
+        {viewState === 'chat' && currentChat ? (
           <BrainstormingChat 
             chatId={currentChat.id} 
             title={currentChat.title} 
