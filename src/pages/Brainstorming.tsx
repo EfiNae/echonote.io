@@ -137,6 +137,7 @@ const Brainstorming = () => {
         setChatToDelete(null);
       } catch (error) {
         console.error('Error deleting chat:', error);
+        return null; // Add null return to fix TypeScript error
       }
     }
   };
@@ -202,6 +203,7 @@ const Brainstorming = () => {
           <EmptyChat
             onSendMessage={async (message) => {
               await handleSendNewMessage(message);
+              return null; // Add null return to fix TypeScript error
             }}
             isLoading={isCreating}
             setInputValue={setNewChatInput}
