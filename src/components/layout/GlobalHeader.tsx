@@ -10,10 +10,12 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   const location = useLocation();
   
   // Only render the theme toggle on the main brainstorming page
+  // and not when there are chat messages visible
   const isBrainstormingMainPage = location.pathname === "/brainstorming";
+  const hasChatMessages = !!document.querySelector(".chat-messages");
   
-  // Don't render if we're not on the main brainstorming page or there's an active chat
-  if (!isBrainstormingMainPage || document.querySelector(".chat-messages")) {
+  // Don't render if we're in a chat view
+  if (!isBrainstormingMainPage || hasChatMessages) {
     return null;
   }
 

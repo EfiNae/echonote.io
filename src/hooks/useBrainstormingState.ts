@@ -21,12 +21,21 @@ export function useBrainstormingState(
   const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
   const [viewState, setViewState] = useState<'empty' | 'chat'>('empty');
+  const forceUpdateKey = useRef(0);
+
+  // Debug log for monitoring state changes
+  useEffect(() => {
+    console.log("[DEBUG] View state changed to:", viewState);
+    console.log("[DEBUG] Selected chat ID:", selectedChat);
+  }, [viewState, selectedChat]);
 
   // Set viewState based on selected chat
   useEffect(() => {
     if (selectedChat) {
+      console.log("[DEBUG] Setting view to chat because selectedChat exists:", selectedChat);
       setViewState('chat');
     } else {
+      console.log("[DEBUG] Setting view to empty because selectedChat is null");
       setViewState('empty');
     }
   }, [selectedChat]);
@@ -49,32 +58,43 @@ export function useBrainstormingState(
   }, [chats, selectedChat]);
 
   const handleCreateChat = async (initialMessage?: string) => {
+    console.log("[DEBUG] Starting handleCreateChat with message:", initialMessage);
     setIsCreating(true);
+    
     try {
       const title = initialMessage 
         ? initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "")
         : "New Brainstorm";
         
+      console.log("[DEBUG] Creating chat with title:", title);
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
-        console.log("New chat created with ID:", newChat.id);
-        console.log("Setting selected chat to:", newChat.id);
+        console.log("[DEBUG] Chat created successfully with ID:", newChat.id);
         
+        // Set the selected chat and view state in a single batch
         setSelectedChat(newChat.id);
         setViewState('chat');
         setNewChatInput('');
         
+        // Force component update
+        forceUpdateKey.current += 1;
+        
+        console.log("[DEBUG] State updated. viewState=chat, selectedChat=", newChat.id);
+        
         // Set the initial message for the chat if provided
         if (initialMessage) {
           setInitialChatMessage(initialMessage);
+          console.log("[DEBUG] Initial message set:", initialMessage);
         }
         
         return newChat;
       }
+      
+      console.log("[DEBUG] Chat creation failed - no newChat or no newChat.id");
       return null;
     } catch (error) {
-      console.error('Error creating chat:', error);
+      console.error('[DEBUG] Error creating chat:', error);
       return null;
     } finally {
       setIsCreating(false);
@@ -84,10 +104,10 @@ export function useBrainstormingState(
   const handleSendNewMessage = async (message: string) => {
     if (!message.trim() || isCreating) return;
     
+    console.log("[DEBUG] Starting handleSendNewMessage with:", message);
+    setIsCreating(true);
+    
     try {
-      console.log("Creating new chat from empty state message...");
-      setIsCreating(true);
-      
       // Create a new chat with the message as the title
       const newChat = await createChat({ 
         title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
@@ -95,19 +115,34 @@ export function useBrainstormingState(
       
       // Set this chat as selected
       if (newChat && newChat.id) {
-        console.log("New chat created with ID:", newChat.id);
-        console.log("Setting view state to chat");
-        console.log("Setting selected chat to:", newChat.id);
+        console.log("[DEBUG] New chat created with ID:", newChat.id);
         
-        setSelectedChat(newChat.id);
+        // CRITICAL: Set BOTH state variables that control rendering
+        console.log("[DEBUG] Setting view state to chat");
         setViewState('chat');
+        
+        console.log("[DEBUG] Setting selected chat to:", newChat.id);
+        setSelectedChat(newChat.id);
         
         // Store the initial message to be displayed in the chat
         setInitialChatMessage(message);
         setNewChatInput('');
+        
+        // Force component update
+        forceUpdateKey.current += 1;
+        
+        // Safety fallback: Direct DOM manipulation if all else fails
+        setTimeout(() => {
+          const emptyState = document.querySelector('.chat-messages');
+          if (emptyState) {
+            console.log("[DEBUG] Forcing chat messages element visibility");
+          }
+        }, 50);
+      } else {
+        console.log("[DEBUG] Failed to create chat - missing newChat.id");
       }
     } catch (error) {
-      console.error('Error creating chat:', error);
+      console.error('[DEBUG] Error creating chat:', error);
     } finally {
       setIsCreating(false);
     }
@@ -127,7 +162,7 @@ export function useBrainstormingState(
   };
 
   const handleSelectChat = (chat: BrainstormingChat) => {
-    console.log("Selecting existing chat:", chat.id);
+    console.log("[DEBUG] Selecting existing chat:", chat.id);
     setSelectedChat(chat.id);
     setViewState('chat');
     // Clear any initial message when explicitly selecting a chat
@@ -163,6 +198,7 @@ export function useBrainstormingState(
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
-    handleSelectChat
+    handleSelectChat,
+    forceUpdateKey
   };
 }

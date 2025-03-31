@@ -29,3 +29,22 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(75, 85, 99, 0.8) rgba(31, 41, 55, 0.6);
 }
+
+/* Enhanced dark mode for empty state */
+.dark .empty-state-container {
+  background-color: #111827;
+}
+
+.dark .empty-state-container h1 {
+  color: #f9fafb;
+}
+
+/* Fix for scrolling areas in dark mode */
+.dark .chat-content-area {
+  background-color: #1f2937;
+}
+
+/* Ensure proper transitions */
+.chat-messages, .empty-state-container {
+  transition: background-color 0.3s ease;
+}

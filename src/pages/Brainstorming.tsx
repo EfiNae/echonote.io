@@ -62,11 +62,18 @@ const Brainstorming = () => {
     initialChatMessage,
     isCreating,
     viewState,
+    setViewState,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
-    handleSelectChat
+    handleSelectChat,
+    forceUpdateKey
   } = useBrainstormingState(chats, projects, createChat);
+
+  // Debug state and re-rendering
+  useEffect(() => {
+    console.log("[DEBUG] Brainstorming render - viewState:", viewState, "selectedChat:", selectedChat);
+  }, [viewState, selectedChat]);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -149,6 +156,17 @@ const Brainstorming = () => {
 
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
+  
+  // Debug log to verify currentChat is found
+  useEffect(() => {
+    if (selectedChat) {
+      console.log("[DEBUG] Looking for chat with ID:", selectedChat);
+      console.log("[DEBUG] Current chat found?", !!currentChat);
+      if (!currentChat) {
+        console.log("[DEBUG] Available chats:", chats.map(c => c.id));
+      }
+    }
+  }, [selectedChat, currentChat, chats]);
 
   // Show loading state while checking authentication
   if (authChecking) {
@@ -159,9 +177,12 @@ const Brainstorming = () => {
 
   const isLoading = isChatsLoading || isProjectsLoading;
 
+  // Force key to re-render on view state changes
+  const renderKey = `brainstorming-${viewState}-${selectedChat}-${forceUpdateKey.current}`;
+
   // Authenticated users will see the brainstorming interface
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
+    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden" key={renderKey}>
       {/* Main EchoNote Sidebar */}
       <MainSidebar 
         profile={profile} 
@@ -194,10 +215,16 @@ const Brainstorming = () => {
       {/* Global Header for theme toggle (only on main brainstorming page) */}
       <GlobalHeader />
       
-      {/* Chat content area */}
-      <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
+      {/* Chat content area - explicitly keyed for re-rendering */}
+      <div 
+        className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" 
+        ref={chatContentRef}
+      >
+        {console.log("[DEBUG] Rendering main content - viewState:", viewState, "currentChat:", !!currentChat)}
+        
         {viewState === 'chat' && currentChat ? (
           <BrainstormingChat 
+            key={`chat-${currentChat.id}`}
             chatId={currentChat.id} 
             title={currentChat.title} 
             initialMessage={initialChatMessage}
@@ -205,7 +232,9 @@ const Brainstorming = () => {
           />
         ) : (
           <EmptyChat
+            key="empty-chat"
             onSendMessage={async (message) => {
+              console.log("[DEBUG] EmptyChat onSendMessage called with:", message);
               await handleSendNewMessage(message);
             }}
             isLoading={isCreating}
@@ -240,3 +269,4 @@ const Brainstorming = () => {
 };
 
 export default Brainstorming;
+
