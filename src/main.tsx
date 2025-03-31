@@ -1,7 +1,15 @@
 
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
-import './index.css';
+
+// Import all our CSS files
+import './styles/base.css';
+import './styles/animations.css';
+import './styles/dark-mode.css';
+import './styles/chat.css';
+import './styles/brainstorming-dark.css';
+import './styles/rtl.css';
+
 import { preloadTheme } from './utils/theme';
 
 // Preload theme before any rendering to prevent flash

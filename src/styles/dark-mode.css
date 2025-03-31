@@ -1,0 +1,66 @@
+
+/* Dark mode improvements for note dialog content */
+.dark .summary-content {
+  @apply text-white;
+}
+
+.dark .transcript-content {
+  @apply text-white;
+}
+
+/* Improved dark mode for RTL sections */
+.dark .rtl-summary,
+.dark [dir="rtl"] {
+  @apply text-white;
+}
+
+/* Dark mode dialog overrides */
+.dark .dialog-header {
+  @apply border-gray-700;
+}
+
+.dark .dialog-content {
+  @apply bg-gray-900 text-white;
+}
+
+.dark .dialog-footer {
+  @apply border-gray-700 bg-gray-900;
+}
+
+/* Dark note card styling with improved text contrast */
+.dark .note-card {
+  @apply bg-gray-800 border-gray-700;
+}
+
+.dark .note-card-title {
+  @apply text-white;
+}
+
+.dark .note-card-content {
+  @apply text-gray-200;
+}
+
+.dark .note-card-meta {
+  @apply text-gray-300;
+}
+
+/* Enhanced dark mode styling for content in note cards */
+.dark p, 
+.dark li, 
+.dark h1, 
+.dark h2, 
+.dark h3, 
+.dark h4, 
+.dark h5, 
+.dark h6 {
+  @apply text-white;
+}
+
+.dark .text-gray-700 {
+  @apply text-gray-200;
+}
+
+/* Viewport background in dark mode */
+.dark [data-radix-scroll-area-viewport] {
+  background-color: transparent !important;
+}

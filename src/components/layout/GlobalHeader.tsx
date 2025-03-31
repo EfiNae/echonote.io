@@ -9,17 +9,13 @@ interface GlobalHeaderProps {
 const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   const location = useLocation();
   
-  // Only render the theme toggle on pages that aren't the dashboard
-  // or the active chat view in brainstorming
+  // Only render the theme toggle on specific pages
   const isDashboard = location.pathname === "/" || location.pathname === "/dashboard";
-  
-  // Don't show when in brainstorming page with an active chat
-  const isBrainstormingWithActiveChat = 
-    location.pathname === "/brainstorming" && 
-    document.querySelector(".flex-1.flex.flex-col.animate-fade-in .chat-messages");
+  const isBrainstormingMainPage = location.pathname === "/brainstorming" && 
+                                !document.querySelector(".chat-messages");
   
   // Don't render on the dashboard page or when there's an active chat in brainstorming
-  if (isDashboard || isBrainstormingWithActiveChat) {
+  if (isDashboard || !isBrainstormingMainPage) {
     return null;
   }
 
