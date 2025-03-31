@@ -220,7 +220,8 @@ const Brainstorming = () => {
         className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" 
         ref={chatContentRef}
       >
-        {console.log("[DEBUG] Rendering main content - viewState:", viewState, "currentChat:", !!currentChat)}
+        {/* Use this line instead of just a console.log which returns void */}
+        {console.log("[DEBUG] Rendering main content - viewState:", viewState, "currentChat:", !!currentChat) || null}
         
         {viewState === 'chat' && currentChat ? (
           <BrainstormingChat 
@@ -269,4 +270,3 @@ const Brainstorming = () => {
 };
 
 export default Brainstorming;
-
