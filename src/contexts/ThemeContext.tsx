@@ -11,45 +11,47 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('light'); // Default to light initially
+  const [theme, setThemeState] = useState<Theme>('light');
   const [mounted, setMounted] = useState(false);
-
-  // Only run this effect on the client side after mounting
-  useEffect(() => {
-    // Check if theme is stored in localStorage
-    const storedTheme = getStoredTheme();
-    
-    // Check user system preference if no stored theme
-    const initialTheme = storedTheme || getSystemTheme();
-    console.log("Initial theme:", initialTheme);
-    
-    setThemeState(initialTheme);
-    setMounted(true);
-  }, []);
 
   // Setup transitions once on mount
   useEffect(() => {
     setupThemeTransitions();
   }, []);
 
+  // Only run this effect once on the client side after mounting
+  useEffect(() => {
+    // Check if theme is stored in localStorage
+    const storedTheme = getStoredTheme();
+    
+    // Check user system preference if no stored theme
+    const initialTheme = storedTheme || getSystemTheme();
+    
+    setThemeState(initialTheme);
+    setMounted(true);
+  }, []);
+
   // Apply theme when it changes or on mount
   useEffect(() => {
     if (!mounted) return;
     
-    console.log("Applying theme:", theme);
+    // Apply theme directly to DOM for immediate effect
     applyTheme(theme);
     storeTheme(theme);
   }, [theme, mounted]);
 
   // Set theme with immediate DOM update for faster visual feedback
   const setTheme = (newTheme: Theme) => {
-    console.log("Setting theme to:", newTheme);
+    // Apply theme immediately to DOM
+    applyTheme(newTheme);
+    storeTheme(newTheme);
+    
+    // Then update state for React
     setThemeState(newTheme);
   };
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
-    console.log("Toggling theme to:", newTheme);
     setTheme(newTheme);
   };
 

@@ -2,6 +2,10 @@
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { preloadTheme } from './utils/theme';
+
+// Preload theme before any rendering to prevent flash
+preloadTheme();
 
 // Script to apply theme before rendering to prevent flash
 const themeScript = `
