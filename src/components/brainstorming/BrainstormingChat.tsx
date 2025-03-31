@@ -77,7 +77,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white">
+    <div className="flex flex-col h-full bg-white dark:bg-gray-900">
       {/* Chat header component */}
       <ChatHeader 
         title={title} 

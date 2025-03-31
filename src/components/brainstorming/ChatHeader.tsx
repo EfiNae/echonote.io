@@ -10,14 +10,14 @@ interface ChatHeaderProps {
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
   return (
-    <div className="px-4 py-3 border-b flex items-center justify-between bg-white">
-      <h2 className="text-lg font-medium flex-1">{title}</h2>
+    <div className="px-4 py-3 border-b flex items-center justify-between bg-white dark:bg-gray-900 dark:border-gray-700">
+      <h2 className="text-lg font-medium flex-1 dark:text-gray-100">{title}</h2>
       <div>
         <Button
           onClick={onAttachNotes}
           variant="outline"
           size="sm"
-          className="flex items-center gap-2"
+          className="flex items-center gap-2 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
         >
           <Paperclip className="h-4 w-4" />
           <span>Attach Notes</span>

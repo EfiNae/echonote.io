@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -211,15 +212,15 @@ textarea.resize-none {
 }
 
 .dark .note-card-title {
-  @apply text-gray-100; /* Brighter title text */
+  @apply text-gray-100;
 }
 
 .dark .note-card-content {
-  @apply text-gray-200; /* Brighter content text */
+  @apply text-gray-200;
 }
 
 .dark .note-card-meta {
-  @apply text-gray-300; /* Brighter metadata text */
+  @apply text-gray-300;
 }
 
 /* Enhanced dark mode styling for content in note cards */
@@ -231,20 +232,20 @@ textarea.resize-none {
 .dark h4, 
 .dark h5, 
 .dark h6 {
-  @apply text-gray-100; /* Ensure all text elements are bright in dark mode */
+  @apply text-gray-100;
 }
 
 .dark .text-gray-700 {
-  @apply text-gray-200; /* Override any text-gray-700 class in dark mode */
+  @apply text-gray-200;
 }
 
 /* Dark mode styling for chat groups in brainstorming sidebar */
 .dark .chat-group-title {
-  @apply text-gray-200; /* Much brighter group titles */
+  @apply text-gray-200;
 }
 
 .dark .chat-list-item {
-  @apply text-gray-100 hover:bg-gray-700; /* Brighter text and darker hover */
+  @apply text-gray-100 hover:bg-gray-700;
 }
 
 .dark .chat-list-item:hover {
@@ -252,7 +253,7 @@ textarea.resize-none {
 }
 
 .dark .project-folder {
-  @apply text-gray-200; /* Brighter folder text */
+  @apply text-gray-200;
 }
 
 .dark .project-folder:hover {
@@ -260,5 +261,34 @@ textarea.resize-none {
 }
 
 .dark .project-folder-content {
-  @apply text-gray-200; /* Brighter folder content */
+  @apply text-gray-200;
+}
+
+/* Dark mode styling for brainstorming chat UI */
+.dark .message-list {
+  @apply bg-gray-900;
+}
+
+.dark .message-bubble {
+  @apply bg-gray-800 text-gray-100;
+}
+
+.dark .message-bubble.assistant {
+  @apply bg-gray-800 text-gray-100;
+}
+
+.dark .message-bubble.user {
+  @apply bg-gray-700 text-gray-100;
+}
+
+.dark .message-bubble.system {
+  @apply bg-gray-600 text-gray-100;
+}
+
+.dark .chat-input {
+  @apply bg-gray-800 border-gray-700 text-gray-100;
+}
+
+.dark .chat-input-container {
+  @apply border-gray-700 bg-gray-900;
 }
