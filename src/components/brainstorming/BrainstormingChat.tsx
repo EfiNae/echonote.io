@@ -22,7 +22,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   noteIds = [],
   initialMessage
 }) => {
-  const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
+  const { addNotesToChat, fetchNotesForChat, updateChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const [chatInstanceKey, setChatInstanceKey] = useState(`chat-${chatId}-${Date.now()}`);
@@ -44,6 +44,28 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     resetChat();
     setChatInstanceKey(`chat-${chatId}-${Date.now()}`);
   }, [chatId, resetChat]);
+
+  // When there's an initial message and this is a new chat with a generic title,
+  // update the title based on the message after a short delay
+  useEffect(() => {
+    if (initialMessage && title === "Untitled Chat") {
+      // Wait for the chat to be fully established
+      const timer = setTimeout(() => {
+        // Create a title from the first message (truncated)
+        const messageTitle = initialMessage.length > 30 
+          ? initialMessage.substring(0, 27) + "..." 
+          : initialMessage;
+        
+        // Update the chat title
+        updateChat({ 
+          id: chatId, 
+          updates: { title: messageTitle } 
+        });
+      }, 2000); // Delay to ensure chat is created first
+      
+      return () => clearTimeout(timer);
+    }
+  }, [initialMessage, title, chatId, updateChat]);
 
   // Load attached notes when component mounts or chat changes
   useEffect(() => {

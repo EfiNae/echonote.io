@@ -40,8 +40,6 @@ export function useBrainstormingState(
       console.log("Selected chat changed to:", selectedChat);
       previousSelectedChat.current = selectedChat;
       didSetSelectedChat.current = true;
-      // Clear any initial message when chat selection changes
-      setInitialChatMessage(undefined);
     }
   }, [selectedChat]);
 
@@ -59,11 +57,8 @@ export function useBrainstormingState(
     console.log("Creating chat with initial message:", initialMessage || "none");
     
     try {
-      const title = initialMessage 
-        ? initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "")
-        : "New Brainstorm";
-        
-      const newChat = await createChat({ title });
+      // Create a new chat with a default title instead of using the message text
+      const newChat = await createChat({ title: "Untitled Chat" });
       
       if (newChat && newChat.id) {
         console.log("Chat created successfully with ID:", newChat.id);
@@ -96,10 +91,8 @@ export function useBrainstormingState(
     try {
       setIsCreating(true);
       
-      // Create a new chat with the message as the title
-      const newChat = await createChat({ 
-        title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
-      });
+      // Create a new chat with a default title instead of using the message as title
+      const newChat = await createChat({ title: "Untitled Chat" });
       
       // Set this chat as selected and store initial message
       if (newChat && newChat.id) {

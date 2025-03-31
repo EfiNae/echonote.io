@@ -40,7 +40,7 @@ export const useChatMessages = (initialMessage?: string) => {
           try {
             const aiResponse = {
               role: 'assistant' as const,
-              content: `I've noted your thoughts on "${initialMessage}". Let's explore that further. What specific aspects would you like to develop?`
+              content: `I've received your message about "${initialMessage}". What specific aspects would you like to explore further?`
             };
             setMessages(prev => [...prev, aiResponse]);
             setIsLoading(false);
@@ -57,8 +57,10 @@ export const useChatMessages = (initialMessage?: string) => {
 
   // Reset the processed flag when initial message changes
   useEffect(() => {
-    initialMessageProcessedRef.current = false;
-    console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
+    if (initialMessage) {
+      initialMessageProcessedRef.current = false;
+      console.log("useChatMessages - Initial message updated, resetting processed flag:", initialMessage);
+    }
   }, [initialMessage]);
 
   const resetChat = useCallback(() => {
@@ -72,7 +74,7 @@ export const useChatMessages = (initialMessage?: string) => {
 
   const addMessage = useCallback((message: string) => {
     // Don't add empty messages
-    if (!message.trim()) return;
+    if (!message.trim()) return Promise.resolve();
     
     console.log("Adding new message:", message);
     
@@ -80,25 +82,29 @@ export const useChatMessages = (initialMessage?: string) => {
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
     
-    // Simulate AI response - this would be replaced with actual API call
-    setTimeout(() => {
-      try {
-        const aiResponse = { 
-          role: 'assistant' as const, 
-          content: `I've noted your thoughts on "${message}". Let's explore that further. What specific aspects would you like to develop?` 
-        };
-        setMessages(prev => [...prev, aiResponse]);
-        setIsLoading(false);
-      } catch (error) {
-        console.error('Error generating response:', error);
-        setIsLoading(false);
-        toast({
-          title: "Error",
-          description: "Failed to generate AI response. Please try again.",
-          variant: "destructive",
-        });
-      }
-    }, 1000);
+    return new Promise<void>((resolve) => {
+      // Simulate AI response - this would be replaced with actual API call
+      setTimeout(() => {
+        try {
+          const aiResponse = { 
+            role: 'assistant' as const, 
+            content: `I've received your message about "${message}". What specific aspects would you like to explore further?` 
+          };
+          setMessages(prev => [...prev, aiResponse]);
+          setIsLoading(false);
+          resolve();
+        } catch (error) {
+          console.error('Error generating response:', error);
+          setIsLoading(false);
+          toast({
+            title: "Error",
+            description: "Failed to generate AI response. Please try again.",
+            variant: "destructive",
+          });
+          resolve();
+        }
+      }, 1000);
+    });
   }, []);
 
   const addSystemMessage = useCallback((message: string) => {
