@@ -302,6 +302,37 @@ textarea.resize-none {
   @apply bg-gray-800 border-gray-700 text-white;
 }
 
+/* Improved dark mode styling for the brainstorming chat's scrolling areas */
+.dark .chat-messages {
+  background-color: #1a1a1a !important; 
+  scrollbar-color: #4b5563 #1f2937;
+}
+
+/* Scrollbar customization for dark mode in brainstorming */
+.dark .chat-messages::-webkit-scrollbar {
+  width: 8px;
+}
+
+.dark .chat-messages::-webkit-scrollbar-track {
+  background: #1f2937;
+  border-radius: 8px;
+}
+
+.dark .chat-messages::-webkit-scrollbar-thumb {
+  background: #4b5563;
+  border-radius: 8px;
+}
+
+/* Viewport background in dark mode */
+.dark [data-radix-scroll-area-viewport] {
+  background-color: transparent !important;
+}
+
+/* Brainstorming-specific scroll area styles */
+.brainstorming-scroll-area {
+  @apply bg-white dark:bg-gray-900;
+}
+
 /* Improved transitions for theme switching */
 html:not(.disable-transitions) * {
   transition-duration: 0.1s !important;

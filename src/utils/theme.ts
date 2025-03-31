@@ -42,6 +42,26 @@ export const applyTheme = (theme: Theme) => {
   }
   html.setAttribute('data-theme', theme);
   
+  // Pre-load critical elements that might need to change color
+  // This helps prevent the flash of unstyled content
+  const criticalElements = [
+    '.chat-messages',
+    '[data-radix-scroll-area-viewport]',
+    'button',
+    '.message-bubble',
+    '.bg-white'
+  ];
+  
+  criticalElements.forEach(selector => {
+    const elements = document.querySelectorAll(selector);
+    elements.forEach(el => {
+      if (el instanceof HTMLElement) {
+        // Force a style recalculation
+        void el.offsetHeight;
+      }
+    });
+  });
+  
   // Re-enable transitions after a very brief delay
   // This is enough time for the browser to apply the class changes
   requestAnimationFrame(() => {
@@ -81,6 +101,26 @@ export const setupThemeTransitions = () => {
     /* Disable transitions during page load */
     .preload * {
       transition: none !important;
+    }
+    
+    /* Ensure text remains visible during the transition */
+    body, p, h1, h2, h3, h4, h5, h6, span, div {
+      transition-property: color, background-color !important;
+    }
+    
+    /* Specific optimizations for the chat area */
+    .chat-messages {
+      will-change: background-color, color;
+    }
+    
+    /* Immediately apply background color changes */
+    .dark .bg-gray-900 {
+      transition: none !important;
+    }
+    
+    /* Ensure text contrast during transition */
+    .dark p, .dark span, .dark h1, .dark h2, .dark h3, .dark h4, .dark h5, .dark h6 {
+      color: #fff !important; 
     }
   `;
   document.head.appendChild(style);

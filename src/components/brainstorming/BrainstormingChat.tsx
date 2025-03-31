@@ -8,6 +8,7 @@ import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 import { useChatMessages } from '@/hooks/useChatMessages';
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -78,7 +79,12 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-white dark:bg-gray-900">
-      {/* Chat header component with theme toggle */}
+      {/* Theme toggle for chat view */}
+      <div className="absolute top-4 left-4 z-50">
+        <ThemeToggle />
+      </div>
+      
+      {/* Chat header component without theme toggle */}
       <ChatHeader 
         title={title} 
         onAttachNotes={() => setIsAttachModalOpen(true)} 

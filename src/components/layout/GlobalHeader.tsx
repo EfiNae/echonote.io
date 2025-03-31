@@ -13,8 +13,10 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   // or the active chat view in brainstorming
   const isDashboard = location.pathname === "/" || location.pathname === "/dashboard";
   
-  // Only show in brainstorming when no chat is selected
-  const isBrainstormingWithActiveChat = location.pathname === "/brainstorming" && document.querySelector(".flex-1.flex.flex-col.animate-fade-in [class*='ChatHeader']");
+  // Don't show when in brainstorming page with an active chat
+  const isBrainstormingWithActiveChat = 
+    location.pathname === "/brainstorming" && 
+    document.querySelector(".flex-1.flex.flex-col.animate-fade-in .chat-messages");
   
   // Don't render on the dashboard page or when there's an active chat in brainstorming
   if (isDashboard || isBrainstormingWithActiveChat) {
