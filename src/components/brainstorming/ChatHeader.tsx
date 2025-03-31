@@ -2,7 +2,6 @@
 import React from 'react';
 import { Button } from "@/components/ui/button";
 import { Paperclip } from "lucide-react";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface ChatHeaderProps {
   title: string;
@@ -12,10 +11,7 @@ interface ChatHeaderProps {
 const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
   return (
     <div className="px-4 py-3 border-b flex items-center justify-between bg-white dark:bg-gray-900 dark:border-gray-700">
-      <div className="flex items-center">
-        <ThemeToggle />
-        <h2 className="text-lg font-medium ml-2 dark:text-white">{title}</h2>
-      </div>
+      <h2 className="text-lg font-medium flex-1 dark:text-white">{title}</h2>
       <div className="flex items-center gap-2">
         <Button
           onClick={onAttachNotes}
