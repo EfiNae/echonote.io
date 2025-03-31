@@ -145,6 +145,17 @@ const Brainstorming = () => {
     moveToProject({ chatId, projectId });
   };
 
+  // Create a function to handle sending a new message from the empty state
+  const handleEmptyStateSendMessage = async (message: string) => {
+    // Create a new chat and automatically switch to it
+    const newChat = await handleSendNewMessage(message);
+    
+    // Ensure we have a valid chat and it's selected
+    if (newChat && newChat.id) {
+      setSelectedChat(newChat.id);
+    }
+  };
+
   // Find selected chat
   const currentChat = chats.find(chat => chat.id === selectedChat);
 
@@ -200,9 +211,7 @@ const Brainstorming = () => {
           />
         ) : (
           <EmptyChat
-            onSendMessage={async (message) => {
-              await handleSendNewMessage(message);
-            }}
+            onSendMessage={handleEmptyStateSendMessage}
             isLoading={isCreating}
             setInputValue={setNewChatInput}
             inputValue={newChatInput}

@@ -31,8 +31,8 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
 
   // Effect to add the initial message when first rendered with one
   useEffect(() => {
-    if (initialMessage && messages.length === 0) {
-      // We need to add the initialMessage to the chat
+    if (initialMessage && messages.length === 1) { // Only the welcome message exists
+      // Add the user's initial message to the chat
       addMessage(initialMessage);
     }
   }, [initialMessage, messages.length, addMessage]);

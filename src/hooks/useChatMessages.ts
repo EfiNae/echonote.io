@@ -46,6 +46,9 @@ export const useChatMessages = (initialMessage?: string) => {
   }, [initialMessage, initialMessageProcessed]);
 
   const addMessage = (message: string) => {
+    // Don't add empty messages
+    if (!message.trim()) return;
+    
     const userMessage = { role: 'user' as const, content: message };
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
