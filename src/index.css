@@ -180,17 +180,17 @@ textarea.resize-none {
 
 /* Dark mode improvements for note dialog content */
 .dark .summary-content {
-  @apply text-gray-100;
+  @apply text-white;
 }
 
 .dark .transcript-content {
-  @apply text-gray-100;
+  @apply text-white;
 }
 
 /* Improved dark mode for RTL sections */
 .dark .rtl-summary,
 .dark [dir="rtl"] {
-  @apply text-gray-100;
+  @apply text-white;
 }
 
 /* Dark mode dialog overrides */
@@ -199,7 +199,7 @@ textarea.resize-none {
 }
 
 .dark .dialog-content {
-  @apply bg-gray-900 text-gray-100;
+  @apply bg-gray-900 text-white;
 }
 
 .dark .dialog-footer {
@@ -212,7 +212,7 @@ textarea.resize-none {
 }
 
 .dark .note-card-title {
-  @apply text-gray-100;
+  @apply text-white;
 }
 
 .dark .note-card-content {
@@ -232,7 +232,7 @@ textarea.resize-none {
 .dark h4, 
 .dark h5, 
 .dark h6 {
-  @apply text-gray-100;
+  @apply text-white;
 }
 
 .dark .text-gray-700 {
@@ -245,7 +245,7 @@ textarea.resize-none {
 }
 
 .dark .chat-list-item {
-  @apply text-gray-100 hover:bg-gray-700;
+  @apply text-white hover:bg-gray-700;
 }
 
 .dark .chat-list-item:hover {
@@ -270,23 +270,23 @@ textarea.resize-none {
 }
 
 .dark .message-bubble {
-  @apply bg-gray-800 text-gray-100;
+  @apply bg-gray-800 text-white;
 }
 
 .dark .message-bubble.assistant {
-  @apply bg-gray-800 text-gray-100;
+  @apply bg-gray-800 text-white;
 }
 
 .dark .message-bubble.user {
-  @apply bg-gray-700 text-gray-100;
+  @apply bg-indigo-700 text-white;
 }
 
 .dark .message-bubble.system {
-  @apply bg-gray-600 text-gray-100;
+  @apply bg-gray-600 text-white;
 }
 
 .dark .chat-input {
-  @apply bg-gray-800 border-gray-700 text-gray-100;
+  @apply bg-gray-800 border-gray-700 text-white;
 }
 
 .dark .chat-input-container {

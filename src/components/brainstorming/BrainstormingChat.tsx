@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -78,13 +77,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-white dark:bg-gray-900">
-      {/* Chat header component */}
+      {/* Chat header component with theme toggle */}
       <ChatHeader 
         title={title} 
         onAttachNotes={() => setIsAttachModalOpen(true)} 
       />
       
-      {/* Messages area component */}
+      {/* Messages area component with improved dark mode */}
       <MessageList 
         messages={messages} 
         isLoading={isLoading} 

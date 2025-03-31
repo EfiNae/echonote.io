@@ -18,11 +18,16 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
     return null;
   }
 
-  // Position the theme toggle differently on the brainstorming page
+  // Add the theme toggle to the header in brainstorming page
+  // instead of as a floating button that might overlap
   const isBrainstorming = location.pathname === "/brainstorming";
+  
+  if (isBrainstorming) {
+    return null; // Return null here, we'll add the theme toggle to the ChatHeader component
+  }
 
   return (
-    <div className={`fixed ${isBrainstorming ? 'top-4 left-[300px]' : 'top-4 right-4'} z-50 bg-background/40 backdrop-blur-sm rounded-lg shadow-sm`}>
+    <div className="fixed top-4 right-4 z-50 bg-background/40 backdrop-blur-sm rounded-lg shadow-sm">
       <ThemeToggle />
     </div>
   );
