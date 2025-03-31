@@ -18,6 +18,7 @@ export const useChatMessages = (initialMessage?: string) => {
   useEffect(() => {
     const processInitialMessage = async () => {
       if (initialMessage && !initialMessageProcessed) {
+        console.log("Processing initial message in hook:", initialMessage);
         setInitialMessageProcessed(true);
         
         // Add user message
@@ -49,6 +50,8 @@ export const useChatMessages = (initialMessage?: string) => {
     // Don't add empty messages
     if (!message.trim()) return;
     
+    console.log("Adding new message:", message);
+    
     const userMessage = { role: 'user' as const, content: message };
     setMessages(prev => [...prev, userMessage]);
     setIsLoading(true);
@@ -75,11 +78,13 @@ export const useChatMessages = (initialMessage?: string) => {
   };
 
   const addSystemMessage = (message: string) => {
+    console.log("Adding system message:", message);
     const systemMessage = { role: 'system' as const, content: message };
     setMessages(prev => [...prev, systemMessage]);
   };
 
   const addAssistantMessage = (message: string) => {
+    console.log("Adding assistant message:", message);
     const assistantMessage = { role: 'assistant' as const, content: message };
     setMessages(prev => [...prev, assistantMessage]);
   };

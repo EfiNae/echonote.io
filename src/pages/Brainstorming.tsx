@@ -80,6 +80,12 @@ const Brainstorming = () => {
     checkAuth();
   }, [navigate]);
 
+  // Add debug logging to troubleshoot issues
+  useEffect(() => {
+    console.log('Current selected chat:', selectedChat);
+    console.log('Current chats:', chats);
+  }, [selectedChat, chats]);
+
   const handleCreateProject = async () => {
     try {
       await createProject("New Project");
@@ -147,12 +153,23 @@ const Brainstorming = () => {
 
   // Create a function to handle sending a new message from the empty state
   const handleEmptyStateSendMessage = async (message: string) => {
-    // Create a new chat and automatically switch to it
-    const newChat = await handleSendNewMessage(message);
+    console.log("Empty state - sending message:", message);
     
-    // Ensure we have a valid chat and it's selected
-    if (newChat && newChat.id) {
-      setSelectedChat(newChat.id);
+    try {
+      // Create a new chat
+      const newChat = await handleSendNewMessage(message);
+      console.log("Created chat from empty state:", newChat);
+      
+      if (newChat && newChat.id) {
+        console.log("Setting selected chat to:", newChat.id);
+        // Force the UI to update and select the new chat
+        setTimeout(() => {
+          setSelectedChat(newChat.id);
+          console.log("Selected chat set with timeout:", newChat.id);
+        }, 50);
+      }
+    } catch (error) {
+      console.error("Error handling empty state message:", error);
     }
   };
 
@@ -167,6 +184,13 @@ const Brainstorming = () => {
   }
 
   const isLoading = isChatsLoading || isProjectsLoading;
+
+  // Log when UI should render the chat vs empty state
+  console.log('Rendering condition check:', { 
+    selectedChat, 
+    currentChat: currentChat ? currentChat.id : 'none',  
+    chatsLength: chats.length 
+  });
 
   // Authenticated users will see the brainstorming interface
   return (

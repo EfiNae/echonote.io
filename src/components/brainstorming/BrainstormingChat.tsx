@@ -25,17 +25,33 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
+  const [processedInitialMessage, setProcessedInitialMessage] = useState(false);
   
   // Use the custom hook for handling chat messages
-  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage);
+  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(undefined); // Don't pass initialMessage here
 
   // Effect to add the initial message when first rendered with one
   useEffect(() => {
-    if (initialMessage && messages.length === 1) { // Only the welcome message exists
+    console.log("BrainstormingChat mounted, initial message:", initialMessage);
+    console.log("Messages count:", messages.length);
+    console.log("Processed initial message:", processedInitialMessage);
+    
+    // Only process the initial message once, when we have it and haven't processed it yet
+    if (initialMessage && !processedInitialMessage && messages.length === 1) { // Only the welcome message exists
+      console.log("Adding initial message to chat:", initialMessage);
+      // Set this first to prevent multiple processing
+      setProcessedInitialMessage(true);
       // Add the user's initial message to the chat
-      addMessage(initialMessage);
+      setTimeout(() => {
+        addMessage(initialMessage);
+      }, 100); // Short delay to ensure state has updated
     }
-  }, [initialMessage, messages.length, addMessage]);
+  }, [initialMessage, messages.length, addMessage, processedInitialMessage]);
+
+  // Reset processed flag when chat ID changes
+  useEffect(() => {
+    setProcessedInitialMessage(false);
+  }, [chatId]);
 
   // Load attached notes when component mounts
   useEffect(() => {
