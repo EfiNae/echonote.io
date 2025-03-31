@@ -1,5 +1,5 @@
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
 import { Theme, getSystemTheme, getStoredTheme, storeTheme, applyTheme, setupThemeTransitions } from '@/utils/theme';
 
 interface ThemeContextType {
@@ -41,22 +41,30 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [theme, mounted]);
 
   // Set theme with immediate DOM update for faster visual feedback
-  const setTheme = (newTheme: Theme) => {
-    // Apply theme immediately to DOM
+  // Use useCallback to prevent unnecessary rerenders
+  const setTheme = useCallback((newTheme: Theme) => {
+    // Apply theme immediately to DOM before state update
     applyTheme(newTheme);
     storeTheme(newTheme);
     
     // Then update state for React
     setThemeState(newTheme);
-  };
+  }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
-  };
+  }, [theme, setTheme]);
+
+  // Memoize context value to prevent unnecessary rerenders
+  const contextValue = useMemo(() => ({
+    theme,
+    setTheme,
+    toggleTheme
+  }), [theme, setTheme, toggleTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

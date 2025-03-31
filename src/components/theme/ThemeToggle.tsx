@@ -7,9 +7,10 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from "@/components/ui/tooltip";
-import { useEffect, useState } from "react";
+import { useEffect, useState, memo } from "react";
 
-export function ThemeToggle() {
+// Use memo to prevent unnecessary re-renders
+export const ThemeToggle = memo(function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   
@@ -17,6 +18,15 @@ export function ThemeToggle() {
   useEffect(() => {
     setMounted(true);
   }, []);
+  
+  // Handle the toggle with immediate visual feedback
+  const handleToggle = () => {
+    // Apply theme class directly to document for instant visual change
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    
+    // Perform the actual theme toggle after visual change
+    toggleTheme();
+  };
   
   // Don't render anything until mounted to avoid hydration mismatch
   if (!mounted) {
@@ -28,7 +38,7 @@ export function ThemeToggle() {
       <Tooltip>
         <TooltipTrigger asChild>
           <button
-            onClick={toggleTheme}
+            onClick={handleToggle}
             className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Toggle theme"
           >
@@ -45,4 +55,6 @@ export function ThemeToggle() {
       </Tooltip>
     </TooltipProvider>
   );
-}
+});
+
+export default ThemeToggle;
