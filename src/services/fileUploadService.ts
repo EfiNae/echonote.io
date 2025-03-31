@@ -1,42 +1,72 @@
 
+import { encode } from '@/utils/base64Utils';
 import { UserProfile } from '@/types/notes';
-import { transcribeAudio } from './transcriptionService';
-import { createNote } from './noteService';
-
-export const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB limit for initial file upload
 
 export const handleFileTranscription = async (
-  file: File,
-  profile: UserProfile,
-): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
-  console.log('Starting file transcription process:', {
-    fileName: file.name,
-    fileType: file.type,
-    fileSize: `${(file.size / 1024 / 1024).toFixed(2)}MB`
-  });
-
-  // Process all files as audio files since they've been converted by CloudConvert
+  audioBlob: Blob,
+  profile: UserProfile | null
+): Promise<{
+  transcription: string;
+  summary: string;
+  title: string;
+  language: string;
+  isRTL: boolean;
+}> => {
   try {
-    // Convert the file to base64
-    const fileReader = new FileReader();
-    const base64Promise = new Promise<string>((resolve, reject) => {
-      fileReader.onload = () => {
-        const base64 = fileReader.result as string;
-        const base64Data = base64.split(',')[1];
-        resolve(base64Data);
-      };
-      fileReader.onerror = reject;
+    console.log("Converting audio blob to base64...", { 
+      audioSize: `${(audioBlob.size / 1024 / 1024).toFixed(2)}MB`,
+      audioType: audioBlob.type
+    });
+
+    // Convert audio blob to base64
+    const audioBase64 = await encode(audioBlob);
+    console.log("Audio converted to base64", { base64Length: audioBase64.length });
+
+    // Extract user context from profile if available
+    const userContext = profile?.user_context || "";
+    
+    console.log("Sending audio to transcribe-audio function...");
+    
+    // Call Supabase edge function
+    const response = await fetch(`${process.env.SUPABASE_FUNCTIONS_URL || 'https://fcsgjkojljmwwbeohdup.supabase.co/functions/v1'}/transcribe-audio`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZjc2dqa29qbGptd3diZW9oZHVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDA1MjE4ODksImV4cCI6MjA1NjA5Nzg4OX0.IXdNjRnjWycpaxTrUgSnlGq-IjiIIgpdHZ4Nr8h7dro'}`
+      },
+      body: JSON.stringify({
+        audioData: audioBase64,
+        fileType: 'audio/mp3',
+        originalMimeType: audioBlob.type,
+        userContext
+      })
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text();
+      console.error("Transcribe API error:", { status: response.status, body: errorBody });
+      throw new Error(`Transcription failed with status ${response.status}: ${errorBody}`);
+    }
+
+    const data = await response.json();
+    console.log("Transcription response:", { 
+      transcriptionLength: data.transcription?.length || 0,
+      summaryLength: data.summary?.length || 0,
+      title: data.title || "No title returned",
+      language: data.language, 
+      isRTL: data.is_rtl,
+      processingDetails: data.processingDetails
     });
     
-    fileReader.readAsDataURL(file);
-    const base64Data = await base64Promise;
-    
-    // Transcribe the audio using OpenAI Whisper API
-    return await transcribeAudio(base64Data, profile, file.type, file.type);
-  } catch (error: any) {
-    console.error('Error in file processing:', error);
-    throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
+    return {
+      transcription: data.transcription,
+      summary: data.summary,
+      title: data.title || `Meeting Note ${new Date().toLocaleString()}`, // Use returned title or fallback
+      language: data.language || 'en',
+      isRTL: data.is_rtl || false
+    };
+  } catch (error) {
+    console.error("Error transcribing audio:", error);
+    throw error;
   }
 };
-
-export { createNote } from './noteService';

@@ -138,13 +138,13 @@ export const useFileUpload = (
       // Step 3: Process the downloaded file with Whisper and OpenAI
       setProcessingStatus("Transcribing audio...");
       setConversionProgress(95);
-      const { transcription, summary, language, isRTL } = await handleFileTranscription(
+      const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
         processResult.convertedFile, 
         profile
       );
       
-      // Step 4: Create note in the database
-      await createNote(profile, transcription, summary, 'audio/mpeg', language, isRTL);
+      // Step 4: Create note in the database with the auto-generated title
+      await createNote(profile, transcription, summary, 'audio/mpeg', language, isRTL, title);
       
       setConversionProgress(100);
       

@@ -1,7 +1,7 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "./whisperService.ts";
-import { createSummary } from "./summaryService.ts";
+import { createSummaryWithTitle } from "./summaryService.ts";
 import { detectRTLText, detectHebrewText } from "./services/languageDetector.ts";
 
 const corsHeaders = {
@@ -42,12 +42,17 @@ serve(async (req) => {
       detectedLanguage: language
     });
     
-    // Step 2: Generate a summary using OpenAI with the system prompt from database
-    console.log("Starting summary generation with GPT-4o-mini model");
-    let summary;
+    // Step 2: Generate a summary AND title using OpenAI with the system prompt from database
+    console.log("Starting summary and title generation with GPT-4o-mini model");
+    let summary, title;
     try {
-      summary = await createSummary(transcription, language);
-      console.log("Summary completed successfully", { summaryLength: summary.length });
+      const result = await createSummaryWithTitle(transcription, language);
+      summary = result.summary;
+      title = result.title;
+      console.log("Summary and title completed successfully", { 
+        summaryLength: summary.length,
+        title: title
+      });
     } catch (summaryError) {
       console.error("Error in summary generation:", summaryError);
       // Provide a basic fallback summary in case of error
@@ -55,7 +60,8 @@ serve(async (req) => {
 
 **תמלול מלא:**
 ${transcription.substring(0, 500)}...`;
-      console.log("Using fallback summary");
+      title = `Meeting Note ${new Date().toLocaleString()}`;
+      console.log("Using fallback summary and title");
     }
 
     // Check for Hebrew content DIRECTLY in the text content
@@ -103,6 +109,7 @@ ${transcription.substring(0, 500)}...`;
       JSON.stringify({
         transcription,
         summary,
+        title,
         language: finalLanguage,
         is_rtl: isRTL,
         processingDetails: {

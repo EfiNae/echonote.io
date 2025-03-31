@@ -8,7 +8,8 @@ export const createNote = async (
   summary: string,
   fileType: string,
   language: string = 'en',
-  isRTL: boolean = false
+  isRTL: boolean = false,
+  title?: string // Added optional title parameter
 ): Promise<void> => {
   console.log('Creating note', {
     userId: profile.id,
@@ -16,14 +17,18 @@ export const createNote = async (
     transcriptionLength: transcription.length,
     summaryLength: summary.length,
     language,
-    isRTL
+    isRTL,
+    hasCustomTitle: !!title
   });
 
   try {
+    // Use provided title or generate a default one
+    const noteTitle = title || `Meeting Note ${new Date().toLocaleString()}`;
+
     const { error } = await supabase
       .from('notes')
       .insert({
-        title: `Meeting Note ${new Date().toLocaleString()}`,
+        title: noteTitle,
         content: transcription,
         summary: summary,
         type: 'audio' as const,

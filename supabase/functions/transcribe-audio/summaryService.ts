@@ -1,6 +1,7 @@
 
 import { chunkTranscription, isCompleteSummary } from "./utils/transcriptionUtils.ts";
 import { processSingleChunk, combineChunkSummaries, retrySummarization } from "./services/summaryProcessor.ts";
+import { generateTitleFromSummary } from "./services/titleGenerator.ts";
 
 export async function createSummary(
   transcription: string,
@@ -92,5 +93,29 @@ export async function createSummary(
   } catch (error) {
     console.error("Error in summaryService:", error);
     throw new Error(`Error generating summary: ${error.message}`);
+  }
+}
+
+export async function createSummaryWithTitle(
+  transcription: string,
+  language: string = "en"
+): Promise<{ summary: string; title: string }> {
+  // First generate the summary
+  const summary = await createSummary(transcription, language);
+  
+  try {
+    // Then generate a title based on the summary
+    console.log("Generating title for the summary");
+    const title = await generateTitleFromSummary(summary, language);
+    console.log(`Title generated: "${title}"`);
+    
+    return { summary, title };
+  } catch (error) {
+    console.error("Error generating title:", error);
+    // Return the summary even if title generation fails
+    return { 
+      summary, 
+      title: `Meeting Note ${new Date().toLocaleString()}` // Fallback title
+    };
   }
 }

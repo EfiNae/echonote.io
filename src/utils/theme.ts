@@ -1,68 +1,42 @@
-
-export type Theme = 'light' | 'dark';
-
-// Apply theme immediately without waiting for React to re-render
-const applyThemeToDOM = (theme: Theme): void => {
-  if (typeof window !== 'undefined' && window.document) {
-    const root = window.document.documentElement;
-    
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-  }
-};
+type Theme = "light" | "dark";
 
 export const getSystemTheme = (): Theme => {
-  if (typeof window !== 'undefined' && window.matchMedia) {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 };
 
-export const getStoredTheme = (): Theme | null => {
-  if (typeof window !== 'undefined' && window.localStorage) {
-    const theme = localStorage.getItem('theme') as Theme;
-    return theme || null;
+export const getStoredTheme = (): Theme | undefined => {
+  try {
+    const storedTheme = localStorage.getItem('theme') as Theme | undefined;
+    return storedTheme;
+  } catch (error) {
+    console.error("Error accessing localStorage:", error);
+    return undefined;
   }
-  return null;
 };
 
-export const storeTheme = (theme: Theme): void => {
-  if (typeof window !== 'undefined' && window.localStorage) {
+export const storeTheme = (theme: Theme) => {
+  try {
     localStorage.setItem('theme', theme);
-    // Apply theme change directly to DOM for immediate effect
-    applyThemeToDOM(theme);
+  } catch (error) {
+    console.error("Error accessing localStorage:", error);
   }
 };
 
-export const applyTheme = (theme: Theme): void => {
-  // Apply theme change directly to DOM
-  applyThemeToDOM(theme);
+export const applyTheme = (theme: Theme) => {
+  document.documentElement.setAttribute('data-theme', theme);
 };
 
-// Add transition properties to root element for smooth theme transition
-export const setupThemeTransitions = (): void => {
-  if (typeof window !== 'undefined' && window.document) {
-    const root = window.document.documentElement;
-    
-    // Add transition properties to specific elements that need to change
-    root.style.setProperty('--theme-transition', 'background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease');
-    
-    // Apply transitions to common elements
-    const style = document.createElement('style');
-    style.textContent = `
-      body, .note-card, .sidebar, button, div, h1, h2, h3, h4, h5, h6, p, span {
-        transition: var(--theme-transition);
-      }
-      
-      /* Exclude transitions from specific elements that might flicker */
-      .no-theme-transition {
-        transition: none !important;
-      }
-    `;
-    
-    document.head.appendChild(style);
-  }
+export const setupThemeTransitions = () => {
+  // Add a specific class to control when transitions are active
+  // This prevents the flash of incorrect theme on page load
+  document.documentElement.classList.add('theme-transitions');
+  
+  // Apply a class to handle smooth transitions for theme changes
+  const style = document.createElement('style');
+  style.textContent = `
+    .theme-transitions * {
+      transition: background-color 0.2s ease-in-out, border-color 0.2s ease-in-out, color 0.2s ease-in-out;
+    }
+  `;
+  document.head.appendChild(style);
 };
