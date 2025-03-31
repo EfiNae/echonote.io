@@ -1,14 +1,12 @@
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
-import { createChatWithFirstMessage } from '@/services/chatMessageService';
-import { toast } from '@/hooks/use-toast';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
   projects: BrainstormingProject[],
-  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat>,
+  createChat: (params: { title?: string, projectId?: string }) => Promise<BrainstormingChat | null>,
 ) {
   const [selectedChat, setSelectedChat] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -18,73 +16,45 @@ export function useBrainstormingState(
   const [projectToDelete, setProjectToDelete] = useState<string | null>(null);
   const [chatToRename, setChatToRename] = useState<{id: string, title: string} | null>(null);
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
+  const chatContentRef = useRef<HTMLDivElement>(null);
   const [newChatInput, setNewChatInput] = useState('');
+  const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
-  const [chatCreated, setChatCreated] = useState<BrainstormingChat | null>(null);
-  const didSetSelectedChat = useRef(false);
-  const previousSelectedChat = useRef<string | null>(null);
 
-  console.log("useBrainstormingState render:", {
-    selectedChat,
-    previousSelectedChat: previousSelectedChat.current,
-    chatCreated: chatCreated?.id,
-    isCreating,
-    didSetSelectedChat: didSetSelectedChat.current,
-    chatCount: chats.length
-  });
-
-  // Reset chat selection
-  const resetChatSelection = useCallback(() => {
-    console.log("Resetting chat selection");
-    setSelectedChat(null);
-    previousSelectedChat.current = null;
-    didSetSelectedChat.current = false;
-  }, []);
-
-  // Effect to automatically select newly created chat
+  // Scroll chat to bottom when selecting a new chat
   useEffect(() => {
-    if (chatCreated && chatCreated.id) {
-      console.log("Chat created effect - setting selected chat:", chatCreated.id);
-      setSelectedChat(chatCreated.id);
-      previousSelectedChat.current = chatCreated.id;
-      didSetSelectedChat.current = true;
-      setChatCreated(null); // Reset for next use
-    }
-  }, [chatCreated]);
-
-  // Track selected chat changes
-  useEffect(() => {
-    if (selectedChat && selectedChat !== previousSelectedChat.current) {
-      console.log("Selected chat changed to:", selectedChat);
-      previousSelectedChat.current = selectedChat;
-      didSetSelectedChat.current = true;
+    if (selectedChat && chatContentRef.current) {
+      const scrollElement = chatContentRef.current.querySelector('.chat-messages');
+      if (scrollElement) {
+        scrollElement.scrollTop = scrollElement.scrollHeight;
+      }
     }
   }, [selectedChat]);
 
   // If the selected chat is deleted, clear the selection
   useEffect(() => {
     if (selectedChat && !chats.find(chat => chat.id === selectedChat)) {
-      console.log("Selected chat not found in chats list, clearing selection");
       setSelectedChat(null);
-      previousSelectedChat.current = null;
     }
   }, [chats, selectedChat]);
 
-  const handleCreateChat = async () => {
-    console.log("Starting handleCreateChat");
+  const handleCreateChat = async (initialMessage?: string) => {
     setIsCreating(true);
-    
     try {
-      // Create a new chat with a default title
-      console.log("Creating empty chat...");
-      const newChat = await createChat({ title: "Untitled Chat" });
+      const title = initialMessage 
+        ? initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "")
+        : "New Brainstorm";
+        
+      const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
-        console.log("Chat created successfully with ID:", newChat.id);
-        
-        // Store the newly created chat and set it as selected
-        setChatCreated(newChat);
+        setSelectedChat(newChat.id);
         setNewChatInput('');
+        
+        // Set the initial message for the chat if provided
+        if (initialMessage) {
+          setInitialChatMessage(initialMessage);
+        }
         
         return newChat;
       }
@@ -98,37 +68,25 @@ export function useBrainstormingState(
   };
 
   const handleSendNewMessage = async (message: string) => {
-    if (!message.trim() || isCreating) {
-      console.log("Skipping empty message or already creating:", { message, isCreating });
-      return null;
-    }
-    
-    console.log("Starting handleSendNewMessage with:", message);
+    if (!message.trim() || isCreating) return;
     
     try {
       setIsCreating(true);
       
-      // Create a new chat with first message
-      console.log("Creating chat with first message...");
-      const { chat } = await createChatWithFirstMessage(message);
+      // Create a new chat with the message as the title
+      const newChat = await createChat({ 
+        title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
+      });
       
       // Set this chat as selected
-      if (chat && chat.id) {
-        console.log("Created new chat from message with ID:", chat.id);
-        setChatCreated(chat);
+      if (newChat && newChat.id) {
+        setSelectedChat(newChat.id);
+        // Store the initial message to be displayed in the chat
+        setInitialChatMessage(message);
         setNewChatInput('');
-        
-        return chat;
       }
-      return null;
     } catch (error) {
-      console.error('Error creating chat from message:', error);
-      toast({
-        title: "Error",
-        description: "Failed to create a new chat. Please try again.",
-        variant: "destructive",
-      });
-      return null;
+      console.error('Error creating chat:', error);
     } finally {
       setIsCreating(false);
     }
@@ -148,10 +106,9 @@ export function useBrainstormingState(
   };
 
   const handleSelectChat = (chat: BrainstormingChat) => {
-    console.log("Manually selecting chat:", chat.id);
     setSelectedChat(chat.id);
-    previousSelectedChat.current = chat.id;
-    didSetSelectedChat.current = true;
+    // Clear any initial message when explicitly selecting a chat
+    setInitialChatMessage(undefined);
   };
 
   return {
@@ -171,17 +128,16 @@ export function useBrainstormingState(
     setChatToRename,
     chatToDelete,
     setChatToDelete,
+    chatContentRef,
     newChatInput,
     setNewChatInput,
+    initialChatMessage,
+    setInitialChatMessage,
     isCreating,
     setIsCreating,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
-    handleSelectChat,
-    chatCreated,
-    didSelectChat: didSetSelectedChat,
-    previousSelectedChat,
-    resetChatSelection
+    handleSelectChat
   };
 }

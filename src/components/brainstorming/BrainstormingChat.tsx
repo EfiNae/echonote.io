@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
@@ -13,85 +13,44 @@ interface BrainstormingChatProps {
   chatId: string;
   title: string;
   noteIds?: string[];
+  initialMessage?: string;
 }
 
 export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ 
   chatId, 
   title, 
-  noteIds = []
+  noteIds = [],
+  initialMessage
 }) => {
-  const { addNotesToChat, fetchNotesForChat, updateChat } = useBrainstormingChats();
+  const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
-  const notesLoadedRef = useRef(false);
   
   // Use the custom hook for handling chat messages
-  const { 
-    messages, 
-    isLoading, 
-    addMessage, 
-    addSystemMessage, 
-    addAssistantMessage, 
-    resetChat, 
-    hasLoadedMessages 
-  } = useChatMessages(chatId);
+  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(initialMessage);
 
-  console.log("BrainstormingChat rendering:", { 
-    chatId, 
-    messagesCount: messages.length,
-    hasLoadedMessages,
-    noteIdsLength: noteIds?.length,
-    attachedNotesLength: attachedNotes.length,
-    notesLoadedRef: notesLoadedRef.current
-  });
-
-  // Load attached notes when component mounts or chat changes
+  // Load attached notes when component mounts
   useEffect(() => {
-    let isMounted = true;
-    
     const loadAttachedNotes = async () => {
-      // Skip if we've already loaded notes or there are no note IDs
-      if (notesLoadedRef.current || !noteIds || noteIds.length === 0) {
-        console.log("Skipping notes loading - already loaded or no note IDs", {
-          notesLoadedRef: notesLoadedRef.current,
-          noteIds
-        });
-        return;
-      }
-      
-      console.log("Loading attached notes for chat:", { chatId, noteIds });
-      
-      try {
-        const notes = await fetchNotesForChat(noteIds);
-        console.log("Fetched notes:", notes);
-        
-        if (isMounted) {
-          notesLoadedRef.current = true;
+      if (noteIds && noteIds.length > 0) {
+        try {
+          const notes = await fetchNotesForChat(noteIds);
           setAttachedNotes(notes);
+        } catch (error) {
+          console.error('Error loading attached notes:', error);
         }
-      } catch (error) {
-        console.error('Error loading attached notes:', error);
       }
     };
     
     loadAttachedNotes();
-    
-    return () => {
-      console.log("BrainstormingChat unmounting for chatId:", chatId);
-      isMounted = false;
-    };
-  }, [noteIds, fetchNotesForChat, chatId]);
+  }, [noteIds, fetchNotesForChat]);
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
     try {
-      console.log("Attaching notes to chat:", { chatId, selectedNoteIds });
-      
       await addNotesToChat({ chatId, noteIds: selectedNoteIds });
       
       // Fetch the newly attached notes
       const newNotes = await fetchNotesForChat(selectedNoteIds);
-      console.log("Newly attached notes:", newNotes);
-      
       setAttachedNotes(prev => [...prev, ...newNotes]);
       
       // Add a system message with context from the notes
@@ -100,7 +59,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
           `Note ${i+1}: ${note.title}\n${note.summary || note.content || "No content"}`
         ).join('\n\n')}`;
         
-        await addSystemMessage(contextMessage);
+        addSystemMessage(contextMessage);
         
         // Add AI response acknowledging the added context
         setTimeout(() => {
@@ -118,7 +77,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-800">
+    <div className="flex flex-col h-full bg-white">
       {/* Chat header component */}
       <ChatHeader 
         title={title} 

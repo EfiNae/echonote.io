@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { BrainstormingProject } from './projectService';
@@ -21,8 +22,6 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
     throw new Error('Not authenticated');
   }
 
-  console.log("Fetching brainstorming chats for user:", session.session.user.id);
-  
   const { data, error } = await supabase
     .from('brainstorming_chats')
     .select('*')
@@ -33,7 +32,6 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
     throw error;
   }
 
-  console.log("Fetched chats:", data);
   return data as BrainstormingChat[];
 };
 
@@ -45,8 +43,6 @@ export const createBrainstormingChat = async (params: CreateChatParams = {}): Pr
     throw new Error('Not authenticated');
   }
 
-  console.log("Creating new brainstorming chat:", { title, projectId });
-  
   const { data, error } = await supabase
     .from('brainstorming_chats')
     .insert([{ 
@@ -63,7 +59,6 @@ export const createBrainstormingChat = async (params: CreateChatParams = {}): Pr
     throw error;
   }
 
-  console.log("Created chat:", data);
   return data as BrainstormingChat;
 };
 

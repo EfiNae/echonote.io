@@ -17,7 +17,7 @@ import { Note } from '@/types/notes';
 export const useBrainstormingChats = () => {
   const queryClient = useQueryClient();
 
-  const { data: chats = [], isLoading, error, refetch } = useQuery({
+  const { data: chats = [], isLoading, error } = useQuery({
     queryKey: ['brainstorming-chats'],
     queryFn: fetchBrainstormingChats,
   });
@@ -129,7 +129,6 @@ export const useBrainstormingChats = () => {
     chats,
     isLoading,
     error,
-    refetch,  // Add the refetch function to the return object
     createChat: createChatMutation.mutateAsync,
     isCreating: createChatMutation.isPending,
     updateChat: updateChatMutation.mutate,
