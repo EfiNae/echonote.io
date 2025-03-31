@@ -59,10 +59,36 @@ const BrainstormingContent = () => {
 
   // Effect to refetch chats when a new chat is created
   useEffect(() => {
-    if (!isCreating && selectedChat && refetch) {
-      refetch();
+    if (selectedChat) {
+      // Make sure the selected chat exists in our chats array
+      const foundChat = chats.find(c => c.id === selectedChat);
+      if (!foundChat && !isCreating && refetch) {
+        console.log("Selected chat not found in chats list, refetching...");
+        refetch();
+      }
     }
-  }, [isCreating, selectedChat, refetch]);
+  }, [selectedChat, chats, isCreating, refetch]);
+  
+  // Effect to detect if a new chat was created but screen hasn't updated
+  useEffect(() => {
+    const checkNewChat = async () => {
+      // If we're not in chat creation mode and don't have a selected chat,
+      // but we have chats available, select the most recent one
+      if (!isCreating && !selectedChat && chats.length > 0 && !isChatsLoading) {
+        console.log("Auto-selecting most recent chat since no chat is selected");
+        const sortedChats = [...chats].sort((a, b) => 
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        
+        if (sortedChats.length > 0) {
+          console.log("Auto-selected chat:", sortedChats[0].id);
+          setSelectedChat(sortedChats[0].id);
+        }
+      }
+    };
+    
+    checkNewChat();
+  }, [chats, selectedChat, isCreating, isChatsLoading, setSelectedChat]);
 
   // Handle project operations
   const handleCreateProject = async () => {
@@ -142,8 +168,21 @@ const BrainstormingContent = () => {
     
     try {
       // Create a new chat with this message
-      await handleSendNewMessage(message);
-      // The chat will automatically be selected via the effect in useBrainstormingState
+      const chat = await handleSendNewMessage(message);
+      
+      if (chat && chat.id) {
+        console.log("New chat created with ID:", chat.id);
+        
+        // Explicitly set the selected chat
+        setSelectedChat(chat.id);
+        
+        // Force a refetch to update the chat list
+        if (refetch) {
+          setTimeout(() => {
+            refetch();
+          }, 300);
+        }
+      }
     } catch (error) {
       console.error("Error handling empty state message:", error);
       toast({

@@ -13,6 +13,7 @@ export const useChatMessages = (chatId?: string) => {
   const [isLoading, setIsLoading] = useState(false);
   const chatKeyRef = useRef(Date.now().toString());
   const hasLoadedMessages = useRef(false);
+  const previousChatIdRef = useRef<string | undefined>(chatId);
   
   // Fetch messages when chatId changes
   useEffect(() => {
@@ -20,6 +21,12 @@ export const useChatMessages = (chatId?: string) => {
       if (!chatId) {
         setMessages([]);
         hasLoadedMessages.current = false;
+        return;
+      }
+      
+      // Don't refetch if we're already showing messages for this chat
+      if (chatId === previousChatIdRef.current && hasLoadedMessages.current) {
+        console.log(`Already showing messages for chat ID: ${chatId}, skipping fetch`);
         return;
       }
       
@@ -35,6 +42,7 @@ export const useChatMessages = (chatId?: string) => {
         })));
         
         hasLoadedMessages.current = true;
+        previousChatIdRef.current = chatId;
         
         // If no messages found, add a welcome message
         if (fetchedMessages.length === 0) {
@@ -58,11 +66,21 @@ export const useChatMessages = (chatId?: string) => {
     loadMessages();
   }, [chatId]);
   
+  useEffect(() => {
+    // Reset state if chat ID changes
+    if (chatId && chatId !== previousChatIdRef.current) {
+      previousChatIdRef.current = chatId;
+      hasLoadedMessages.current = false;
+      chatKeyRef.current = Date.now().toString();
+    }
+  }, [chatId]);
+  
   const resetChat = useCallback(() => {
     console.log("Resetting chat messages");
     chatKeyRef.current = Date.now().toString();
     setMessages([]);
     hasLoadedMessages.current = false;
+    previousChatIdRef.current = undefined;
   }, []);
   
   const addMessage = useCallback(async (message: string) => {

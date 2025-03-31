@@ -19,6 +19,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 }) => {
   const [message, setMessage] = useState(inputValue);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [isSending, setIsSending] = useState(false);
 
   // Update local state when props change
   useEffect(() => {
@@ -37,13 +38,20 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   };
 
   const handleSend = async () => {
-    if (message.trim() && !isLoading) {
+    if (message.trim() && !isLoading && !isSending) {
       console.log("EmptyChat sending message:", message);
       try {
-        await onSendMessage(message.trim());
-        setMessage('');
+        setIsSending(true);
+        const messageCopy = message.trim(); // Create a copy before resetting
+        setMessage(''); // Reset message immediately for better UX
+        
+        await onSendMessage(messageCopy);
       } catch (error) {
         console.error("Error sending message from EmptyChat:", error);
+        // Restore message if there was an error
+        setMessage(message);
+      } finally {
+        setIsSending(false);
       }
     }
   };
@@ -86,11 +94,11 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
             placeholder="Type a message..."
             className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none dark:bg-gray-800 dark:text-white"
             rows={1}
-            disabled={isLoading}
+            disabled={isLoading || isSending}
           />
           <Button 
             onClick={handleSend}
-            disabled={!message.trim() || isLoading}
+            disabled={!message.trim() || isLoading || isSending}
             className="absolute right-2 bottom-2"
             size="sm"
             variant={message.trim() ? "default" : "ghost"}
@@ -100,7 +108,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
           </Button>
         </div>
         <div className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
-          {isLoading ? 'Creating new chat...' : 'AI-powered brainstorming assistant. Press Enter to send.'}
+          {isLoading || isSending ? 'Creating new chat...' : 'AI-powered brainstorming assistant. Press Enter to send.'}
         </div>
       </div>
     </div>
