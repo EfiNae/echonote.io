@@ -44,3 +44,11 @@ export const blobToBase64 = (blob: Blob): Promise<string> => {
     reader.readAsDataURL(blob);
   });
 };
+
+// Adding the missing encode function to convert blob to base64 string
+export const encode = async (blob: Blob): Promise<string> => {
+  const base64String = await blobToBase64(blob);
+  // Remove the data URL prefix (e.g., "data:audio/mp3;base64,")
+  const base64Data = base64String.split(',')[1];
+  return base64Data;
+};
