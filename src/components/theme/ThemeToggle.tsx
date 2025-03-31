@@ -19,15 +19,6 @@ export const ThemeToggle = memo(function ThemeToggle() {
     setMounted(true);
   }, []);
   
-  // Handle the toggle with immediate visual feedback
-  const handleToggle = () => {
-    // Apply theme class directly to document for instant visual change
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    
-    // Perform the actual theme toggle after visual change
-    toggleTheme();
-  };
-  
   // Don't render anything until mounted to avoid hydration mismatch
   if (!mounted) {
     return null;
@@ -38,7 +29,7 @@ export const ThemeToggle = memo(function ThemeToggle() {
       <Tooltip>
         <TooltipTrigger asChild>
           <button
-            onClick={handleToggle}
+            onClick={toggleTheme}
             className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
             aria-label="Toggle theme"
           >

@@ -10,20 +10,15 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   const location = useLocation();
   
   // Only render the theme toggle on pages that aren't the dashboard
-  // since the dashboard already has its own theme toggle
+  // or the active chat view in brainstorming
   const isDashboard = location.pathname === "/" || location.pathname === "/dashboard";
   
-  // Don't render on the dashboard page
-  if (isDashboard) {
-    return null;
-  }
-
-  // Add the theme toggle to the header in brainstorming page
-  // instead of as a floating button that might overlap
-  const isBrainstorming = location.pathname === "/brainstorming";
+  // Only show in brainstorming when no chat is selected
+  const isBrainstormingWithActiveChat = location.pathname === "/brainstorming" && document.querySelector(".flex-1.flex.flex-col.animate-fade-in [class*='ChatHeader']");
   
-  if (isBrainstorming) {
-    return null; // Return null here, we'll add the theme toggle to the ChatHeader component
+  // Don't render on the dashboard page or when there's an active chat in brainstorming
+  if (isDashboard || isBrainstormingWithActiveChat) {
+    return null;
   }
 
   return (

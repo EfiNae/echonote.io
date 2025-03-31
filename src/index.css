@@ -292,3 +292,17 @@ textarea.resize-none {
 .dark .chat-input-container {
   @apply border-gray-700 bg-gray-900;
 }
+
+/* Empty chat styling for dark mode */
+.dark .empty-chat {
+  @apply bg-gray-900 text-white;
+}
+
+.dark .empty-chat-input {
+  @apply bg-gray-800 border-gray-700 text-white;
+}
+
+/* Improved transitions for theme switching */
+html:not(.disable-transitions) * {
+  transition-duration: 0.1s !important;
+}

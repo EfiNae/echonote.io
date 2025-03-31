@@ -52,16 +52,16 @@ const ChatInput: React.FC<ChatInputProps> = ({
   }, [isLoading]);
 
   return (
-    <div className="border-t p-4 bg-gray-50">
+    <div className="border-t p-4 bg-gray-50 dark:bg-gray-900 dark:border-gray-700">
       <div className="max-w-4xl mx-auto">
-        <div className="relative rounded-lg border shadow-sm bg-white">
+        <div className="relative rounded-lg border shadow-sm bg-white dark:bg-gray-800 dark:border-gray-700">
           <Textarea
             ref={textareaRef}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Type your message here..."
-            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none"
+            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none dark:bg-gray-800 dark:text-white"
             rows={1}
           />
           <Button 
@@ -75,7 +75,7 @@ const ChatInput: React.FC<ChatInputProps> = ({
             <span className="sr-only">Send message</span>
           </Button>
         </div>
-        <div className="mt-2 text-xs text-center text-gray-500">
+        <div className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
           AI-powered brainstorming assistant. Press Enter to send.
           {attachedNotesCount > 0 && (
             <span> · {attachedNotesCount} note{attachedNotesCount !== 1 ? 's' : ''} attached for context</span>

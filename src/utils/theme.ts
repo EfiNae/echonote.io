@@ -29,22 +29,26 @@ export const storeTheme = (theme: Theme) => {
 export const applyTheme = (theme: Theme) => {
   if (typeof document === 'undefined') return;
   
-  // Set theme-specific CSS variable changes before class changes
-  // to minimize repaints and improve performance
+  // Temporarily disable transitions to prevent flashing
+  document.documentElement.classList.add('disable-transitions');
+  
+  // Set theme-specific CSS variable changes and class changes simultaneously
   const html = document.documentElement;
   
   if (theme === 'dark') {
-    // Add class last to ensure transitions happen after CSS vars are set
-    requestAnimationFrame(() => {
-      html.classList.add('dark');
-    });
+    html.classList.add('dark');
   } else {
-    // Remove class last to ensure transitions happen after CSS vars are set
-    requestAnimationFrame(() => {
-      html.classList.remove('dark');
-    });
+    html.classList.remove('dark');
   }
   html.setAttribute('data-theme', theme);
+  
+  // Re-enable transitions after a very brief delay
+  // This is enough time for the browser to apply the class changes
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove('disable-transitions');
+    });
+  });
 };
 
 // Setup optimized transitions that only affect color properties
@@ -57,19 +61,21 @@ export const setupThemeTransitions = () => {
     existingStyle.remove();
   }
   
-  // Add a specific class to control when transitions are active
-  document.documentElement.classList.add('theme-transitions');
-  
-  // Apply optimized transitions using will-change for better performance
+  // Add styles for transition control and optimization
   const style = document.createElement('style');
   style.id = 'theme-transitions-style';
   style.textContent = `
-    .theme-transitions *:not(svg):not(path) {
-      transition: background-color 0.15s ease-in-out, 
-                  border-color 0.15s ease-in-out, 
-                  color 0.15s ease-in-out,
-                  box-shadow 0.15s ease-in-out;
-      will-change: background-color, border-color, color, box-shadow;
+    /* Base transition settings for all elements */
+    html:not(.disable-transitions) * {
+      transition: background-color 0.1s ease-in-out, 
+                  border-color 0.1s ease-in-out, 
+                  color 0.1s ease-in-out,
+                  box-shadow 0.1s ease-in-out;
+    }
+    
+    /* Disable all transitions when changing themes */
+    html.disable-transitions * {
+      transition: none !important;
     }
     
     /* Disable transitions during page load */
@@ -92,6 +98,7 @@ export const preloadTheme = () => {
   try {
     // Add preload class to prevent transitions during initial load
     document.documentElement.classList.add('preload');
+    document.documentElement.classList.add('disable-transitions');
     
     const storedTheme = localStorage.getItem('theme') as Theme | null;
     const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -104,6 +111,11 @@ export const preloadTheme = () => {
       document.documentElement.classList.remove('dark');
     }
     document.documentElement.setAttribute('data-theme', theme);
+    
+    // Remove the disable-transitions class after a short delay
+    setTimeout(() => {
+      document.documentElement.classList.remove('disable-transitions');
+    }, 100);
   } catch (e) {
     // Fallback to light theme if any error occurs
     document.documentElement.classList.remove('dark');
