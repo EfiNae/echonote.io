@@ -59,7 +59,7 @@ const BrainstormingContent = () => {
 
   // Effect to refetch chats when a new chat is created
   useEffect(() => {
-    if (!isCreating && selectedChat) {
+    if (!isCreating && selectedChat && refetchChats) {
       refetchChats();
     }
   }, [isCreating, selectedChat, refetchChats]);
