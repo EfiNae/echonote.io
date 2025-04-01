@@ -1,8 +1,7 @@
-
 // deno-lint-ignore-file no-explicit-any
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { corsHeaders } from '../_shared/cors.ts'
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.23.0'
+import { createClient } from '@supabase/supabase-js'
 
 const apiKey = Deno.env.get('SUPABASE_ANON_KEY')
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -87,16 +86,15 @@ Deno.serve(async (req) => {
     if (requestBody.chatId) {
       console.log(`Received request with chatId: ${requestBody.chatId}`);
       
-      // Try to get note IDs from the chat_attached_notes table
-      const { data: attachedNotes, error: attachedNotesError } = await supabase
-        .from('chat_attached_notes')
-        .select('note_id')
-        .eq('chat_id', requestBody.chatId);
+      // Try to get note IDs from the chat_attached_notes table using the RPC function
+      const { data: attachedNotes, error: attachedNotesError } = await supabase.rpc('get_chat_attached_notes', {
+        p_chat_id: requestBody.chatId
+      });
       
       if (!attachedNotesError && attachedNotes && attachedNotes.length > 0) {
         const attachedNoteIds = attachedNotes.map(item => item.note_id);
         noteIds.push(...attachedNoteIds);
-        console.log(`Received noteIds from attached_notes: ${JSON.stringify([...new Set(noteIds)])}`);
+        console.log(`Received noteIds: ${JSON.stringify([...new Set(noteIds)])}`);
       } else {
         // Fallback to legacy note_ids field
         const { data: chat, error: chatError } = await supabase
