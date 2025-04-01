@@ -11,7 +11,7 @@ const GlobalHeader = ({ children }: GlobalHeaderProps) => {
   
   // Don't show on dashboard or in brainstorming
   const isDashboard = location.pathname === "/" || location.pathname === "/dashboard";
-  const isBrainstorming = location.pathname === "/brainstorming";
+  const isBrainstorming = location.pathname.startsWith("/brainstorming");
   
   // Don't render on the dashboard page or in brainstorming
   if (isDashboard || isBrainstorming) {

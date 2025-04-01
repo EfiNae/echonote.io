@@ -26,7 +26,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }, [messages]);
 
   return (
-    <div className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1e1e1e]' : 'bg-gray-50'}`}>
+    <div className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
       <div className="max-w-4xl mx-auto">
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
@@ -44,7 +44,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       ? 'bg-indigo-600 text-white'
                       : 'bg-indigo-500 text-white'
                     : isDarkMode
-                      ? 'bg-[#2b2b2b] text-gray-100'
+                      ? 'bg-[#242C3D] text-gray-100'
                       : 'bg-white text-gray-800 border border-gray-200'
                 }`}
               >
@@ -58,7 +58,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
           <div className="flex justify-start mb-6">
             <div className={`rounded-lg p-4 ${
               isDarkMode
-                ? 'bg-[#2b2b2b] text-gray-100'
+                ? 'bg-[#242C3D] text-gray-100'
                 : 'bg-white text-gray-800 border border-gray-200'
             }`}>
               <div className="flex space-x-2">

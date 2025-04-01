@@ -80,7 +80,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1e1e1e]' : 'bg-gray-50'}`}>
+    <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
       {/* Chat header component */}
       <ChatHeader 
         title={title} 

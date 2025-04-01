@@ -55,7 +55,7 @@ const ChatInput: React.FC<ChatInputProps> = ({
   }, [isLoading]);
 
   return (
-    <div className={`border-t p-4 ${isDarkMode ? 'bg-[#1a1a1a] border-gray-800' : 'bg-white border-gray-200'}`}>
+    <div className={`border-t p-4 ${isDarkMode ? 'bg-[#171E2E] border-gray-800' : 'bg-white border-gray-200'}`}>
       <div className="max-w-4xl mx-auto">
         <div className="relative rounded-lg border shadow-sm bg-transparent">
           <Textarea
@@ -66,7 +66,7 @@ const ChatInput: React.FC<ChatInputProps> = ({
             placeholder="Type a message..."
             className={`min-h-[52px] max-h-[200px] py-3 px-4 w-full rounded-lg resize-none ${
               isDarkMode 
-                ? 'bg-[#2b2b2b] border-gray-700 text-gray-200 focus-visible:ring-gray-600' 
+                ? 'bg-[#242C3D] border-gray-700 text-gray-200 focus-visible:ring-gray-600' 
                 : 'bg-gray-100 border-gray-200 text-gray-900 focus-visible:ring-gray-300'
             }`}
             rows={1}
