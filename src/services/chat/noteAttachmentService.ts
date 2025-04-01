@@ -2,6 +2,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 
+/**
+ * Adds notes to a brainstorming chat
+ */
 export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId: string, noteIds: string[] }): Promise<void> => {
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
@@ -20,13 +23,15 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
     throw fetchError;
   }
   
-  // Add the notes to the chat_attached_notes table using the database function
+  // Add the notes to the chat_attached_notes table using direct inserts instead of RPC
   for (const noteId of noteIds) {
-    const { error: insertError } = await supabase.rpc('insert_chat_attached_note', {
-      p_chat_id: chatId,
-      p_note_id: noteId,
-      p_user_id: session.session.user.id
-    });
+    const { error: insertError } = await supabase
+      .from('chat_attached_notes')
+      .insert({
+        chat_id: chatId,
+        note_id: noteId,
+        user_id: session.session.user.id
+      });
       
     if (insertError) {
       console.error('Error inserting attached note:', insertError);
@@ -49,12 +54,16 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
   }
 };
 
+/**
+ * Removes a note from a chat
+ */
 export const removeNoteFromChat = async (chatId: string, noteId: string): Promise<void> => {
-  // Using database function to delete from chat_attached_notes
-  const { error: deleteError } = await supabase.rpc('delete_chat_attached_note', {
-    p_chat_id: chatId,
-    p_note_id: noteId
-  });
+  // Using direct delete instead of RPC
+  const { error: deleteError } = await supabase
+    .from('chat_attached_notes')
+    .delete()
+    .eq('chat_id', chatId)
+    .eq('note_id', noteId);
     
   if (deleteError) {
     console.error('Error removing note from chat:', deleteError);
@@ -88,11 +97,15 @@ export const removeNoteFromChat = async (chatId: string, noteId: string): Promis
   }
 };
 
+/**
+ * Fetches all notes attached to a chat
+ */
 export const fetchChatNotes = async (chatId: string): Promise<Note[]> => {
-  // Using database function to query chat_attached_notes
-  const { data: attachedNotes, error: attachedNotesError } = await supabase.rpc('get_chat_attached_notes', {
-    p_chat_id: chatId
-  });
+  // Fetch from chat_attached_notes table directly
+  const { data: attachedNotes, error: attachedNotesError } = await supabase
+    .from('chat_attached_notes')
+    .select('note_id')
+    .eq('chat_id', chatId);
     
   if (attachedNotesError) {
     console.error('Error fetching attached notes:', attachedNotesError);
