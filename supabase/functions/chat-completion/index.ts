@@ -1,12 +1,18 @@
+
 // deno-lint-ignore-file no-explicit-any
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { corsHeaders } from '../_shared/cors.ts'
-import { createClient } from '@supabase/supabase-js'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 
 const apiKey = Deno.env.get('SUPABASE_ANON_KEY')
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
+const openAIKey = Deno.env.get('OPENAI_API_KEY')
 
 const supabase = createClient(supabaseUrl!, apiKey!)
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
 
 // Add this function to format the notes for better context
 const formatNotesContext = async (noteIds: string[]): Promise<string> => {
@@ -48,7 +54,41 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
   }
 };
 
-Deno.serve(async (req) => {
+// Function to safely get attached notes from either the new table or legacy field
+const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
+  try {
+    // First try the chat_attached_notes table using direct query instead of RPC
+    const { data: attachedNotes, error: attachedNotesError } = await supabase
+      .from('chat_attached_notes')
+      .select('note_id')
+      .eq('chat_id', chatId);
+    
+    if (!attachedNotesError && attachedNotes && attachedNotes.length > 0) {
+      console.log(`Found ${attachedNotes.length} notes in chat_attached_notes table`);
+      return attachedNotes.map(item => item.note_id);
+    }
+    
+    // Fallback to legacy note_ids field
+    console.log('Falling back to legacy note_ids field');
+    const { data: chat, error: chatError } = await supabase
+      .from('brainstorming_chats')
+      .select('note_ids')
+      .eq('id', chatId)
+      .single();
+    
+    if (!chatError && chat && chat.note_ids && chat.note_ids.length > 0) {
+      console.log(`Found ${chat.note_ids.length} notes in legacy field`);
+      return chat.note_ids;
+    }
+    
+    return [];
+  } catch (error) {
+    console.error('Error getting attached note IDs:', error);
+    return [];
+  }
+};
+
+serve(async (req) => {
   // Handle CORS pre-flight request
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
@@ -65,17 +105,17 @@ Deno.serve(async (req) => {
     if (!messages) {
       return new Response(JSON.stringify({ error: 'Missing messages in the request body' }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
-    // Get openAI key from request header
-    const openaiKey = req.headers.get('Authorization')?.replace('Bearer ', '')
+    // Get openAI key from environment or request header
+    const openaiKey = openAIKey || req.headers.get('Authorization')?.replace('Bearer ', '')
 
     if (!openaiKey) {
-      return new Response(JSON.stringify({ error: 'Missing OpenAI key in the request header' }), {
+      return new Response(JSON.stringify({ error: 'Missing OpenAI API key in environment or request header' }), {
         status: 400,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
@@ -83,35 +123,20 @@ Deno.serve(async (req) => {
     const noteIds = requestBody.noteIds || [];
     
     // Fetch the chat to get additional note IDs if available
+    let uniqueNoteIds = [...noteIds];
+    
     if (requestBody.chatId) {
       console.log(`Received request with chatId: ${requestBody.chatId}`);
       
-      // Try to get note IDs from the chat_attached_notes table using the RPC function
-      const { data: attachedNotes, error: attachedNotesError } = await supabase.rpc('get_chat_attached_notes', {
-        p_chat_id: requestBody.chatId
-      });
+      // Get note IDs from either the new table or legacy field
+      const attachedNoteIds = await getAttachedNoteIds(requestBody.chatId);
       
-      if (!attachedNotesError && attachedNotes && attachedNotes.length > 0) {
-        const attachedNoteIds = attachedNotes.map(item => item.note_id);
-        noteIds.push(...attachedNoteIds);
-        console.log(`Received noteIds: ${JSON.stringify([...new Set(noteIds)])}`);
-      } else {
-        // Fallback to legacy note_ids field
-        const { data: chat, error: chatError } = await supabase
-          .from('brainstorming_chats')
-          .select('note_ids')
-          .eq('id', requestBody.chatId)
-          .single();
-        
-        if (!chatError && chat && chat.note_ids && chat.note_ids.length > 0) {
-          noteIds.push(...chat.note_ids);
-          console.log(`Received noteIds from legacy field: ${JSON.stringify([...new Set(noteIds)])}`);
-        }
+      // Add any new note IDs to our collection
+      if (attachedNoteIds.length > 0) {
+        uniqueNoteIds = [...new Set([...uniqueNoteIds, ...attachedNoteIds])];
+        console.log(`Combined noteIds: ${JSON.stringify(uniqueNoteIds)}`);
       }
     }
-    
-    // Remove duplicates
-    const uniqueNoteIds = [...new Set(noteIds)];
     
     // Format and fetch notes content
     let noteContext = '';
@@ -163,25 +188,28 @@ Deno.serve(async (req) => {
       console.error('OpenAI API error details:', errorDetails)
       return new Response(JSON.stringify({ error: 'Failed to call OpenAI API', details: errorDetails }), {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
     }
 
     const responseData = await response.json()
 
     // Extract the completion text from the OpenAI response
-    const completionText = responseData.choices[0].message.content
+    const output = responseData.choices[0].message.content
 
     // Return the completion text
-    return new Response(JSON.stringify({ output: completionText }), {
-      status: 200,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return new Response(
+      JSON.stringify({ response: output }),
+      { 
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      }
+    )
   } catch (error) {
     console.error('Function error:', error)
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     })
   }
 })

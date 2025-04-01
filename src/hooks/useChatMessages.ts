@@ -79,6 +79,16 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
         return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
       }
       
+      if (!data || !data.response) {
+        console.error('Invalid response format from AI assistant:', data);
+        toast({
+          title: 'Error',
+          description: 'Received invalid response format. Please try again.',
+          variant: 'destructive',
+        });
+        return "I'm sorry, I received an invalid response format. Let's continue our discussion.";
+      }
+      
       return data.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
