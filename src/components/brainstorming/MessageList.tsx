@@ -21,17 +21,29 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const [userIsScrolling, setUserIsScrolling] = useState(false);
   // Track the last messages count to know when new messages arrive
   const [lastMessagesCount, setLastMessagesCount] = useState(0);
+  // Track if scroll was near bottom before new messages
+  const [wasNearBottom, setWasNearBottom] = useState(true);
 
-  // Scroll to bottom only on new messages or initial load
+  // Check if scroll is near bottom before messages update
   useEffect(() => {
-    // If this is the first load or there are new messages and user isn't manually scrolling
-    if (messages.length > lastMessagesCount && !userIsScrolling) {
+    if (scrollAreaRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
+      // Consider "near bottom" if within 100px of the bottom
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      setWasNearBottom(isNearBottom);
+    }
+  }, [messages]);
+
+  // Scroll to bottom only on new messages or initial load and if previously at bottom
+  useEffect(() => {
+    // If there are new messages and user was at the bottom before
+    if (messages.length > lastMessagesCount && wasNearBottom && !userIsScrolling) {
       scrollToBottom();
     }
     
     // Update the last messages count
     setLastMessagesCount(messages.length);
-  }, [messages, lastMessagesCount, userIsScrolling]);
+  }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -41,7 +53,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const handleScroll = () => {
     if (scrollAreaRef.current) {
       const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 50;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
       
       // If user scrolls away from bottom, mark as scrolling
       if (!isNearBottom) {
