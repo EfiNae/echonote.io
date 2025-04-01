@@ -6,7 +6,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 const apiKey = Deno.env.get('SUPABASE_ANON_KEY')
 const supabaseUrl = Deno.env.get('SUPABASE_URL')
 const openAIKey = Deno.env.get('OPENAI_API_KEY')
+const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
+// Create a Supabase client with the service role key to bypass RLS
+const adminClient = createClient(supabaseUrl!, serviceRoleKey!)
+// Regular client for other operations
 const supabase = createClient(supabaseUrl!, apiKey!)
 
 const corsHeaders = {
@@ -21,8 +25,8 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
   }
 
   try {
-    // Direct query to the notes table to get the full content
-    const { data: notes, error } = await supabase
+    // Use the admin client to bypass RLS policies
+    const { data: notes, error } = await adminClient
       .from('notes')
       .select('title, content, summary')
       .in('id', noteIds);
