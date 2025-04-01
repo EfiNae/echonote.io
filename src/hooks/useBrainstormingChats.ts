@@ -6,17 +6,13 @@ import {
   createBrainstormingChat, 
   updateBrainstormingChat, 
   deleteBrainstormingChat,
+  addNotesToBrainstormingChat,
+  removeNoteFromChat,
+  fetchChatNotes,
   moveToProject,
   BrainstormingChat,
   CreateChatParams
-} from '@/services/chat';
-
-import {
-  addNotesToBrainstormingChat,
-  removeNoteFromChat,
-  fetchChatNotes
-} from '@/services/chat';
-
+} from '@/services/brainstormingService';
 import { Note } from '@/types/notes';
 
 export const useBrainstormingChats = () => {
