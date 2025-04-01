@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -17,6 +18,7 @@ interface UseChatMessagesProps {
     addMessage: (message: string) => Promise<void>;
     addSystemMessage: (message: string) => void;
     addAssistantMessage: (message: string) => void;
+    getAIResponse: (userMessage: string) => Promise<string>;
   };
 }
 
@@ -24,6 +26,35 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
+  
+  // Get AI response from our edge function
+  const getAIResponse = async (userMessage: string): Promise<string> => {
+    try {
+      // Collect all previous messages to provide context
+      const contextMessages = messages.map(msg => ({
+        role: msg.role,
+        content: msg.content
+      }));
+      
+      // Add the new user message
+      contextMessages.push({ role: 'user', content: userMessage });
+      
+      // Call our edge function
+      const { data, error } = await supabase.functions.invoke('chat-completion', {
+        body: { messages: contextMessages }
+      });
+      
+      if (error) {
+        console.error('Error calling AI assistant:', error);
+        return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+      }
+      
+      return data.response;
+    } catch (error) {
+      console.error('Error getting AI response:', error);
+      return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+    }
+  };
   
   // Load existing messages if chatId is provided
   useEffect(() => {
@@ -44,15 +75,12 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           if (data && data.length > 0) {
             setMessages(data.map(msg => ({
               id: msg.id,
-              // Ensure role is cast to one of the valid types
               role: msg.role as 'user' | 'assistant' | 'system',
               content: msg.content,
               timestamp: msg.created_at
             })));
             setInitialMessageProcessed(true);
           } else if (initialMessage && !initialMessageProcessed) {
-            // If there are no messages in database but we have an initial message,
-            // this could be a case where database messages haven't loaded yet or there's a race condition
             console.log("No messages in DB but initialMessage exists:", initialMessage);
             
             // Add the user message to local state
@@ -60,10 +88,21 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
             setMessages([userMsg]);
             setInitialMessageProcessed(true);
             
-            // Add initial AI response after a short delay
-            setTimeout(() => {
-              addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
-            }, 1000);
+            // Generate AI response immediately for the first message
+            const aiResponse = await getAIResponse(initialMessage);
+            
+            // Add AI response to local state
+            const assistantMsg = { role: 'assistant' as const, content: aiResponse, timestamp: new Date().toISOString() };
+            setMessages(prev => [...prev, assistantMsg]);
+            
+            // Save AI response to database
+            await supabase
+              .from('brainstorming_chat_messages')
+              .insert({
+                chat_id: chatId,
+                role: 'assistant',
+                content: aiResponse
+              });
           }
         } catch (error) {
           console.error('Error loading messages:', error);
@@ -111,13 +150,14 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           });
       }
       
-      // Simulate AI response for now
-      setTimeout(() => {
-        addAssistantMessage(`Thanks for sharing. I'm thinking about your message: "${content}". What specific aspects would you like to explore?`);
-        setIsLoading(false);
-      }, 1500);
+      // Generate AI response
+      const aiResponse = await getAIResponse(content);
+      
+      // Add AI response
+      addAssistantMessage(aiResponse);
     } catch (error) {
       console.error('Error adding message:', error);
+    } finally {
       setIsLoading(false);
     }
   };
@@ -184,5 +224,6 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     addMessage,
     addSystemMessage,
     addAssistantMessage,
+    getAIResponse
   };
 };

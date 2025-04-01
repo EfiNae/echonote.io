@@ -42,6 +42,25 @@ export function useBrainstormingState(
     }
   }, [chats, selectedChat]);
 
+  // Helper function to call the OpenAI API and get a response for the first message
+  const getInitialAIResponse = async (message: string): Promise<string> => {
+    try {
+      const { data, error } = await supabase.functions.invoke('chat-completion', {
+        body: { messages: [{ role: 'user', content: message }] }
+      });
+      
+      if (error) {
+        console.error('Error calling AI assistant for initial response:', error);
+        return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
+      }
+      
+      return data.response;
+    } catch (error) {
+      console.error('Error getting initial AI response:', error);
+      return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
+    }
+  };
+
   const handleCreateChat = async (initialMessage?: string) => {
     setIsCreating(true);
     try {
@@ -71,6 +90,18 @@ export function useBrainstormingState(
               chat_id: newChat.id,
               role: 'user',
               content: initialMessage.trim()
+            });
+          
+          // Get AI response for the initial message
+          const aiResponse = await getInitialAIResponse(initialMessage);
+          
+          // Store the AI response in the database
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: newChat.id,
+              role: 'assistant',
+              content: aiResponse
             });
           
           // We also set it in state to ensure it appears in the UI immediately
@@ -125,6 +156,18 @@ export function useBrainstormingState(
             chat_id: newChat.id,
             role: 'user',
             content: message.trim()
+          });
+        
+        // Get AI response for the initial message
+        const aiResponse = await getInitialAIResponse(message);
+        
+        // Store the AI response in the database
+        await supabase
+          .from('brainstorming_chat_messages')
+          .insert({
+            chat_id: newChat.id,
+            role: 'assistant',
+            content: aiResponse
           });
         
         // Store the initial message to be displayed in the chat
