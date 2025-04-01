@@ -78,33 +78,24 @@ export const updateBrainstormingChat = async (id: string, updates: Partial<Omit<
 };
 
 export const moveToProject = async (chatId: string, projectId: string | null): Promise<BrainstormingChat> => {
-  return new Promise((resolve, reject) => {
-    const timeoutId = setTimeout(() => {
-      reject(new Error('Operation timed out. Please try again.'));
-    }, 5000); // 5 second timeout
-    
-    supabase
+  try {
+    const { data, error } = await supabase
       .from('brainstorming_chats')
       .update({ project_id: projectId })
       .eq('id', chatId)
       .select()
-      .single()
-      .then(({ data, error }) => {
-        clearTimeout(timeoutId);
-        
-        if (error) {
-          console.error('Error moving chat to project:', error);
-          reject(error);
-        } else {
-          resolve(data as BrainstormingChat);
-        }
-      })
-      .catch((error) => {
-        clearTimeout(timeoutId);
-        console.error('Error in moveToProject:', error);
-        reject(error);
-      });
-  });
+      .single();
+      
+    if (error) {
+      console.error('Error moving chat to project:', error);
+      throw error;
+    }
+    
+    return data as BrainstormingChat;
+  } catch (error) {
+    console.error('Error in moveToProject:', error);
+    throw new Error(`Failed to move chat to project: ${error.message || 'Unknown error'}`);
+  }
 };
 
 export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId: string, noteIds: string[] }): Promise<void> => {
