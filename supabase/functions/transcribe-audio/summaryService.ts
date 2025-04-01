@@ -16,8 +16,8 @@ export async function createSummary(
     console.log("Using language:", language);
     console.log("Transcription length:", transcription.length, "characters");
     
-    // Always use chunking for more reliable processing
-    const transcriptionChunks = chunkTranscription(transcription, 8000);
+    // Use optimized chunking logic
+    const transcriptionChunks = chunkTranscription(transcription, 7500);
     console.log(`Split transcription into ${transcriptionChunks.length} chunks for processing`);
     
     let fullSummary = '';
