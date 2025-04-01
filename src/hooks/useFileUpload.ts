@@ -50,6 +50,15 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
+      // Perform a basic file size check
+      if (files[0].size > 100 * 1024 * 1024) {
+        toast({
+          variant: "destructive",
+          title: "File too large",
+          description: "Maximum file size is 100MB",
+        });
+        return;
+      }
       setSelectedFile(files[0]);
     }
   };
@@ -138,25 +147,40 @@ export const useFileUpload = (
       // Step 3: Process the downloaded file with Whisper and OpenAI
       setProcessingStatus("Transcribing audio...");
       setConversionProgress(95);
-      const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
-        processResult.convertedFile, 
-        profile
-      );
       
-      // Step 4: Create note in the database with the auto-generated title
-      await createNote(profile, transcription, summary, 'audio/mpeg', language, isRTL, title);
+      try {
+        const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
+          processResult.convertedFile, 
+          profile
+        );
+        
+        // Step 4: Create note in the database with the auto-generated title
+        await createNote(profile, transcription, summary, 'audio/mpeg', language, isRTL, title);
+        
+        setConversionProgress(100);
+        
+        toast({
+          title: "File processed successfully!",
+          description: "Your file has been converted, transcribed and saved.",
+        });
+        
+        // Close the dialog
+        onClose();
+        // Reload the notes list
+        location.reload();
+      } catch (transcriptionError) {
+        console.error('Error in transcription or note creation step:', transcriptionError);
+        
+        // Provide more specific error messages based on the error
+        if (transcriptionError.message.includes('413')) {
+          throw new Error('The file is too large for transcription. Please try a shorter audio file.');
+        } else if (transcriptionError.message.includes('timeout')) {
+          throw new Error('The transcription process timed out. Please try a shorter audio file.');
+        } else {
+          throw transcriptionError;
+        }
+      }
       
-      setConversionProgress(100);
-      
-      toast({
-        title: "File processed successfully!",
-        description: "Your file has been converted, transcribed and saved.",
-      });
-      
-      // Close the dialog
-      onClose();
-      // Reload the notes list
-      location.reload();
     } catch (error: any) {
       console.error('Error processing file:', error);
       setErrorDetails(error.message || "An unknown error occurred");

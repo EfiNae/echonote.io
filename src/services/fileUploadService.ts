@@ -41,6 +41,12 @@ export const handleFileTranscription = async (
 
     // Call the transcription service with the base64 audio data
     console.log('Sending audio to transcribe-audio function...');
+    
+    // Add a timeout and max payload size check
+    if (audioBase64.length > 25 * 1024 * 1024) {
+      throw new Error('Audio file is too large. Maximum size is 25MB after conversion.');
+    }
+
     const { data, error } = await supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: audioBase64,
@@ -50,14 +56,24 @@ export const handleFileTranscription = async (
       }
     });
 
+    console.log('Received response from transcribe-audio function', {
+      hasError: !!error,
+      hasData: !!data,
+      hasTranscription: data?.transcription ? true : false
+    });
+
     if (error) {
       console.error('Error from transcribe-audio function:', error);
       throw error;
     }
 
-    if (!data?.transcription) {
+    if (!data) {
+      throw new Error('No data received from transcription service');
+    }
+
+    if (!data.transcription) {
       console.error('No transcription received from service:', data);
-      throw new Error('Failed to transcribe audio');
+      throw new Error('Failed to transcribe audio. The service returned an empty transcription.');
     }
 
     return {
