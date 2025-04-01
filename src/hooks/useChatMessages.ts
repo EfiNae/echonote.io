@@ -135,7 +135,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
-      // Fix the promise chain handling
+      // Use immediately invoked async function for proper error handling
       (async () => {
         try {
           await supabase
@@ -163,7 +163,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     
     // Save to database if chatId is provided
     if (chatId) {
-      // Fix the promise chain handling
+      // Use immediately invoked async function for proper error handling
       (async () => {
         try {
           await supabase

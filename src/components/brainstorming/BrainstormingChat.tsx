@@ -8,6 +8,7 @@ import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 import { useChatMessages } from '@/hooks/useChatMessages';
+import { useTheme } from "@/contexts/ThemeContext";
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -22,6 +23,8 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   noteIds = [],
   initialMessage
 }) => {
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
   const { addNotesToChat, fetchNotesForChat } = useBrainstormingChats();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
@@ -77,14 +80,14 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className="flex flex-col h-full bg-white dark:bg-gray-900">
+    <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1e1e1e]' : 'bg-gray-50'}`}>
       {/* Chat header component */}
       <ChatHeader 
         title={title} 
         onAttachNotes={() => setIsAttachModalOpen(true)} 
       />
       
-      {/* Messages area component with improved dark mode */}
+      {/* Messages area component */}
       <MessageList 
         messages={messages} 
         isLoading={isLoading} 

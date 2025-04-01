@@ -1,5 +1,6 @@
 
 import React, { useRef, useEffect } from 'react';
+import { useTheme } from "@/contexts/ThemeContext";
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -13,6 +14,8 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -23,41 +26,51 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }, [messages]);
 
   return (
-    <div className="flex-1 overflow-y-auto p-6 space-y-6 chat-messages bg-white/50 dark:bg-gray-900/95 dark:text-white">
-      {messages.map((message, index) => {
-        // Skip system messages in the UI (they're for context only)
-        if (message.role === 'system') return null;
-        
-        return (
-          <div
-            key={index}
-            className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
-          >
-            <div 
-              className={`max-w-[85%] rounded-lg p-4 ${
-                message.role === 'user' 
-                  ? 'bg-indigo-600 text-white shadow-sm dark:bg-indigo-700' 
-                  : 'bg-gray-100 text-gray-800 shadow-sm dark:bg-gray-800 dark:text-white'
-              }`}
+    <div className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1e1e1e]' : 'bg-gray-50'}`}>
+      <div className="max-w-4xl mx-auto">
+        {messages.map((message, index) => {
+          // Skip system messages in the UI (they're for context only)
+          if (message.role === 'system') return null;
+          
+          return (
+            <div
+              key={index}
+              className={`mb-6 ${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
             >
-              <p className="whitespace-pre-wrap">{message.content}</p>
+              <div 
+                className={`max-w-[85%] rounded-lg p-4 ${
+                  message.role === 'user' 
+                    ? isDarkMode
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-indigo-500 text-white'
+                    : isDarkMode
+                      ? 'bg-[#2b2b2b] text-gray-100'
+                      : 'bg-white text-gray-800 border border-gray-200'
+                }`}
+              >
+                <p className="whitespace-pre-wrap">{message.content}</p>
+              </div>
+            </div>
+          );
+        })}
+        
+        {isLoading && (
+          <div className="flex justify-start mb-6">
+            <div className={`rounded-lg p-4 ${
+              isDarkMode
+                ? 'bg-[#2b2b2b] text-gray-100'
+                : 'bg-white text-gray-800 border border-gray-200'
+            }`}>
+              <div className="flex space-x-2">
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
+              </div>
             </div>
           </div>
-        );
-      })}
-      
-      {isLoading && (
-        <div className="flex justify-start">
-          <div className="bg-gray-100 rounded-lg p-4 shadow-sm dark:bg-gray-800 dark:text-white">
-            <div className="flex space-x-2">
-              <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
-              <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
-              <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
-            </div>
-          </div>
-        </div>
-      )}
-      <div ref={messagesEndRef} />
+        )}
+        <div ref={messagesEndRef} />
+      </div>
     </div>
   );
 };

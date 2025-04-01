@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
 import { Send } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
+import { useTheme } from "@/contexts/ThemeContext";
 
 interface ChatInputProps {
   onSendMessage: (message: string) => void;
@@ -17,6 +18,8 @@ const ChatInput: React.FC<ChatInputProps> = ({
 }) => {
   const [inputValue, setInputValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
 
   const handleSendMessage = () => {
     if (!inputValue.trim() || isLoading) return;
@@ -52,22 +55,31 @@ const ChatInput: React.FC<ChatInputProps> = ({
   }, [isLoading]);
 
   return (
-    <div className="border-t p-4 bg-gray-50 dark:bg-gray-900 dark:border-gray-700">
+    <div className={`border-t p-4 ${isDarkMode ? 'bg-[#1a1a1a] border-gray-800' : 'bg-white border-gray-200'}`}>
       <div className="max-w-4xl mx-auto">
-        <div className="relative rounded-lg border shadow-sm bg-white dark:bg-gray-800 dark:border-gray-700">
+        <div className="relative rounded-lg border shadow-sm bg-transparent">
           <Textarea
             ref={textareaRef}
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type your message here..."
-            className="min-h-[52px] max-h-[200px] py-3 px-4 w-full border-0 focus-visible:ring-0 resize-none dark:bg-gray-800 dark:text-white"
+            placeholder="Type a message..."
+            className={`min-h-[52px] max-h-[200px] py-3 px-4 w-full rounded-lg resize-none ${
+              isDarkMode 
+                ? 'bg-[#2b2b2b] border-gray-700 text-gray-200 focus-visible:ring-gray-600' 
+                : 'bg-gray-100 border-gray-200 text-gray-900 focus-visible:ring-gray-300'
+            }`}
             rows={1}
+            disabled={isLoading}
           />
           <Button 
             onClick={handleSendMessage}
             disabled={!inputValue.trim() || isLoading}
-            className="absolute right-2 bottom-2"
+            className={`absolute right-2 bottom-2 ${
+              !inputValue.trim() || isLoading 
+                ? 'opacity-50' 
+                : 'opacity-100'
+            }`}
             size="sm"
             variant={inputValue.trim() ? "default" : "ghost"}
           >
