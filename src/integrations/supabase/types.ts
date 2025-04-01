@@ -97,6 +97,52 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_attached_notes: {
+        Row: {
+          chat_id: string
+          created_at: string
+          id: string
+          note_id: string
+          user_id: string
+        }
+        Insert: {
+          chat_id: string
+          created_at?: string
+          id?: string
+          note_id: string
+          user_id: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string
+          id?: string
+          note_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_attached_notes_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "brainstorming_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_attached_notes_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "notes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_attached_notes_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "public_shared_notes_view"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       note_groups: {
         Row: {
           color: string

@@ -58,6 +58,8 @@ function formatNoteContext(noteContext) {
   2. You MUST reference this context when answering questions about the attached notes
   3. If asked about these notes, explain what you understand from them based on the content above
   4. Do NOT say you cannot see or access the notes - you have their content above
+  5. You can see the notes attached to this conversation, use their content to provide relevant answers
+  6. If the user mentions specific notes by title, you can refer to them using the titles provided above
   `;
   
   console.log("Formatted note context (first 100 chars):", formattedContext.substring(0, 100) + "...");
@@ -71,13 +73,42 @@ serve(async (req) => {
   }
 
   try {
-    const { messages, noteContext } = await req.json();
+    const { messages, chatId, noteIds } = await req.json();
     
     if (!messages || !Array.isArray(messages)) {
       return new Response(
         JSON.stringify({ error: "Messages array is required" }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    console.log("Received request with chatId:", chatId);
+    console.log("Received noteIds:", noteIds);
+    
+    // Fetch attached notes from database
+    let noteContext = "";
+    
+    if (noteIds && noteIds.length > 0) {
+      console.log(`Fetching ${noteIds.length} notes content from database...`);
+      
+      const { data: notesData, error: notesError } = await supabase
+        .from('notes')
+        .select('title, content, summary')
+        .in('id', noteIds);
+      
+      if (notesError) {
+        console.error("Error fetching notes:", notesError);
+      } else if (notesData && notesData.length > 0) {
+        noteContext = notesData.map((note, i) => {
+          const noteContent = note.summary || note.content || "No content available";
+          return `NOTE ${i+1} - Title: "${note.title}"\n\nContent:\n${noteContent}\n\n`;
+        }).join("---\n\n");
+        
+        console.log(`Successfully fetched ${notesData.length} notes. Sample content:`, 
+          noteContext.substring(0, 100) + (noteContext.length > 100 ? "..." : ""));
+      } else {
+        console.log("No notes found for the provided IDs");
+      }
     }
 
     // Fetch the brainstorming system prompt from the database
@@ -122,15 +153,17 @@ serve(async (req) => {
     // Start building API messages with system message
     const apiMessages = [systemMessage];
     
-    // Add formatted note context if provided - we'll make this a priority message
-    const formattedNoteContext = formatNoteContext(noteContext);
-    if (formattedNoteContext) {
-      apiMessages.push({
-        role: "system",
-        content: formattedNoteContext
-      });
-      
-      console.log("Added note context to API messages");
+    // Add formatted note context if provided - make this a priority system message
+    if (noteContext) {
+      const formattedNoteContext = formatNoteContext(noteContext);
+      if (formattedNoteContext) {
+        apiMessages.push({
+          role: "system",
+          content: formattedNoteContext
+        });
+        
+        console.log("Added note context to API messages");
+      }
     }
     
     // Add user messages last to preserve conversation flow
@@ -138,8 +171,8 @@ serve(async (req) => {
 
     console.log("Calling OpenAI with messages count:", apiMessages.length);
     console.log("Language setting:", userLanguage);
-    if (formattedNoteContext) {
-      console.log("Note context included (first 100 chars):", formattedNoteContext.substring(0, 100) + "...");
+    if (noteContext) {
+      console.log("Note context included (first 100 chars):", noteContext.substring(0, 100) + "...");
     }
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {

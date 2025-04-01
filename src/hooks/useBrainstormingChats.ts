@@ -7,6 +7,7 @@ import {
   updateBrainstormingChat, 
   deleteBrainstormingChat,
   addNotesToBrainstormingChat,
+  removeNoteFromChat,
   fetchChatNotes,
   moveToProject,
   BrainstormingChat,
@@ -133,8 +134,7 @@ export const useBrainstormingChats = () => {
   });
 
   const addNotesMutation = useMutation({
-    mutationFn: ({ chatId, noteIds }: { chatId: string; noteIds: string[] }) =>
-      addNotesToBrainstormingChat(chatId, noteIds),
+    mutationFn: addNotesToBrainstormingChat,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
       toast({
@@ -152,9 +152,25 @@ export const useBrainstormingChats = () => {
     },
   });
 
-  const fetchNotesForChat = async (noteIds: string[]): Promise<Note[]> => {
-    if (!noteIds || noteIds.length === 0) return [];
-    return await fetchChatNotes(noteIds);
+  const removeNoteMutation = useMutation({
+    mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) =>
+      removeNoteFromChat(chatId, noteId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      // Toast is handled in the component
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: 'Failed to remove note.',
+        variant: 'destructive',
+      });
+      console.error('Error removing note:', error);
+    },
+  });
+
+  const fetchNotesForChat = async (chatId: string): Promise<Note[]> => {
+    return await fetchChatNotes(chatId);
   };
 
   return {
@@ -171,6 +187,10 @@ export const useBrainstormingChats = () => {
     isDeleting: deleteChatMutation.isPending,
     addNotesToChat: addNotesMutation.mutateAsync,
     isAddingNotes: addNotesMutation.isPending,
+    removeNoteFromChat: async (chatId: string, noteId: string) => {
+      await removeNoteMutation.mutateAsync({ chatId, noteId });
+    },
+    isRemovingNote: removeNoteMutation.isPending,
     fetchNotesForChat,
   };
 };

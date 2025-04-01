@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
+import { fetchChatNotes } from '@/services/brainstormingService';
 
 // Define the structure of a chat message
 export interface ChatMessage {
@@ -17,10 +18,10 @@ interface UseChatMessagesProps {
   (initialMessage?: string, chatId?: string): {
     messages: ChatMessage[];
     isLoading: boolean;
-    addMessage: (message: string, noteContext?: string) => Promise<void>;
+    addMessage: (message: string) => Promise<void>;
     addSystemMessage: (message: string) => void;
     addAssistantMessage: (message: string) => void;
-    getAIResponse: (userMessage: string, noteContext?: string) => Promise<string>;
+    getAIResponse: (userMessage: string) => Promise<string>;
   };
 }
 
@@ -30,7 +31,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   
   // Get AI response from our edge function
-  const getAIResponse = async (userMessage: string, noteContext?: string): Promise<string> => {
+  const getAIResponse = async (userMessage: string): Promise<string> => {
     try {
       setIsLoading(true);
       
@@ -46,17 +47,25 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       contextMessages.push({ role: 'user', content: userMessage });
       
       console.log("Calling AI with context messages count:", contextMessages.length);
-      if (noteContext) {
-        console.log("Including note context (first 100 chars):", noteContext.substring(0, 100) + "...");
-      } else {
-        console.log("No note context provided");
+      
+      // Get note IDs for the current chat if we have a chatId
+      let noteIds: string[] = [];
+      if (chatId) {
+        try {
+          const notes = await fetchChatNotes(chatId);
+          noteIds = notes.map(note => note.id);
+          console.log(`Found ${noteIds.length} attached notes for chat ${chatId}`);
+        } catch (error) {
+          console.error('Error fetching notes for chat:', error);
+        }
       }
       
-      // Call our edge function with noteContext
+      // Call our edge function with chatId and noteIds
       const { data, error } = await supabase.functions.invoke('chat-completion', {
         body: { 
           messages: contextMessages,
-          noteContext: noteContext // Pass note context separately
+          chatId: chatId,
+          noteIds: noteIds
         }
       });
       
@@ -171,7 +180,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     }
   }, [chatId, initialMessage, initialMessageProcessed]);
 
-  const addMessage = async (content: string, noteContext?: string): Promise<void> => {
+  const addMessage = async (content: string): Promise<void> => {
     if (!content.trim()) return;
     
     const userMessage: ChatMessage = {
@@ -201,8 +210,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
         }
       }
       
-      // Generate AI response with note context
-      const aiResponse = await getAIResponse(content, noteContext);
+      // Generate AI response
+      const aiResponse = await getAIResponse(content);
       
       // Add AI response
       addAssistantMessage(aiResponse);
