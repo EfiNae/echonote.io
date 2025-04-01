@@ -114,11 +114,10 @@ serve(async (req) => {
       })
     }
 
-    // Get openAI key from environment or request header
-    const openaiKey = openAIKey || req.headers.get('Authorization')?.replace('Bearer ', '')
-
-    if (!openaiKey) {
-      return new Response(JSON.stringify({ error: 'Missing OpenAI API key in environment or request header' }), {
+    // We'll use the OpenAI API key from environment variables
+    // This ensures we're using the same key as used for notebook generation
+    if (!openAIKey) {
+      return new Response(JSON.stringify({ error: 'Missing OpenAI API key in environment' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       })
@@ -173,12 +172,12 @@ serve(async (req) => {
     // Add the system prompt to the beginning of the messages array
     messages.unshift(systemPrompt)
 
-    // Call the OpenAI API
+    // Call the OpenAI API with the environment variable API key
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${openaiKey}`,
+        Authorization: `Bearer ${openAIKey}`,
       },
       body: JSON.stringify({
         model: 'gpt-3.5-turbo',
