@@ -30,7 +30,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const [noteContext, setNoteContext] = useState<string>('');
   
-  // Use the custom hook for handling chat messages, passing the chatId
+  // Use the custom hook for handling chat messages, passing the chatId and noteContext
   const { 
     messages, 
     isLoading, 
@@ -47,12 +47,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
           const notes = await fetchNotesForChat(noteIds);
           setAttachedNotes(notes);
           
-          // Build the note context string
+          // Build a more detailed note context string
           const contextString = notes.map((note, i) => 
             `Note ${i+1} - ${note.title}:\n${note.summary || note.content || "No content"}`
           ).join('\n\n');
           
           setNoteContext(contextString);
+          console.log("Note context updated with", notes.length, "notes");
         } catch (error) {
           console.error('Error loading attached notes:', error);
         }
@@ -68,7 +69,8 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Handle sending messages with note context
   const handleSendMessage = async (message: string) => {
     try {
-      await addMessage(message);
+      // Pass the note context to addMessage
+      await addMessage(message, noteContext);
     } catch (error) {
       console.error('Error sending message:', error);
       toast({
@@ -95,6 +97,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       ).join('\n\n');
       
       setNoteContext(contextString);
+      console.log("Updated note context after attaching", newNotes.length, "new notes");
       
       // Add a system message with context from the notes (hidden from UI)
       const contextMessage = `New notes attached for context:\n\n${newNotes.map((note, i) => 
@@ -103,9 +106,25 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       
       addSystemMessage(contextMessage);
       
+      // Determine the language to use for the response
+      const userMessages = messages.filter(msg => msg.role === "user");
+      let responseLanguage = "en";
+      
+      if (userMessages.length > 0) {
+        const lastUserMessage = userMessages[userMessages.length - 1].content;
+        // Simple detection for Hebrew
+        if (/[\u0590-\u05FF]/.test(lastUserMessage)) {
+          responseLanguage = "he";
+        }
+      }
+      
       // Add AI response acknowledging the added context
       setTimeout(() => {
-        addAssistantMessage("I've received the additional context from your notes. I'll keep this information in mind during our brainstorming session. How would you like to proceed?");
+        if (responseLanguage === "he") {
+          addAssistantMessage("קיבלתי את המידע הנוסף מההערות שלך. אשמור על המידע הזה במהלך שיחת הסיעור שלנו. איך תרצה להמשיך?");
+        } else {
+          addAssistantMessage("I've received the additional context from your notes. I'll keep this information in mind during our brainstorming session. How would you like to proceed?");
+        }
       }, 1000);
     } catch (error) {
       console.error('Error attaching notes:', error);

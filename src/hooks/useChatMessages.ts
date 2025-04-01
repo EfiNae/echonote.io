@@ -17,7 +17,7 @@ interface UseChatMessagesProps {
   (initialMessage?: string, chatId?: string): {
     messages: ChatMessage[];
     isLoading: boolean;
-    addMessage: (message: string) => Promise<void>;
+    addMessage: (message: string, noteContext?: string) => Promise<void>;
     addSystemMessage: (message: string) => void;
     addAssistantMessage: (message: string) => void;
     getAIResponse: (userMessage: string, noteContext?: string) => Promise<string>;
@@ -45,7 +45,12 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       // Add the new user message
       contextMessages.push({ role: 'user', content: userMessage });
       
-      // Call our edge function
+      console.log("Calling AI with context messages count:", contextMessages.length);
+      if (noteContext) {
+        console.log("Including note context (first 100 chars):", noteContext.substring(0, 100) + "...");
+      }
+      
+      // Call our edge function with noteContext
       const { data, error } = await supabase.functions.invoke('chat-completion', {
         body: { 
           messages: contextMessages,
@@ -164,7 +169,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     }
   }, [chatId, initialMessage, initialMessageProcessed]);
 
-  const addMessage = async (content: string): Promise<void> => {
+  const addMessage = async (content: string, noteContext?: string): Promise<void> => {
     if (!content.trim()) return;
     
     const userMessage: ChatMessage = {
@@ -194,8 +199,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
         }
       }
       
-      // Generate AI response
-      const aiResponse = await getAIResponse(content);
+      // Generate AI response with note context
+      const aiResponse = await getAIResponse(content, noteContext);
       
       // Add AI response
       addAssistantMessage(aiResponse);

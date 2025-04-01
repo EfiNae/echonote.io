@@ -14,9 +14,13 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-// Helper function to detect language from text
+// Enhanced language detection
 function detectLanguage(text) {
-  // Simple language detection based on character sets and common words
+  // If there's no text, default to English
+  if (!text || text.trim().length === 0) {
+    return "english";
+  }
+  
   // Hebrew detection - check for Hebrew Unicode range
   const hebrewPattern = /[\u0590-\u05FF]/;
   if (hebrewPattern.test(text)) {
@@ -31,11 +35,25 @@ function detectLanguage(text) {
     return "arabic";
   }
   
-  // Add more language detection as needed
-  
   // Default to English
   console.log("Defaulting to English language");
   return "english";
+}
+
+// Format note content for better context
+function formatNoteContext(noteContext) {
+  if (!noteContext || noteContext.trim().length === 0) {
+    return null;
+  }
+  
+  return `
+  IMPORTANT - ATTACHED NOTES CONTEXT:
+  The user has attached the following notes to this conversation. Please reference this information when responding:
+  
+  ${noteContext}
+  
+  When the user asks about these notes, please refer to the content above.
+  `;
 }
 
 serve(async (req) => {
@@ -70,48 +88,51 @@ serve(async (req) => {
       console.log("Using system prompt from database:", systemPromptContent.substring(0, 100) + "...");
     }
 
-    // Detect the user's language from their messages
+    // Detect user language from the most recent user message
     let userLanguage = "english";
     const userMessages = messages.filter(msg => msg.role === "user");
     if (userMessages.length > 0) {
       const lastUserMessage = userMessages[userMessages.length - 1].content;
       userLanguage = detectLanguage(lastUserMessage);
+      console.log("User language detected:", userLanguage);
     }
     
-    console.log("User language detected:", userLanguage);
-
     // Add language instruction to system prompt
     let languageInstruction = "";
     if (userLanguage === "hebrew") {
-      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד.";
+      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד. תרגם את כל תשובותיך לעברית.";
     } else if (userLanguage === "arabic") {
-      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط.";
+      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط. ترجم جميع إجاباتك إلى العربية.";
     }
     
-    // Add system message for brainstorming context
+    // Prepare system message with language instruction if needed
     const systemMessage = {
       role: "system",
       content: systemPromptContent + (languageInstruction ? "\n\n" + languageInstruction : "")
     };
 
-    // Add note context as "system" message if provided
+    // Start building API messages with system message
     const apiMessages = [systemMessage];
     
-    if (noteContext) {
-      // Add note context as a system message (will be hidden from the user)
+    // Add formatted note context if provided
+    const formattedNoteContext = formatNoteContext(noteContext);
+    if (formattedNoteContext) {
       apiMessages.push({
         role: "system",
-        content: `Additional context from user notes: ${noteContext}`
+        content: formattedNoteContext
       });
       
-      console.log("Added note context to API messages:", 
-        `Additional context from user notes: ${noteContext.substring(0, 100)}...`);
+      console.log("Added formatted note context to API messages");
     }
     
     // Add user messages last to preserve conversation flow
     apiMessages.push(...messages);
 
-    console.log("Calling OpenAI with messages:", JSON.stringify(apiMessages).substring(0, 100) + "...");
+    console.log("Calling OpenAI with messages count:", apiMessages.length);
+    console.log("Language setting:", userLanguage);
+    if (formattedNoteContext) {
+      console.log("Note context included (first 100 chars):", formattedNoteContext.substring(0, 100) + "...");
+    }
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -120,7 +141,7 @@ serve(async (req) => {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini", // Using a more efficient model
+        model: "gpt-4o-mini",
         messages: apiMessages,
         temperature: 0.7,
         max_tokens: 600
@@ -136,7 +157,7 @@ serve(async (req) => {
     const data = await response.json();
     const assistantResponse = data.choices[0].message.content;
 
-    console.log("Received response from OpenAI:", assistantResponse.substring(0, 100) + "...");
+    console.log("Received response from OpenAI (first 100 chars):", assistantResponse.substring(0, 100) + "...");
 
     return new Response(
       JSON.stringify({ response: assistantResponse }),

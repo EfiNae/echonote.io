@@ -1,201 +1,175 @@
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { useNotes } from '@/hooks/useNotes';
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Note } from '@/types/notes';
-import { Check, FileText, AlertTriangle } from 'lucide-react';
-import { toast } from '@/hooks/use-toast';
+import { Search } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 
 interface AttachNotesModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAttach: (noteIds: string[]) => Promise<void>;
+  onAttach: (noteIds: string[]) => void;
   existingNoteIds?: string[];
   maxNotes?: number;
 }
 
-export const AttachNotesModal = ({
+export const AttachNotesModal: React.FC<AttachNotesModalProps> = ({
   isOpen,
   onClose,
   onAttach,
   existingNoteIds = [],
-  maxNotes = 3,
-}: AttachNotesModalProps) => {
+  maxNotes = 3
+}) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
+  const [searchTerm, setSearchTerm] = useState('');
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const { data: notes = [], isLoading } = useNotes('all');
+  const { data: allNotes = [], isLoading } = useNotes('all');
+  const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   
-  // Filter out notes that are already attached
-  const availableNotes = notes.filter(note => !existingNoteIds.includes(note.id));
-
-  // Initialize selected notes
+  // Reset selections when the modal opens
   useEffect(() => {
-    setSelectedNoteIds([]);
+    if (isOpen) {
+      setSelectedNoteIds([]);
+      setSearchTerm('');
+    }
   }, [isOpen]);
-
-  // Check if maximum notes limit is reached
-  const isMaxLimitReached = existingNoteIds.length >= maxNotes;
-  const remainingSlots = Math.max(0, maxNotes - existingNoteIds.length);
-
+  
+  // Filter notes based on search term and already attached notes
+  useEffect(() => {
+    if (allNotes) {
+      const filtered = allNotes
+        .filter(note => !existingNoteIds.includes(note.id)) // Exclude already attached notes
+        .filter(note => 
+          note.title?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          note.content?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          note.summary?.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+      
+      setFilteredNotes(filtered);
+    }
+  }, [allNotes, searchTerm, existingNoteIds]);
+  
   const toggleNoteSelection = (noteId: string) => {
-    if (selectedNoteIds.includes(noteId)) {
-      setSelectedNoteIds(selectedNoteIds.filter(id => id !== noteId));
-    } else {
-      if (selectedNoteIds.length >= remainingSlots) {
-        toast({
-          title: "Maximum notes reached",
-          description: `You can only attach up to ${maxNotes} notes total`,
-          variant: "destructive",
-        });
-        return;
+    setSelectedNoteIds(prev => {
+      if (prev.includes(noteId)) {
+        return prev.filter(id => id !== noteId);
       }
-      setSelectedNoteIds([...selectedNoteIds, noteId]);
-    }
+      
+      // Check if we've reached the maximum number of notes
+      if (prev.length + existingNoteIds.length >= maxNotes) {
+        return prev;
+      }
+      
+      return [...prev, noteId];
+    });
   };
-
-  const handleAttach = async () => {
-    if (selectedNoteIds.length === 0) {
-      toast({
-        title: "No notes selected",
-        description: "Please select at least one note to attach",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (existingNoteIds.length + selectedNoteIds.length > maxNotes) {
-      toast({
-        title: "Too many notes",
-        description: `You can only attach up to ${maxNotes} notes total`,
-        variant: "destructive",
-      });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await onAttach(selectedNoteIds);
-      onClose();
-    } catch (error) {
-      console.error('Error attaching notes:', error);
-    } finally {
-      setIsSubmitting(false);
-    }
+  
+  const handleAttach = () => {
+    onAttach(selectedNoteIds);
+    onClose();
   };
-
+  
+  const remainingSlots = maxNotes - existingNoteIds.length;
+  
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={`sm:max-w-md ${isDarkMode ? 'bg-gray-800 text-white border-gray-700' : ''}`}>
+      <DialogContent className={`sm:max-w-md max-h-[85vh] overflow-hidden flex flex-col ${isDarkMode ? 'bg-[#242C3D] text-gray-100 border-gray-700' : 'bg-white'}`}>
         <DialogHeader>
-          <DialogTitle className={isDarkMode ? 'text-white' : ''}>Attach Notes</DialogTitle>
-          <DialogDescription className={isDarkMode ? 'text-gray-300' : ''}>
-            {isMaxLimitReached ? (
-              <div className="flex items-center text-amber-500 gap-2">
-                <AlertTriangle className="h-5 w-5" />
-                <span>Maximum of {maxNotes} notes already attached. Remove some notes before adding more.</span>
-              </div>
-            ) : (
-              <span>Select up to {remainingSlots} more notes to add context to your brainstorming session.</span>
-            )}
+          <DialogTitle className={isDarkMode ? 'text-gray-100' : ''}>Attach Notes</DialogTitle>
+          <DialogDescription className={isDarkMode ? 'text-gray-300' : 'text-gray-500'}>
+            {remainingSlots > 0
+              ? `Select up to ${remainingSlots} note${remainingSlots !== 1 ? 's' : ''} to attach to this chat.`
+              : 'Maximum number of notes already attached.'}
           </DialogDescription>
         </DialogHeader>
         
-        <div className="max-h-[400px] overflow-y-auto my-4">
-          {isLoading ? (
-            <div className="flex justify-center p-4">
-              <div className={`animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 ${isDarkMode ? 'border-white' : 'border-primary'}`}></div>
+        {remainingSlots > 0 ? (
+          <>
+            {/* Search input */}
+            <div className={`relative mb-4 ${isDarkMode ? 'text-gray-100' : ''}`}>
+              <Search className={`absolute left-2 top-2.5 h-4 w-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+              <Input
+                placeholder="Search notes..."
+                className={`pl-8 ${isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-100' : ''}`}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
             </div>
-          ) : isMaxLimitReached ? (
-            <div className={`text-center py-6 ${isDarkMode ? 'text-amber-400' : 'text-amber-500'}`}>
-              You've reached the maximum of {maxNotes} attached notes.
-            </div>
-          ) : availableNotes.length === 0 ? (
-            <div className={`text-center py-6 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-              No notes available to attach
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {availableNotes.map((note) => (
-                <div
-                  key={note.id}
-                  className={`flex items-center p-3 rounded-md ${!isMaxLimitReached ? 'cursor-pointer' : 'opacity-50'} 
-                    ${isDarkMode 
-                      ? selectedNoteIds.includes(note.id)
-                        ? 'bg-gray-700 border-primary border'
-                        : 'bg-gray-700 hover:bg-gray-600 border border-gray-600' 
-                      : selectedNoteIds.includes(note.id)
-                        ? 'bg-primary/10 border-primary border'
-                        : 'bg-white hover:bg-gray-50 border-gray-200 border'
-                    }`}
-                  onClick={() => !isMaxLimitReached && toggleNoteSelection(note.id)}
-                >
-                  <div className="mr-3">
-                    {selectedNoteIds.includes(note.id) ? (
-                      <div className={`h-5 w-5 rounded-full ${isDarkMode ? 'bg-primary/70' : 'bg-primary'} flex items-center justify-center`}>
-                        <Check className="h-3 w-3 text-white" />
-                      </div>
-                    ) : (
-                      <FileText className={`h-5 w-5 ${isDarkMode ? 'text-gray-300' : 'text-gray-400'}`} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className={`font-medium text-sm ${isDarkMode ? 'text-white' : ''}`}>{note.title}</h4>
-                    <p className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-500'} truncate`}>
-                      {note.summary || note.content?.substring(0, 60) || "No content"}...
-                    </p>
-                  </div>
+            
+            {/* Notes list */}
+            <div className="flex-1 overflow-y-auto pr-1 mb-4">
+              {isLoading ? (
+                <div className={`flex justify-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                  Loading notes...
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
-        
-        <DialogFooter className={isDarkMode ? 'border-t border-gray-700 pt-4' : ''}>
-          <div className="flex justify-between w-full">
-            <div className={`text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>
-              <span className={existingNoteIds.length >= maxNotes ? `${isDarkMode ? 'text-amber-400' : 'text-amber-500'} font-medium` : ""}>
-                Total: {existingNoteIds.length}/{maxNotes} notes attached
-              </span>
-              {remainingSlots > 0 && (
-                <span> ({selectedNoteIds.length}/{remainingSlots} selected)</span>
+              ) : filteredNotes.length === 0 ? (
+                <div className={`flex justify-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+                  {searchTerm ? 'No matching notes found' : 'No notes available to attach'}
+                </div>
+              ) : (
+                <ul className="space-y-2">
+                  {filteredNotes.map((note) => (
+                    <li 
+                      key={note.id} 
+                      className={`
+                        p-3 rounded-md cursor-pointer flex items-start
+                        ${selectedNoteIds.includes(note.id)
+                          ? isDarkMode
+                            ? 'bg-indigo-900 border border-indigo-700'
+                            : 'bg-indigo-50 border border-indigo-200'
+                          : isDarkMode
+                            ? 'hover:bg-gray-700 bg-gray-800 border border-gray-700'
+                            : 'hover:bg-gray-100 bg-white border border-gray-200'
+                        }
+                      `}
+                      onClick={() => toggleNoteSelection(note.id)}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedNoteIds.includes(note.id)}
+                        onChange={() => toggleNoteSelection(note.id)}
+                        className="mr-3 mt-1"
+                      />
+                      <div>
+                        <h3 className={`font-medium ${isDarkMode ? 'text-gray-100' : 'text-gray-900'}`}>
+                          {note.title}
+                        </h3>
+                        <p className={`text-sm line-clamp-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                          {note.summary || note.content?.slice(0, 100) || 'No content'}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-            <div className="space-x-2">
-              <Button 
-                variant={isDarkMode ? "outline" : "outline"}
-                className={isDarkMode ? "border-gray-600 text-gray-200 hover:bg-gray-700" : ""}
-                onClick={onClose} 
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button 
-                onClick={handleAttach} 
-                disabled={selectedNoteIds.length === 0 || isSubmitting || isMaxLimitReached}
-                className={isDarkMode ? "bg-primary hover:bg-primary/80" : ""}
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="animate-spin mr-2 h-4 w-4 border-2 border-t-transparent border-white rounded-full"></span>
-                    Attaching...
-                  </>
-                ) : (
-                  "Attach Selected Notes"
-                )}
-              </Button>
-            </div>
+          </>
+        ) : (
+          <div className={`py-6 text-center ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+            You've reached the maximum limit of {maxNotes} notes for this chat.
+            Remove some notes to add new ones.
           </div>
+        )}
+        
+        <DialogFooter className="flex justify-between">
+          <Button 
+            variant={isDarkMode ? "outline" : "secondary"} 
+            onClick={onClose}
+            className={isDarkMode ? 'border-gray-700 text-gray-200 hover:bg-gray-700' : ''}
+          >
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleAttach} 
+            disabled={selectedNoteIds.length === 0 || remainingSlots <= 0}
+            className={isDarkMode ? 'bg-indigo-600 hover:bg-indigo-700' : ''}
+          >
+            Attach {selectedNoteIds.length > 0 ? `(${selectedNoteIds.length})` : ''}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
