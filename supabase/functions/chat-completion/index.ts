@@ -43,6 +43,7 @@ serve(async (req) => {
       var systemPromptContent = "You are an AI brainstorming assistant that helps users develop and refine ideas. Be supportive, ask clarifying questions, and suggest related concepts. Keep responses concise and focused on helping the user expand their thinking.";
     } else {
       var systemPromptContent = promptData.content;
+      console.log("Using system prompt from database:", systemPromptContent.substring(0, 100) + "...");
     }
 
     // Add system message for brainstorming context
@@ -60,6 +61,9 @@ serve(async (req) => {
         role: "system",
         content: `Additional context from user notes: ${noteContext}`
       });
+      
+      console.log("Added note context to API messages:", 
+        `Additional context from user notes: ${noteContext.substring(0, 100)}...`);
     }
     
     // Add user messages last to preserve conversation flow
