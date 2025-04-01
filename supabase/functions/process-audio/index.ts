@@ -12,6 +12,9 @@ const corsHeaders = {
 // Max chunk size for processing (in bytes)
 const MAX_CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
 
+// Maximum total payload size (40MB)
+const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
+
 // Function to split base64 into chunks
 function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE) {
   // Base64 uses about 4 characters to represent 3 bytes
@@ -36,11 +39,42 @@ serve(async (req) => {
   try {
     console.log("Process audio function called");
     
+    // Check content length early if available
+    const contentLength = req.headers.get('content-length');
+    if (contentLength && parseInt(contentLength) > MAX_TOTAL_SIZE) {
+      console.error(`Payload too large: ${(parseInt(contentLength) / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
+      return new Response(
+        JSON.stringify({ 
+          error: `Payload too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`,
+          code: 'payload_too_large'
+        }),
+        { 
+          status: 413, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
+    }
+    
     const requestBody = await req.json();
     const { audioData, fileType, originalMimeType, userContext } = requestBody;
     
     if (!audioData) {
       throw new Error('Missing audio data');
+    }
+
+    // Check total audio data size
+    if (audioData.length * 0.75 > MAX_TOTAL_SIZE) {
+      console.error(`Audio data too large: ${(audioData.length * 0.75 / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
+      return new Response(
+        JSON.stringify({ 
+          error: `Audio data too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`,
+          code: 'payload_too_large' 
+        }),
+        { 
+          status: 413, 
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        }
+      );
     }
 
     // Log file information

@@ -9,8 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Set maximum allowed payload size (in bytes) - increased to 10MB
-const MAX_PAYLOAD_SIZE = 10 * 1024 * 1024; // 10MB
+// Set maximum allowed payload size (in bytes) - increased to 40MB
+const MAX_PAYLOAD_SIZE = 40 * 1024 * 1024; // 40MB
 
 serve(async (req) => {
   // Handle CORS preflight requests

@@ -42,8 +42,8 @@ export const handleFileTranscription = async (
     const fileSizeInMB = (audioBase64.length * 0.75) / (1024 * 1024);
     console.log(`Estimated file size: ${fileSizeInMB.toFixed(2)}MB`);
     
-    // If the file is very small (under 5MB), we can send it directly
-    if (fileSizeInMB < 5) {
+    // If the file is small enough for direct processing (under 8MB), send it directly
+    if (fileSizeInMB < 8) {
       console.log('File is small enough for direct processing');
       
       // Call the transcription service with the base64 audio data
@@ -54,7 +54,8 @@ export const handleFileTranscription = async (
           audioData: audioBase64,
           fileType: 'audio/mpeg', 
           originalMimeType: audioFile.type,
-          userContext: profile?.user_context || ''
+          userContext: profile?.user_context || '',
+          fileSize: audioFile.size
         }
       });
       
@@ -69,18 +70,18 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     } 
-    // For larger files, use the chunk-based processing approach
-    else {
+    // For larger files (8MB to 40MB), use the chunk-based processing approach
+    else if (fileSizeInMB <= 40) {
       console.log('File is too large for direct processing, using chunked approach');
       
-      // Call the transcription service with chunk info
+      // Call the process-audio function designed for larger files
       const { data, error } = await supabase.functions.invoke('process-audio', {
         body: {
           audioData: audioBase64,
           fileType: 'audio/mpeg',
           originalMimeType: audioFile.type,
           userContext: profile?.user_context || '',
-          fileSize: audioBase64.length
+          fileSize: audioFile.size
         }
       });
       
@@ -94,6 +95,10 @@ export const handleFileTranscription = async (
       }
 
       return processTranscriptionResult(data);
+    }
+    // For files larger than 40MB, reject the upload
+    else {
+      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 40MB.`);
     }
   } catch (error) {
     console.error('Error transcribing audio:', error);

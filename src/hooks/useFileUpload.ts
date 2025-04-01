@@ -9,6 +9,9 @@ import {
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
+// Maximum file size in MB
+const MAX_FILE_SIZE_MB = 40;
+
 export const useFileUpload = (
   profile: UserProfile | null,
   onClose: () => void
@@ -50,12 +53,12 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size - focus on actual MB size not estimated duration
-      if (files[0].size > 40 * 1024 * 1024) { // 40 MB maximum
+      // Check file size against MAX_FILE_SIZE_MB (40MB)
+      if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",
           title: "File too large",
-          description: "Maximum file size is 40MB. Please compress your audio or use a smaller file.",
+          description: `Maximum file size is ${MAX_FILE_SIZE_MB}MB. Please compress your audio or use a smaller file.`,
         });
         return;
       }
@@ -96,6 +99,16 @@ export const useFileUpload = (
         variant: "destructive",
         title: "CloudConvert API key invalid",
         description: "Please check your CloudConvert API key in Supabase Edge Function Secrets",
+      });
+      return;
+    }
+
+    // Double-check file size before upload
+    if (selectedFile.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      toast({
+        variant: "destructive",
+        title: "File too large",
+        description: `Maximum file size is ${MAX_FILE_SIZE_MB}MB. Please compress your audio or use a smaller file.`,
       });
       return;
     }
@@ -177,7 +190,7 @@ export const useFileUpload = (
         if (transcriptionError.message?.includes('too large') || 
             transcriptionError.message?.includes('exceeds') ||
             transcriptionError.message?.includes('exceeded')) {
-          throw new Error('The file is too large for our transcription service. Please try using a smaller file or compress the audio before uploading.');
+          throw new Error(`The file is too large for our transcription service. Maximum allowed size is ${MAX_FILE_SIZE_MB}MB.`);
         } else if (transcriptionError.message?.includes('timeout')) {
           throw new Error('The transcription process timed out. This might be due to server load. Please try again with a smaller file or try later.');
         } else if (transcriptionError.message?.includes('Failed to fetch') || transcriptionError.message?.includes('network')) {
