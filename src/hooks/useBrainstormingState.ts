@@ -4,6 +4,7 @@ import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/hooks/use-toast';
+import { supabase } from '@/integrations/supabase/client';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
@@ -45,12 +46,15 @@ export function useBrainstormingState(
     setIsCreating(true);
     try {
       // Generate title from the initial message if provided
-      let title = "New Brainstorm";
+      let title = "Untitled Chat";
       if (initialMessage) {
         // Extract first 4 words for the title
-        const words = initialMessage.split(' ');
+        const words = initialMessage.trim().split(/\s+/);
         const titleWords = words.slice(0, 4).join(' ');
         title = titleWords + (words.length > 4 ? "..." : "");
+        if (title.trim().length === 0) {
+          title = "Untitled Chat";
+        }
       }
         
       const newChat = await createChat({ title });
@@ -58,8 +62,18 @@ export function useBrainstormingState(
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id}, navigating...`);
         
-        // Set the initial message for the chat if provided
-        if (initialMessage) {
+        // If there's an initial message, save it in the database immediately
+        if (initialMessage && initialMessage.trim()) {
+          // Store the initial message in brainstorming_chat_messages
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: newChat.id,
+              role: 'user',
+              content: initialMessage.trim()
+            });
+          
+          // We also set it in state to ensure it appears in the UI immediately
           setInitialChatMessage(initialMessage);
         }
         
@@ -93,8 +107,9 @@ export function useBrainstormingState(
       setIsCreating(true);
       
       // Extract first 4 words for the title
-      const words = message.split(' ');
-      const title = words.slice(0, 4).join(' ') + (words.length > 4 ? "..." : "");
+      const words = message.trim().split(/\s+/);
+      const titleWords = words.slice(0, 4).join(' ');
+      const title = titleWords + (words.length > 4 ? "..." : "");
       
       // Create a new chat with the title
       const newChat = await createChat({ title });
@@ -102,6 +117,15 @@ export function useBrainstormingState(
       // Set this chat as selected and navigate
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
+
+        // Store the initial message in brainstorming_chat_messages
+        await supabase
+          .from('brainstorming_chat_messages')
+          .insert({
+            chat_id: newChat.id,
+            role: 'user',
+            content: message.trim()
+          });
         
         // Store the initial message to be displayed in the chat
         setInitialChatMessage(message);

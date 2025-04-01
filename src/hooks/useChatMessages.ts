@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -52,26 +51,19 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
             })));
             setInitialMessageProcessed(true);
           } else if (initialMessage && !initialMessageProcessed) {
-            // If we have an initial message but no messages in the database,
-            // add it as the first user message and respond with an assistant message
+            // If there are no messages in database but we have an initial message,
+            // this could be a case where database messages haven't loaded yet or there's a race condition
+            console.log("No messages in DB but initialMessage exists:", initialMessage);
+            
+            // Add the user message to local state
             const userMsg = { role: 'user' as const, content: initialMessage };
             setMessages([userMsg]);
+            setInitialMessageProcessed(true);
             
-            // Save the initial message to the database
-            await supabase
-              .from('brainstorming_chat_messages')
-              .insert({
-                chat_id: chatId,
-                role: 'user',
-                content: initialMessage
-              });
-              
-            // Add initial AI response
+            // Add initial AI response after a short delay
             setTimeout(() => {
               addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
             }, 1000);
-            
-            setInitialMessageProcessed(true);
           }
         } catch (error) {
           console.error('Error loading messages:', error);
