@@ -1,125 +1,162 @@
 
-// Import XHR polyfill for Deno
-import "https://deno.land/x/xhr@0.1.0/mod.ts"
-import { serve } from "https://deno.land/std@0.208.0/http/server.ts"
-import { encode as base64Encode } from "https://deno.land/std@0.208.0/encoding/base64.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { transcribeWithWhisper } from "../transcribe-audio/whisperService.ts";
+import { createSummaryWithTitle } from "../transcribe-audio/summaryService.ts";
+import { detectRTLText, detectHebrewText } from "../transcribe-audio/services/languageDetector.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+};
 
-// Create a Supabase client with the service role key for storage access
-const supabaseAdmin = createClient(
-  Deno.env.get('SUPABASE_URL') ?? '',
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-);
+// Max chunk size for processing (in bytes)
+const MAX_CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
+
+// Function to split base64 into chunks
+function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE) {
+  // Base64 uses about 4 characters to represent 3 bytes
+  // So we need to adjust the chunk size accordingly
+  const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
+  
+  const chunks = [];
+  for (let i = 0; i < base64Data.length; i += charactersPerChunk) {
+    chunks.push(base64Data.slice(i, i + charactersPerChunk));
+  }
+  
+  console.log(`Split base64 data (${base64Data.length} chars) into ${chunks.length} chunks`);
+  return chunks;
+}
 
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+    return new Response('ok', { headers: corsHeaders });
   }
 
   try {
-    console.log('process-audio function invoked');
+    console.log("Process audio function called");
     
-    // Parse request body
-    let body;
-    try {
-      body = await req.json();
-      console.log('Request body successfully parsed', {
-        filePath: body?.filePath,
-        fileType: body?.fileType,
-        fileSize: body?.fileSize
-      });
-    } catch (err) {
-      console.error('Error parsing request body:', err);
-      throw new Error('Invalid request body format');
-    }
+    const requestBody = await req.json();
+    const { audioData, fileType, originalMimeType, userContext } = requestBody;
     
-    const { filePath, fileName, fileType } = body || {};
-    
-    if (!filePath) {
-      console.error('No file path provided in request');
-      throw new Error('No file path provided');
+    if (!audioData) {
+      throw new Error('Missing audio data');
     }
 
-    try {
-      // Download the file from Supabase storage
-      console.log('Downloading file from Supabase storage', { bucket: 'temp_audio', path: filePath });
-      const { data: fileData, error: downloadError } = await supabaseAdmin
-        .storage
-        .from('temp_audio')
-        .download(filePath);
-        
-      if (downloadError) {
-        console.error('Error downloading file from storage:', downloadError);
-        throw new Error(`Failed to download file from storage: ${downloadError.message}`);
-      }
-      
-      if (!fileData) {
-        console.error('No file data received from storage');
-        throw new Error('Could not retrieve file data from storage');
-      }
-      
-      console.log('File downloaded successfully from storage', { 
-        fileSize: fileData.size,
-        contentType: fileData.type
-      });
-      
-      // Convert the file to base64
-      const buffer = await fileData.arrayBuffer();
-      const base64Data = base64Encode(new Uint8Array(buffer));
-      
-      console.log('File conversion complete', { 
-        base64Length: base64Data.length,
-        estimatedSize: `${(base64Data.length * 0.75 / 1024 / 1024).toFixed(2)}MB`
-      });
-      
-      // Clean up the temporary file from storage
+    // Log file information
+    console.log("Processing large audio file:", {
+      fileType: fileType,
+      originalType: originalMimeType,
+      dataLength: audioData.length,
+      estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
+      hasUserContext: !!userContext
+    });
+
+    // Split into manageable chunks
+    const chunks = splitBase64IntoChunks(audioData);
+    console.log(`Processing ${chunks.length} chunks`);
+    
+    // For very large files, we could process multiple chunks in parallel
+    // But for now, let's process just one chunk as a test
+    const sampleChunk = chunks[0];
+    
+    // Process the first chunk to get a sample transcription
+    console.log(`Processing sample chunk (${sampleChunk.length} chars)`);
+    const { text: sampleTranscription, language } = await transcribeWithWhisper(sampleChunk, fileType);
+    
+    console.log("Sample transcription completed", { 
+      sampleLength: sampleTranscription.length,
+      detectedLanguage: language
+    });
+    
+    // Generate a title based on this sample
+    const { title } = await createSummaryWithTitle(sampleTranscription, language);
+    
+    // Now process all chunks and combine transcriptions
+    let fullTranscription = '';
+    
+    for (let i = 0; i < chunks.length; i++) {
+      console.log(`Processing chunk ${i+1}/${chunks.length}`);
       try {
-        const { error: deleteError } = await supabaseAdmin
-          .storage
-          .from('temp_audio')
-          .remove([filePath]);
-        
-        if (deleteError) {
-          console.warn('Warning: Could not delete temporary file:', deleteError);
-        } else {
-          console.log('Temporary file deleted successfully');
-        }
-      } catch (cleanupError) {
-        console.warn('Warning: Error during file cleanup:', cleanupError);
+        const { text: chunkTranscription } = await transcribeWithWhisper(chunks[i], fileType);
+        fullTranscription += chunkTranscription + ' ';
+        console.log(`Chunk ${i+1} transcription added (${chunkTranscription.length} chars)`);
+      } catch (error) {
+        console.error(`Error processing chunk ${i+1}:`, error);
+        // Continue with other chunks even if one fails
       }
-      
-      // Return the base64 data
-      return new Response(
-        JSON.stringify({
-          success: true,
-          message: "File processing complete",
-          base64Data: base64Data
-        }),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-      
-    } catch (error: any) {
-      console.error('Error in file processing:', error);
-      throw new Error(`File processing failed: ${error.message || 'Unknown error'}`);
     }
     
-  } catch (error: any) {
-    console.error('Error in process-audio function:', error);
+    console.log("All chunks processed, generating summary");
+    
+    // Generate a summary on the full transcription
+    let summary;
+    try {
+      const result = await createSummaryWithTitle(fullTranscription, language);
+      summary = result.summary;
+      console.log("Summary completed successfully", { 
+        summaryLength: summary.length
+      });
+    } catch (summaryError) {
+      console.error("Error in summary generation:", summaryError);
+      summary = `[Summary could not be completed. Reason: ${summaryError.message}]
+
+**Partial Transcription:**
+${fullTranscription.substring(0, 500)}...`;
+      console.log("Using fallback summary");
+    }
+
+    // Check for Hebrew/RTL content
+    const transcriptionHasHebrew = detectHebrewText(fullTranscription);
+    const summaryHasHebrew = detectHebrewText(summary);
+    const transcriptionHasRTL = detectRTLText(fullTranscription);
+    const summaryHasRTL = detectRTLText(summary);
+    
+    // Determine language and RTL status
+    let finalLanguage = language;
+    let isRTL = false;
+    
+    if (transcriptionHasHebrew || summaryHasHebrew) {
+      finalLanguage = 'he';
+      isRTL = true;
+    } else if (transcriptionHasRTL || summaryHasRTL) {
+      finalLanguage = language === 'ar' ? 'ar' : 'ar';
+      isRTL = true;
+    } else {
+      const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+      isRTL = rtlLanguages.includes(language);
+    }
+    
+    return new Response(
+      JSON.stringify({
+        transcription: fullTranscription,
+        summary,
+        title,
+        language: finalLanguage,
+        isRTL,
+        processingDetails: {
+          transcriptionLength: fullTranscription.length,
+          summaryLength: summary.length,
+          model: "gpt-4o-mini",
+          chunksProcessed: chunks.length,
+        }
+      }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    );
+    
+  } catch (error) {
+    console.error("Error in process-audio function:", error);
     
     return new Response(
       JSON.stringify({ 
-        success: false, 
-        error: error.message || 'Unknown error',
-        timestamp: new Date().toISOString()
+        error: error.message || "An unknown error occurred",
+        errorDetails: {
+          stack: error.stack,
+          name: error.name
+        }
       }),
       { 
-        status: 500, 
+        status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       }
     );

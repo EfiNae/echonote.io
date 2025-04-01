@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -150,11 +151,6 @@ export const useFileUpload = (
       setConversionProgress(95);
       
       try {
-        // Check converted file size for transcription limits
-        if (processResult.convertedFile.size > 25 * 1024 * 1024) {
-          throw new Error('The converted audio file is too large for transcription (max 25MB). Try a smaller file or compress your audio.');
-        }
-        
         const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
           processResult.convertedFile, 
           profile
@@ -177,11 +173,13 @@ export const useFileUpload = (
       } catch (transcriptionError: any) {
         console.error('Error in transcription or note creation step:', transcriptionError);
         
-        // Provide more specific error messages based on the error
-        if (transcriptionError.message?.includes('413') || transcriptionError.message?.includes('too large')) {
-          throw new Error('The file is too large for transcription. Maximum size is 25MB after conversion.');
+        // Handle specific error cases more gracefully
+        if (transcriptionError.message?.includes('too large') || 
+            transcriptionError.message?.includes('exceeds') ||
+            transcriptionError.message?.includes('exceeded')) {
+          throw new Error('The file is too large for our transcription service. Please try using a smaller file or compress the audio before uploading.');
         } else if (transcriptionError.message?.includes('timeout')) {
-          throw new Error('The transcription process timed out. This might be due to server load. Please try again later.');
+          throw new Error('The transcription process timed out. This might be due to server load. Please try again with a smaller file or try later.');
         } else if (transcriptionError.message?.includes('Failed to fetch') || transcriptionError.message?.includes('network')) {
           throw new Error('Network connection error during transcription. Please check your internet connection and try again.');
         } else {

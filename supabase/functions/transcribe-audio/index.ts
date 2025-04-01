@@ -9,8 +9,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Set maximum allowed payload size (in bytes)
-const MAX_PAYLOAD_SIZE = 6 * 1024 * 1024; // 6MB
+// Set maximum allowed payload size (in bytes) - increased to 10MB
+const MAX_PAYLOAD_SIZE = 10 * 1024 * 1024; // 10MB
 
 serve(async (req) => {
   // Handle CORS preflight requests
@@ -24,9 +24,10 @@ serve(async (req) => {
     // Check content length early if available
     const contentLength = req.headers.get('content-length');
     if (contentLength && parseInt(contentLength) > MAX_PAYLOAD_SIZE) {
+      console.error(`Payload too large: ${parseInt(contentLength) / (1024 * 1024).toFixed(2)}MB exceeds ${MAX_PAYLOAD_SIZE / (1024 * 1024)}MB limit`);
       return new Response(
         JSON.stringify({ 
-          error: 'Payload too large. Maximum size is 6MB.',
+          error: `Payload too large. Maximum size is ${MAX_PAYLOAD_SIZE / (1024 * 1024)}MB.`,
           code: 'payload_too_large'
         }),
         { 
@@ -46,9 +47,10 @@ serve(async (req) => {
 
     // Check audio data size after parsing
     if (audioData.length * 0.75 > MAX_PAYLOAD_SIZE) { // base64 is ~4/3 the size of binary
+      console.error(`Audio data too large: ${(audioData.length * 0.75 / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_PAYLOAD_SIZE / (1024 * 1024)}MB limit`);
       return new Response(
         JSON.stringify({ 
-          error: 'Audio data too large. Maximum size is 6MB after base64 encoding.',
+          error: `Audio data too large. Maximum size is ${MAX_PAYLOAD_SIZE / (1024 * 1024)}MB after base64 encoding.`,
           code: 'payload_too_large'
         }),
         { 
