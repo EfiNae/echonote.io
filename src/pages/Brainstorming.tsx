@@ -64,7 +64,7 @@ const Brainstorming = () => {
     setNewChatInput,
     initialChatMessage,
     isCreating,
-    isLoading,
+    isLoading: isStateLoading,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
@@ -159,7 +159,7 @@ const Brainstorming = () => {
     </div>;
   }
 
-  const isLoading = isChatsLoading || isProjectsLoading;
+  const isLoading = isChatsLoading || isProjectsLoading || isStateLoading;
 
   // Authenticated users will see the brainstorming interface
   return (
