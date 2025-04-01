@@ -28,6 +28,7 @@ const BrainstormingChat = () => {
   const [chatToDelete, setChatToDelete] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [currentChat, setCurrentChat] = useState<any>(null);
+  const [chatSwitching, setChatSwitching] = useState(false);
 
   // Fetch chat data
   const { 
@@ -36,8 +37,7 @@ const BrainstormingChat = () => {
     createChat, 
     deleteChat, 
     updateChat,
-    moveToProject,
-    isDeleting 
+    moveToProject
   } = useBrainstormingChats();
   
   const { 
@@ -53,7 +53,13 @@ const BrainstormingChat = () => {
     const fetchChat = async () => {
       if (!chatId) return;
       
-      setIsLoading(true);
+      // If this is a navigation between chats, show a short loading state
+      if (currentChat && currentChat.id !== chatId) {
+        setChatSwitching(true);
+      } else {
+        setIsLoading(true);
+      }
+      
       try {
         const { data, error } = await supabase
           .from('brainstorming_chats')
@@ -94,7 +100,15 @@ const BrainstormingChat = () => {
         });
         navigate('/brainstorming');
       } finally {
-        setIsLoading(false);
+        // Use a shorter timeout for chat switching to make it feel snappier
+        if (chatSwitching) {
+          setTimeout(() => {
+            setChatSwitching(false);
+            setIsLoading(false);
+          }, 300);
+        } else {
+          setIsLoading(false);
+        }
       }
     };
     
@@ -160,6 +174,15 @@ const BrainstormingChat = () => {
   const confirmRenameChat = () => {
     if (chatToRename && newTitle.trim()) {
       updateChat({ id: chatToRename.id, updates: { title: newTitle.trim() } });
+      
+      // Update local state immediately if this is the current chat
+      if (chatToRename.id === chatId && currentChat) {
+        setCurrentChat({
+          ...currentChat,
+          title: newTitle.trim()
+        });
+      }
+      
       setChatToRename(null);
     }
   };
@@ -184,9 +207,19 @@ const BrainstormingChat = () => {
 
   const handleMoveChat = (chatId: string, projectId: string | null) => {
     moveToProject({ chatId, projectId });
+    
+    // Update local state immediately if this is the current chat
+    if (chatId === currentChat?.id) {
+      setCurrentChat(prev => ({
+        ...prev,
+        project_id: projectId
+      }));
+    }
   };
 
   const handleSelectChat = (chat: any) => {
+    if (chat.id === chatId) return; // Don't reload if it's the same chat
+    setChatSwitching(true);
     navigate(`/brainstorming/${chat.id}`);
   };
 
@@ -201,7 +234,8 @@ const BrainstormingChat = () => {
     }
   };
 
-  if (isLoading || isChatsLoading || isProjectsLoading) {
+  // Show loading state during initial load
+  if ((isLoading || isChatsLoading || isProjectsLoading) && !chatSwitching) {
     return (
       <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
         <MainSidebar 
@@ -250,7 +284,17 @@ const BrainstormingChat = () => {
       
       {/* Chat content area */}
       <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900">
-        {currentChat && (
+        {chatSwitching && (
+          <div className="flex items-center justify-center h-full">
+            <div className="animate-pulse flex space-x-2">
+              <div className="h-3 w-3 bg-primary rounded-full"></div>
+              <div className="h-3 w-3 bg-primary rounded-full"></div>
+              <div className="h-3 w-3 bg-primary rounded-full"></div>
+            </div>
+          </div>
+        )}
+        
+        {!chatSwitching && currentChat && (
           <BrainChat 
             chatId={currentChat.id} 
             title={currentChat.title} 

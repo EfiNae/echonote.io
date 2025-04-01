@@ -24,8 +24,15 @@ export const useBrainstormingChats = () => {
 
   const createChatMutation = useMutation({
     mutationFn: createBrainstormingChat,
-    onSuccess: () => {
+    onSuccess: (newChat) => {
+      // Optimistically update the cache with the new chat
+      queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
+        return [...oldData, newChat];
+      });
+      
+      // Still invalidate to ensure we get the latest data
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      
       toast({
         title: 'Success',
         description: 'New brainstorming chat created.',
@@ -44,8 +51,17 @@ export const useBrainstormingChats = () => {
   const updateChatMutation = useMutation({
     mutationFn: ({ id, updates }: { id: string; updates: Partial<Omit<BrainstormingChat, 'id' | 'created_at'>> }) => 
       updateBrainstormingChat(id, updates),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // Optimistically update the cache
+      queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
+        return oldData.map(chat => 
+          chat.id === variables.id ? { ...chat, ...variables.updates } : chat
+        );
+      });
+      
+      // Still invalidate to ensure we get the latest data
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      
       toast({
         title: 'Success',
         description: 'Chat updated successfully.',
@@ -64,8 +80,17 @@ export const useBrainstormingChats = () => {
   const moveToChatProjectMutation = useMutation({
     mutationFn: ({ chatId, projectId }: { chatId: string; projectId: string | null }) =>
       moveToProject(chatId, projectId),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      // Optimistically update the cache
+      queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
+        return oldData.map(chat => 
+          chat.id === variables.chatId ? { ...chat, project_id: variables.projectId } : chat
+        );
+      });
+      
+      // Still invalidate to ensure we get the latest data
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      
       toast({
         title: 'Success',
         description: 'Chat moved successfully.',
@@ -83,8 +108,15 @@ export const useBrainstormingChats = () => {
 
   const deleteChatMutation = useMutation({
     mutationFn: deleteBrainstormingChat,
-    onSuccess: () => {
+    onSuccess: (_, deletedChatId) => {
+      // Optimistically update the cache by filtering out the deleted chat
+      queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
+        return oldData.filter(chat => chat.id !== deletedChatId);
+      });
+      
+      // Still invalidate to ensure we get the latest data
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      
       toast({
         title: 'Success',
         description: 'Chat deleted successfully.',

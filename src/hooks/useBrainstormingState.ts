@@ -24,6 +24,7 @@ export function useBrainstormingState(
   const [newChatInput, setNewChatInput] = useState('');
   const [initialChatMessage, setInitialChatMessage] = useState<string | undefined>(undefined);
   const [isCreating, setIsCreating] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   // Scroll chat to bottom when selecting a new chat
   useEffect(() => {
@@ -62,6 +63,8 @@ export function useBrainstormingState(
   };
 
   const handleCreateChat = async (initialMessage?: string) => {
+    if (isCreating) return null;
+    
     setIsCreating(true);
     try {
       // Generate title from the initial message if provided
@@ -70,7 +73,7 @@ export function useBrainstormingState(
         // Extract first 4 words for the title
         const words = initialMessage.trim().split(/\s+/);
         const titleWords = words.slice(0, 4).join(' ');
-        title = titleWords + (words.length > 4 ? "..." : "");
+        title = titleWords + (words.length > 0 ? "..." : "");
         if (title.trim().length === 0) {
           title = "Untitled Chat";
         }
@@ -83,29 +86,34 @@ export function useBrainstormingState(
         
         // If there's an initial message, save it in the database immediately
         if (initialMessage && initialMessage.trim()) {
-          // Store the initial message in brainstorming_chat_messages
-          await supabase
-            .from('brainstorming_chat_messages')
-            .insert({
-              chat_id: newChat.id,
-              role: 'user',
-              content: initialMessage.trim()
-            });
-          
-          // Get AI response for the initial message
-          const aiResponse = await getInitialAIResponse(initialMessage);
-          
-          // Store the AI response in the database
-          await supabase
-            .from('brainstorming_chat_messages')
-            .insert({
-              chat_id: newChat.id,
-              role: 'assistant',
-              content: aiResponse
-            });
-          
-          // We also set it in state to ensure it appears in the UI immediately
-          setInitialChatMessage(initialMessage);
+          try {
+            // Store the initial message in brainstorming_chat_messages
+            await supabase
+              .from('brainstorming_chat_messages')
+              .insert({
+                chat_id: newChat.id,
+                role: 'user',
+                content: initialMessage.trim()
+              });
+            
+            // Get AI response for the initial message
+            const aiResponse = await getInitialAIResponse(initialMessage);
+            
+            // Store the AI response in the database
+            await supabase
+              .from('brainstorming_chat_messages')
+              .insert({
+                chat_id: newChat.id,
+                role: 'assistant',
+                content: aiResponse
+              });
+            
+            // We also set it in state to ensure it appears in the UI immediately
+            setInitialChatMessage(initialMessage);
+          } catch (error) {
+            console.error('Error saving initial message:', error);
+            // Continue navigation even if storing message fails
+          }
         }
         
         // Navigate to the chat page
@@ -140,7 +148,7 @@ export function useBrainstormingState(
       // Extract first 4 words for the title
       const words = message.trim().split(/\s+/);
       const titleWords = words.slice(0, 4).join(' ');
-      const title = titleWords + (words.length > 4 ? "..." : "");
+      const title = titleWords + (words.length > 0 ? "..." : "");
       
       // Create a new chat with the title
       const newChat = await createChat({ title });
@@ -149,29 +157,35 @@ export function useBrainstormingState(
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
 
-        // Store the initial message in brainstorming_chat_messages
-        await supabase
-          .from('brainstorming_chat_messages')
-          .insert({
-            chat_id: newChat.id,
-            role: 'user',
-            content: message.trim()
-          });
+        try {
+          // Store the initial message in brainstorming_chat_messages
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: newChat.id,
+              role: 'user',
+              content: message.trim()
+            });
+          
+          // Get AI response for the initial message
+          const aiResponse = await getInitialAIResponse(message);
+          
+          // Store the AI response in the database
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: newChat.id,
+              role: 'assistant',
+              content: aiResponse
+            });
+          
+          // Store the initial message to be displayed in the chat
+          setInitialChatMessage(message);
+        } catch (error) {
+          console.error('Error handling initial message:', error);
+          // Continue navigation even if storing message fails
+        }
         
-        // Get AI response for the initial message
-        const aiResponse = await getInitialAIResponse(message);
-        
-        // Store the AI response in the database
-        await supabase
-          .from('brainstorming_chat_messages')
-          .insert({
-            chat_id: newChat.id,
-            role: 'assistant',
-            content: aiResponse
-          });
-        
-        // Store the initial message to be displayed in the chat
-        setInitialChatMessage(message);
         setNewChatInput('');
         
         // Force navigation to the new chat page
@@ -206,12 +220,22 @@ export function useBrainstormingState(
   };
 
   const handleSelectChat = (chat: BrainstormingChat) => {
+    if (chat.id === selectedChat) return; // Don't reload if it's the same chat
+    
+    setIsLoading(true);
     console.log(`Selecting chat: ${chat.id}`);
+    
     // Navigate to the chat page instead of just setting state
     navigate(`/brainstorming/${chat.id}`);
     setSelectedChat(chat.id);
+    
     // Clear any initial message when explicitly selecting a chat
     setInitialChatMessage(undefined);
+    
+    // Set loading to false after a short delay to allow for navigation
+    setTimeout(() => {
+      setIsLoading(false);
+    }, 300);
   };
 
   return {
@@ -238,6 +262,8 @@ export function useBrainstormingState(
     setInitialChatMessage,
     isCreating,
     setIsCreating,
+    isLoading,
+    setIsLoading,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,

@@ -1,9 +1,10 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { toast } from '@/hooks/use-toast';
 
 // Define the structure of a chat message
-interface ChatMessage {
+export interface ChatMessage {
   id?: string;
   role: 'user' | 'assistant' | 'system';
   content: string;
@@ -30,6 +31,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   // Get AI response from our edge function
   const getAIResponse = async (userMessage: string): Promise<string> => {
     try {
+      setIsLoading(true);
+      
       // Collect all previous messages to provide context
       const contextMessages = messages.map(msg => ({
         role: msg.role,
@@ -46,13 +49,25 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       
       if (error) {
         console.error('Error calling AI assistant:', error);
+        toast({
+          title: 'Error',
+          description: 'Failed to get AI response. Please try again.',
+          variant: 'destructive',
+        });
         return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
       }
       
       return data.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to get AI response. Please try again.',
+        variant: 'destructive',
+      });
       return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+    } finally {
+      setIsLoading(false);
     }
   };
   
@@ -95,17 +110,33 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
             const assistantMsg = { role: 'assistant' as const, content: aiResponse, timestamp: new Date().toISOString() };
             setMessages(prev => [...prev, assistantMsg]);
             
-            // Save AI response to database
-            await supabase
-              .from('brainstorming_chat_messages')
-              .insert({
-                chat_id: chatId,
-                role: 'assistant',
-                content: aiResponse
-              });
+            try {
+              // Save both messages to database
+              await supabase
+                .from('brainstorming_chat_messages')
+                .insert([
+                  {
+                    chat_id: chatId,
+                    role: 'user',
+                    content: initialMessage
+                  },
+                  {
+                    chat_id: chatId,
+                    role: 'assistant',
+                    content: aiResponse
+                  }
+                ]);
+            } catch (error) {
+              console.error('Error saving messages to database:', error);
+            }
           }
         } catch (error) {
           console.error('Error loading messages:', error);
+          toast({
+            title: 'Error',
+            description: 'Failed to load chat messages. Please try again.',
+            variant: 'destructive',
+          });
         } finally {
           setIsLoading(false);
         }
@@ -141,13 +172,18 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
     try {
       // Save message to database if chatId is provided
       if (chatId) {
-        await supabase
-          .from('brainstorming_chat_messages')
-          .insert({
-            chat_id: chatId,
-            role: 'user',
-            content
-          });
+        try {
+          await supabase
+            .from('brainstorming_chat_messages')
+            .insert({
+              chat_id: chatId,
+              role: 'user',
+              content
+            });
+        } catch (error) {
+          console.error('Error saving user message to database:', error);
+          // Continue anyway to get AI response
+        }
       }
       
       // Generate AI response
@@ -157,6 +193,11 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       addAssistantMessage(aiResponse);
     } catch (error) {
       console.error('Error adding message:', error);
+      toast({
+        title: 'Error',
+        description: 'Failed to process your message. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setIsLoading(false);
     }

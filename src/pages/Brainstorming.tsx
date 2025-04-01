@@ -11,6 +11,7 @@ import { useBrainstormingState } from '@/hooks/useBrainstormingState';
 import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import MainSidebar from '@/components/dashboard/MainSidebar';
+import LoadingSpinner from '@/components/shared/LoadingSpinner';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -23,9 +24,9 @@ const Brainstorming = () => {
     createChat, 
     deleteChat, 
     updateChat,
-    moveToProject,
-    isDeleting 
+    moveToProject
   } = useBrainstormingChats();
+  
   const { 
     projects, 
     isLoading: isProjectsLoading,
@@ -63,6 +64,7 @@ const Brainstorming = () => {
     setNewChatInput,
     initialChatMessage,
     isCreating,
+    isLoading,
     handleCreateChat,
     handleSendNewMessage,
     toggleProjectExpanded,
@@ -132,26 +134,23 @@ const Brainstorming = () => {
 
   const confirmDeleteChat = async () => {
     if (chatToDelete) {
-      if (selectedChat === chatToDelete) {
-        setSelectedChat(null);
-      }
       try {
+        // If we're deleting the currently selected chat, clear the selection
+        if (selectedChat === chatToDelete) {
+          setSelectedChat(null);
+        }
+        
         await deleteChat(chatToDelete);
         setChatToDelete(null);
       } catch (error) {
         console.error('Error deleting chat:', error);
       }
-      return null;
     }
-    return null;
   };
 
   const handleMoveChat = (chatId: string, projectId: string | null) => {
     moveToProject({ chatId, projectId });
   };
-
-  // Find selected chat
-  const currentChat = chats.find(chat => chat.id === selectedChat);
 
   // Show loading state while checking authentication
   if (authChecking) {
