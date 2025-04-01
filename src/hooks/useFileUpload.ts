@@ -50,15 +50,26 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Perform a basic file size check
-      if (files[0].size > 100 * 1024 * 1024) {
+      // Perform stricter file size check based on actual usage limits
+      if (files[0].size > 40 * 1024 * 1024) { // 40 MB maximum
         toast({
           variant: "destructive",
           title: "File too large",
-          description: "Maximum file size is 100MB",
+          description: "Maximum file size is 40MB. For longer recordings, please split them into smaller segments.",
         });
         return;
       }
+      
+      // Check file duration estimate (rough estimate based on size)
+      const estimatedMinutes = files[0].size / (1024 * 1024) * 0.75; // ~0.75 minutes per MB for typical audio
+      if (estimatedMinutes > 15) {
+        toast({
+          variant: "destructive",
+          title: "File likely too long",
+          description: "File size suggests it may be longer than 15 minutes. Very long recordings might time out during processing.",
+        });
+      }
+      
       setSelectedFile(files[0]);
     }
   };
@@ -120,10 +131,11 @@ export const useFileUpload = (
       setProcessingStatus("Preparing file for conversion...");
       setConversionProgress(5);
       
-      // Using simulated progress updates since we don't have real-time progress from CloudConvert
+      // Using simulated progress updates with throttling for larger files
+      const progressStep = selectedFile.size > 20 * 1024 * 1024 ? 0.5 : 1;
       const progressUpdater = setInterval(() => {
         setConversionProgress(prev => {
-          const newProgress = prev + 1;
+          const newProgress = prev + progressStep;
           if (newProgress >= 90) {
             clearInterval(progressUpdater);
             return 90;
@@ -149,6 +161,11 @@ export const useFileUpload = (
       setConversionProgress(95);
       
       try {
+        // Check converted file size
+        if (processResult.convertedFile.size > 20 * 1024 * 1024) {
+          throw new Error('The converted audio file is too large for transcription (max 20MB). Try a shorter recording.');
+        }
+        
         const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
           processResult.convertedFile, 
           profile
@@ -168,19 +185,20 @@ export const useFileUpload = (
         onClose();
         // Reload the notes list
         location.reload();
-      } catch (transcriptionError) {
+      } catch (transcriptionError: any) {
         console.error('Error in transcription or note creation step:', transcriptionError);
         
         // Provide more specific error messages based on the error
-        if (transcriptionError.message.includes('413')) {
-          throw new Error('The file is too large for transcription. Please try a shorter audio file.');
-        } else if (transcriptionError.message.includes('timeout')) {
-          throw new Error('The transcription process timed out. Please try a shorter audio file.');
+        if (transcriptionError.message?.includes('413') || transcriptionError.message?.includes('too large')) {
+          throw new Error('The file is too large for transcription. Please try a shorter audio file (under 4 minutes).');
+        } else if (transcriptionError.message?.includes('timeout')) {
+          throw new Error('The transcription process timed out. Please try a shorter audio file or break your recording into smaller segments.');
+        } else if (transcriptionError.message?.includes('Failed to fetch') || transcriptionError.message?.includes('network')) {
+          throw new Error('Network connection error during transcription. Please check your internet connection and try again.');
         } else {
           throw transcriptionError;
         }
       }
-      
     } catch (error: any) {
       console.error('Error processing file:', error);
       setErrorDetails(error.message || "An unknown error occurred");

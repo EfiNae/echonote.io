@@ -1,7 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
-import { processAudioInChunks } from '@/utils/audioProcessing';
 
 /**
  * Handles file transcription by sending audio data to the transcription service
@@ -42,12 +41,13 @@ export const handleFileTranscription = async (
     // Call the transcription service with the base64 audio data
     console.log('Sending audio to transcribe-audio function...');
     
-    // Add a timeout and max payload size check
-    if (audioBase64.length > 25 * 1024 * 1024) {
-      throw new Error('Audio file is too large. Maximum size is 25MB after conversion.');
+    // Check file size before sending - strict maximum for Edge Function payload
+    if (audioBase64.length > 5.5 * 1024 * 1024) { // ~5.5MB base64 data
+      throw new Error('Audio file is too large for direct processing. Please try a shorter audio file (under 4 minutes).');
     }
 
-    const { data, error } = await supabase.functions.invoke('transcribe-audio', {
+    // Set up a timeout for the function call
+    const functionCallPromise = supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: audioBase64,
         fileType: 'audio/mpeg', // Always use MP3 format for transcription
@@ -55,6 +55,14 @@ export const handleFileTranscription = async (
         userContext: profile?.user_context || ''
       }
     });
+    
+    // Create a timeout promise
+    const timeoutPromise = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('Transcription request timed out. Please try a shorter audio file.')), 60000); // 60 seconds timeout
+    });
+    
+    // Race the function call against the timeout
+    const { data, error } = await Promise.race([functionCallPromise, timeoutPromise]) as any;
 
     console.log('Received response from transcribe-audio function', {
       hasError: !!error,
@@ -64,6 +72,9 @@ export const handleFileTranscription = async (
 
     if (error) {
       console.error('Error from transcribe-audio function:', error);
+      if (error.message && error.message.includes('413')) {
+        throw new Error('The file is too large for the transcription service. Please try a shorter audio file.');
+      }
       throw error;
     }
 
