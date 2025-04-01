@@ -44,26 +44,31 @@ export function useBrainstormingState(
   const handleCreateChat = async (initialMessage?: string) => {
     setIsCreating(true);
     try {
-      const title = initialMessage 
-        ? initialMessage.substring(0, 30) + (initialMessage.length > 30 ? "..." : "")
-        : "New Brainstorm";
+      // Generate title from the initial message if provided
+      let title = "New Brainstorm";
+      if (initialMessage) {
+        // Extract first 4 words for the title
+        const words = initialMessage.split(' ');
+        const titleWords = words.slice(0, 4).join(' ');
+        title = titleWords + (words.length > 4 ? "..." : "");
+      }
         
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id}, navigating...`);
         
-        // Instead of just setting the selected chat, navigate to the chat page
+        // Set the initial message for the chat if provided
+        if (initialMessage) {
+          setInitialChatMessage(initialMessage);
+        }
+        
+        // Navigate to the chat page
         navigate(`/brainstorming/${newChat.id}`);
         
         // We still set these values for state consistency
         setSelectedChat(newChat.id);
         setNewChatInput('');
-        
-        // Set the initial message for the chat if provided
-        if (initialMessage) {
-          setInitialChatMessage(initialMessage);
-        }
         
         return newChat;
       }
@@ -87,10 +92,12 @@ export function useBrainstormingState(
     try {
       setIsCreating(true);
       
-      // Create a new chat with the message as the title
-      const newChat = await createChat({ 
-        title: message.substring(0, 30) + (message.length > 30 ? "..." : "")
-      });
+      // Extract first 4 words for the title
+      const words = message.split(' ');
+      const title = words.slice(0, 4).join(' ') + (words.length > 4 ? "..." : "");
+      
+      // Create a new chat with the title
+      const newChat = await createChat({ title });
       
       // Set this chat as selected and navigate
       if (newChat && newChat.id) {

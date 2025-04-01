@@ -24,6 +24,7 @@ interface UseChatMessagesProps {
 export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   
   // Load existing messages if chatId is provided
   useEffect(() => {
@@ -49,7 +50,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
               content: msg.content,
               timestamp: msg.created_at
             })));
-          } else if (initialMessage) {
+            setInitialMessageProcessed(true);
+          } else if (initialMessage && !initialMessageProcessed) {
             // If we have an initial message but no messages in the database,
             // add it as the first user message and respond with an assistant message
             const userMsg = { role: 'user' as const, content: initialMessage };
@@ -68,6 +70,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
             setTimeout(() => {
               addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
             }, 1000);
+            
+            setInitialMessageProcessed(true);
           }
         } catch (error) {
           console.error('Error loading messages:', error);
@@ -77,7 +81,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       };
       
       loadMessages();
-    } else if (initialMessage) {
+    } else if (initialMessage && !initialMessageProcessed) {
       // If no chatId but we have an initial message, just add it to the local state
       setMessages([{ role: 'user', content: initialMessage }]);
       
@@ -85,8 +89,10 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       setTimeout(() => {
         addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
       }, 1000);
+      
+      setInitialMessageProcessed(true);
     }
-  }, [chatId, initialMessage]);
+  }, [chatId, initialMessage, initialMessageProcessed]);
 
   const addMessage = async (content: string): Promise<void> => {
     if (!content.trim()) return;

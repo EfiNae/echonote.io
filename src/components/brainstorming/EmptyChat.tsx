@@ -73,7 +73,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 
   return (
     <div className="flex flex-col h-full">
-      <div className={`flex-1 flex flex-col justify-center items-center px-4 ${isDarkMode ? 'bg-[#1e1e1e]' : 'bg-gray-50'}`}>
+      <div className={`flex-1 flex flex-col justify-center items-center px-4 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
         <div className="w-full max-w-xl text-center mb-8">
           <h1 className="text-3xl font-bold mb-2">What can I help with?</h1>
           <p className={`${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
@@ -82,7 +82,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
         </div>
       </div>
       
-      <div className={`p-4 border-t ${isDarkMode ? 'bg-[#1a1a1a] border-gray-800' : 'bg-white border-gray-200'}`}>
+      <div className={`p-4 border-t ${isDarkMode ? 'bg-[#171E2E] border-gray-800' : 'bg-white border-gray-200'}`}>
         <div className="max-w-4xl mx-auto">
           <div className="relative rounded-lg border shadow-sm bg-transparent">
             <Textarea
@@ -93,7 +93,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
               placeholder="Type a message..."
               className={`min-h-[52px] max-h-[200px] py-3 px-4 w-full rounded-lg resize-none ${
                 isDarkMode 
-                  ? 'bg-[#2b2b2b] border-gray-700 text-gray-200 focus-visible:ring-gray-600' 
+                  ? 'bg-[#242C3D] border-gray-700 text-gray-200 focus-visible:ring-gray-600' 
                   : 'bg-gray-100 border-gray-200 text-gray-900 focus-visible:ring-gray-300'
               }`}
               rows={1}
