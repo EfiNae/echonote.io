@@ -1,214 +1,187 @@
+// deno-lint-ignore-file no-explicit-any
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { corsHeaders } from '../_shared/cors.ts'
+import { createClient } from '@supabase/supabase-js'
 
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import "https://deno.land/x/xhr@0.1.0/mod.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+const apiKey = Deno.env.get('SUPABASE_ANON_KEY')
+const supabaseUrl = Deno.env.get('SUPABASE_URL')
 
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+const supabase = createClient(supabaseUrl!, apiKey!)
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-// Enhanced language detection
-function detectLanguage(text) {
-  // If there's no text, default to English
-  if (!text || text.trim().length === 0) {
-    return "english";
-  }
-  
-  // Hebrew detection - check for Hebrew Unicode range
-  const hebrewPattern = /[\u0590-\u05FF]/;
-  if (hebrewPattern.test(text)) {
-    console.log("Detected Hebrew language");
-    return "hebrew";
-  }
-  
-  // Arabic detection
-  const arabicPattern = /[\u0600-\u06FF]/;
-  if (arabicPattern.test(text)) {
-    console.log("Detected Arabic language");
-    return "arabic";
-  }
-  
-  // Default to English
-  console.log("Defaulting to English language");
-  return "english";
-}
-
-// Improved note context formatting
-function formatNoteContext(noteContext) {
-  if (!noteContext || noteContext.trim().length === 0) {
-    return null;
-  }
-  
-  // Create a more detailed and explicit context message for the AI
-  const formattedContext = `
-  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:
-  ===================================================
-  ${noteContext}
-  ===================================================
-  
-  INSTRUCTIONS:
-  1. You MUST incorporate the information from these notes in your responses
-  2. You MUST reference this context when answering questions about the attached notes
-  3. If asked about these notes, explain what you understand from them based on the content above
-  4. Do NOT say you cannot see or access the notes - you have their content above
-  5. You can see the notes attached to this conversation, use their content to provide relevant answers
-  6. If the user mentions specific notes by title, you can refer to them using the titles provided above
-  `;
-  
-  console.log("Formatted note context (first 100 chars):", formattedContext.substring(0, 100) + "...");
-  return formattedContext;
-}
-
-serve(async (req) => {
-  // Handle CORS preflight requests
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
+// Add this function to format the notes for better context
+const formatNotesContext = async (noteIds: string[]): Promise<string> => {
+  if (!noteIds || noteIds.length === 0) {
+    return '';
   }
 
   try {
-    const { messages, chatId, noteIds } = await req.json();
-    
-    if (!messages || !Array.isArray(messages)) {
-      return new Response(
-        JSON.stringify({ error: "Messages array is required" }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    const { data: notes, error } = await supabase
+      .from('notes')
+      .select('title, content, summary')
+      .in('id', noteIds);
+
+    if (error) {
+      console.error('Error fetching notes for context:', error);
+      return '';
     }
 
-    console.log("Received request with chatId:", chatId);
-    console.log("Received noteIds:", noteIds);
+    if (!notes || notes.length === 0) {
+      return '';
+    }
+
+    // Format notes for better context
+    let formattedNotes = '  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:\n';
+    formattedNotes += '  =========================================\n\n';
+
+    notes.forEach((note, index) => {
+      formattedNotes += `  NOTE ${index + 1} - Title: "${note.title}"\n\n`;
+      formattedNotes += `  Content:\n${note.summary || note.content || "No content"}\n\n`;
+    });
+
+    formattedNotes += '  =========================================\n';
     
-    // Fetch attached notes from database
-    let noteContext = "";
+    console.log(`Note context included (first 100 chars): ${formattedNotes.substring(0, 100)}...`);
+    return formattedNotes;
+  } catch (error) {
+    console.error('Error formatting notes context:', error);
+    return '';
+  }
+};
+
+Deno.serve(async (req) => {
+  // Handle CORS pre-flight request
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const requestBody = await req.json()
+
+    console.log('requestBody', requestBody)
+
+    // Extract data from the request body
+    const { messages } = requestBody
+
+    if (!messages) {
+      return new Response(JSON.stringify({ error: 'Missing messages in the request body' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Get openAI key from request header
+    const openaiKey = req.headers.get('Authorization')?.replace('Bearer ', '')
+
+    if (!openaiKey) {
+      return new Response(JSON.stringify({ error: 'Missing OpenAI key in the request header' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    }
+
+    // Get noteIds from request body
+    const noteIds = requestBody.noteIds || [];
     
-    if (noteIds && noteIds.length > 0) {
-      console.log(`Fetching ${noteIds.length} notes content from database...`);
+    // Fetch the chat to get additional note IDs if available
+    if (requestBody.chatId) {
+      console.log(`Received request with chatId: ${requestBody.chatId}`);
       
-      const { data: notesData, error: notesError } = await supabase
-        .from('notes')
-        .select('title, content, summary')
-        .in('id', noteIds);
+      // Try to get note IDs from the chat_attached_notes table using the RPC function
+      const { data: attachedNotes, error: attachedNotesError } = await supabase.rpc('get_chat_attached_notes', {
+        p_chat_id: requestBody.chatId
+      });
       
-      if (notesError) {
-        console.error("Error fetching notes:", notesError);
-      } else if (notesData && notesData.length > 0) {
-        noteContext = notesData.map((note, i) => {
-          const noteContent = note.summary || note.content || "No content available";
-          return `NOTE ${i+1} - Title: "${note.title}"\n\nContent:\n${noteContent}\n\n`;
-        }).join("---\n\n");
-        
-        console.log(`Successfully fetched ${notesData.length} notes. Sample content:`, 
-          noteContext.substring(0, 100) + (noteContext.length > 100 ? "..." : ""));
+      if (!attachedNotesError && attachedNotes && attachedNotes.length > 0) {
+        const attachedNoteIds = attachedNotes.map(item => item.note_id);
+        noteIds.push(...attachedNoteIds);
+        console.log(`Received noteIds: ${JSON.stringify([...new Set(noteIds)])}`);
       } else {
-        console.log("No notes found for the provided IDs");
-      }
-    }
-
-    // Fetch the brainstorming system prompt from the database
-    const { data: promptData, error: promptError } = await supabase
-      .from('system_prompts')
-      .select('content')
-      .eq('id', 'brainstorming')
-      .single();
-
-    if (promptError) {
-      console.error("Error fetching system prompt:", promptError);
-      // Fall back to default prompt if we can't fetch from database
-      var systemPromptContent = "You are an AI brainstorming assistant that helps users develop and refine ideas. Be supportive, ask clarifying questions, and suggest related concepts. Keep responses concise and focused on helping the user expand their thinking.";
-    } else {
-      var systemPromptContent = promptData.content;
-      console.log("Using system prompt from database:", systemPromptContent.substring(0, 100) + "...");
-    }
-
-    // Detect user language from the most recent user message
-    let userLanguage = "english";
-    const userMessages = messages.filter(msg => msg.role === "user");
-    if (userMessages.length > 0) {
-      const lastUserMessage = userMessages[userMessages.length - 1].content;
-      userLanguage = detectLanguage(lastUserMessage);
-      console.log("User language detected:", userLanguage);
-    }
-    
-    // Add language instruction to system prompt
-    let languageInstruction = "";
-    if (userLanguage === "hebrew") {
-      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד. תרגם את כל תשובותיך לעברית. אל תאמר שאתה לא יכול לראות את ההערות אם הן צורפו - תוכנן מופיע כטקסט בהוראות המערכת.";
-    } else if (userLanguage === "arabic") {
-      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط. ترجم جميع إجاباتك إلى العربية. لا تقل أنك لا تستطيع رؤية الملاحظات إذا تم إرفاقها - محتواها يظهر كنص في تعليمات النظام.";
-    }
-    
-    // Prepare system message with language instruction if needed
-    const systemMessage = {
-      role: "system",
-      content: systemPromptContent + (languageInstruction ? "\n\n" + languageInstruction : "")
-    };
-
-    // Start building API messages with system message
-    const apiMessages = [systemMessage];
-    
-    // Add formatted note context if provided - make this a priority system message
-    if (noteContext) {
-      const formattedNoteContext = formatNoteContext(noteContext);
-      if (formattedNoteContext) {
-        apiMessages.push({
-          role: "system",
-          content: formattedNoteContext
-        });
+        // Fallback to legacy note_ids field
+        const { data: chat, error: chatError } = await supabase
+          .from('brainstorming_chats')
+          .select('note_ids')
+          .eq('id', requestBody.chatId)
+          .single();
         
-        console.log("Added note context to API messages");
+        if (!chatError && chat && chat.note_ids && chat.note_ids.length > 0) {
+          noteIds.push(...chat.note_ids);
+          console.log(`Received noteIds from legacy field: ${JSON.stringify([...new Set(noteIds)])}`);
+        }
       }
     }
     
-    // Add user messages last to preserve conversation flow
-    apiMessages.push(...messages);
-
-    console.log("Calling OpenAI with messages count:", apiMessages.length);
-    console.log("Language setting:", userLanguage);
-    if (noteContext) {
-      console.log("Note context included (first 100 chars):", noteContext.substring(0, 100) + "...");
+    // Remove duplicates
+    const uniqueNoteIds = [...new Set(noteIds)];
+    
+    // Format and fetch notes content
+    let noteContext = '';
+    if (uniqueNoteIds.length > 0) {
+      console.log(`Fetching ${uniqueNoteIds.length} notes content from database...`);
+      noteContext = await formatNotesContext(uniqueNoteIds);
     }
 
+    // Include the system prompt
+    const systemPrompt = {
+      role: 'system',
+      content: `You are an assistant helping brainstorm ideas. Focus on answering the user's questions and providing helpful and creative insights. Be concise and to the point.`,
+    }
+
+    // Add note context to the messages if available
+    if (noteContext) {
+      console.log('Added note context to API messages');
+      const systemMessage = messages.find(msg => msg.role === 'system');
+      if (systemMessage) {
+        systemMessage.content += `\n${noteContext}`;
+      } else {
+        messages.unshift({
+          role: 'system',
+          content: noteContext
+        });
+      }
+    }
+
+    // Add the system prompt to the beginning of the messages array
+    messages.unshift(systemPrompt)
+
+    // Call the OpenAI API
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
         'Content-Type': 'application/json',
+        Authorization: `Bearer ${openaiKey}`,
       },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
-        messages: apiMessages,
-        temperature: 0.7,
-        max_tokens: 600
+        model: 'gpt-3.5-turbo',
+        messages,
+        stream: false,
       }),
-    });
+    })
 
     if (!response.ok) {
-      const errorData = await response.text();
-      console.error("OpenAI API error:", errorData);
-      throw new Error(`OpenAI API error: ${response.status} ${errorData}`);
+      console.error('OpenAI API error:', response.status, response.statusText)
+      const errorDetails = await response.text()
+      console.error('OpenAI API error details:', errorDetails)
+      return new Response(JSON.stringify({ error: 'Failed to call OpenAI API', details: errorDetails }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json' },
+      })
     }
 
-    const data = await response.json();
-    const assistantResponse = data.choices[0].message.content;
+    const responseData = await response.json()
 
-    console.log("Received response from OpenAI (first 100 chars):", assistantResponse.substring(0, 100) + "...");
+    // Extract the completion text from the OpenAI response
+    const completionText = responseData.choices[0].message.content
 
-    return new Response(
-      JSON.stringify({ response: assistantResponse }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    // Return the completion text
+    return new Response(JSON.stringify({ output: completionText }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
   } catch (error) {
-    console.error("Error:", error.message);
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    console.error('Function error:', error)
+    return new Response(JSON.stringify({ error: error.message }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    })
   }
-});
+})

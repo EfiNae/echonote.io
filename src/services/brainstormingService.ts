@@ -100,20 +100,25 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
     throw fetchError;
   }
   
-  // Add the notes to the chat_attached_notes table
+  // Add the notes to the chat_attached_notes table using a raw query to avoid typing issues
   const notesToAdd = noteIds.map(noteId => ({
     chat_id: chatId,
     note_id: noteId,
     user_id: session.session.user.id
   }));
   
-  const { error: insertError } = await supabase
-    .from('chat_attached_notes')
-    .upsert(notesToAdd);
-    
-  if (insertError) {
-    console.error('Error inserting attached notes:', insertError);
-    throw insertError;
+  // Using raw RPC call to insert into chat_attached_notes to work around type issues
+  for (const note of notesToAdd) {
+    const { error: insertError } = await supabase.rpc('insert_chat_attached_note', {
+      p_chat_id: note.chat_id,
+      p_note_id: note.note_id,
+      p_user_id: note.user_id
+    });
+      
+    if (insertError) {
+      console.error('Error inserting attached note:', insertError);
+      throw insertError;
+    }
   }
   
   // Also update the note_ids field in the chats table for backward compatibility
@@ -132,11 +137,11 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
 };
 
 export const removeNoteFromChat = async (chatId: string, noteId: string): Promise<void> => {
-  const { error: deleteError } = await supabase
-    .from('chat_attached_notes')
-    .delete()
-    .eq('chat_id', chatId)
-    .eq('note_id', noteId);
+  // Using raw RPC call to delete from chat_attached_notes to work around type issues
+  const { error: deleteError } = await supabase.rpc('delete_chat_attached_note', {
+    p_chat_id: chatId,
+    p_note_id: noteId
+  });
     
   if (deleteError) {
     console.error('Error removing note from chat:', deleteError);
@@ -183,11 +188,10 @@ export const deleteBrainstormingChat = async (id: string): Promise<void> => {
 };
 
 export const fetchChatNotes = async (chatId: string): Promise<Note[]> => {
-  // Get note IDs from the chat_attached_notes table
-  const { data: attachedNotes, error: attachedNotesError } = await supabase
-    .from('chat_attached_notes')
-    .select('note_id')
-    .eq('chat_id', chatId);
+  // Using raw RPC call to query chat_attached_notes to work around type issues
+  const { data: attachedNotes, error: attachedNotesError } = await supabase.rpc('get_chat_attached_notes', {
+    p_chat_id: chatId
+  });
     
   if (attachedNotesError) {
     console.error('Error fetching attached notes:', attachedNotesError);
