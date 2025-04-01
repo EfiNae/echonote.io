@@ -21,6 +21,7 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
   }
 
   try {
+    // Direct query to the notes table to get the full content
     const { data: notes, error } = await supabase
       .from('notes')
       .select('title, content, summary')
