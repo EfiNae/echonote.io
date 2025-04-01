@@ -12,13 +12,7 @@ import { processAudioInChunks } from '@/utils/audioProcessing';
 export const handleFileTranscription = async (
   audioFile: File,
   profile: UserProfile
-): Promise<{
-  transcription: string;
-  summary: string;
-  title: string;
-  language: string;
-  isRTL: boolean;
-}> {
+) => {
   try {
     console.log('Converting audio blob to base64...', {
       audioSize: `${(audioFile.size / 1024 / 1024).toFixed(2)}MB`,
