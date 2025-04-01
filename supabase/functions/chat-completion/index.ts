@@ -10,8 +10,6 @@ const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
 // Create a Supabase client with the service role key to bypass RLS
 const adminClient = createClient(supabaseUrl!, serviceRoleKey!)
-// Regular client for other operations
-const supabase = createClient(supabaseUrl!, apiKey!)
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -62,8 +60,8 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
 // Function to safely get attached notes from either the new table or legacy field
 const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
   try {
-    // First try the chat_attached_notes table using direct query
-    const { data: attachedNotes, error: attachedNotesError } = await supabase
+    // First try the chat_attached_notes table using the admin client to bypass RLS
+    const { data: attachedNotes, error: attachedNotesError } = await adminClient
       .from('chat_attached_notes')
       .select('note_id')
       .eq('chat_id', chatId);
@@ -75,7 +73,7 @@ const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
     
     // Fallback to legacy note_ids field
     console.log('Falling back to legacy note_ids field');
-    const { data: chat, error: chatError } = await supabase
+    const { data: chat, error: chatError } = await adminClient
       .from('brainstorming_chats')
       .select('note_ids')
       .eq('id', chatId)
@@ -155,18 +153,10 @@ serve(async (req) => {
       content: `You are an assistant helping brainstorm ideas. Focus on answering the user's questions and providing helpful and creative insights. Be concise and to the point.`,
     }
 
-    // Add note context to the messages if available
+    // Add note context to the system prompt if available
     if (noteContext) {
       console.log('Added note context to API messages');
-      const systemMessage = messages.find(msg => msg.role === 'system');
-      if (systemMessage) {
-        systemMessage.content += `\n${noteContext}`;
-      } else {
-        messages.unshift({
-          role: 'system',
-          content: noteContext
-        });
-      }
+      systemPrompt.content += `\n${noteContext}`;
     }
 
     // Add the system prompt to the beginning of the messages array
