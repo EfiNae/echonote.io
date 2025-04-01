@@ -105,6 +105,14 @@ export const useBrainstormingChats = () => {
       });
       console.error('Error moving chat:', error);
     },
+    // Add retry and timeout options
+    retry: 1,
+    meta: {
+      onSettled: () => {
+        // Make sure UI is responsive even if something fails
+        queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+      }
+    }
   });
 
   const deleteChatMutation = useMutation({
@@ -130,6 +138,8 @@ export const useBrainstormingChats = () => {
         variant: 'destructive',
       });
       console.error('Error deleting chat:', error);
+      // Ensure UI responsiveness by invalidating even on error
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
     },
   });
 
@@ -149,6 +159,8 @@ export const useBrainstormingChats = () => {
         variant: 'destructive',
       });
       console.error('Error attaching notes:', error);
+      // Ensure UI returns to responsive state
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
     },
   });
 
@@ -166,11 +178,19 @@ export const useBrainstormingChats = () => {
         variant: 'destructive',
       });
       console.error('Error removing note:', error);
+      // Ensure UI returns to responsive state
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
     },
   });
 
   const fetchNotesForChat = async (chatId: string): Promise<Note[]> => {
-    return await fetchChatNotes(chatId);
+    try {
+      return await fetchChatNotes(chatId);
+    } catch (error) {
+      console.error('Error fetching notes for chat:', error);
+      // Return empty array instead of throwing to prevent UI from breaking
+      return [];
+    }
   };
 
   return {

@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { BrainstormingProject } from './projectService';
@@ -79,7 +78,35 @@ export const updateBrainstormingChat = async (id: string, updates: Partial<Omit<
 };
 
 export const moveToProject = async (chatId: string, projectId: string | null): Promise<BrainstormingChat> => {
-  return await updateBrainstormingChat(chatId, { project_id: projectId });
+  try {
+    // Add timeout to prevent hanging operations
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+    
+    const { data, error } = await supabase
+      .from('brainstorming_chats')
+      .update({ project_id: projectId })
+      .eq('id', chatId)
+      .select()
+      .single()
+      .abortSignal(controller.signal);
+    
+    clearTimeout(timeoutId);
+    
+    if (error) {
+      console.error('Error moving chat to project:', error);
+      throw error;
+    }
+    
+    return data as BrainstormingChat;
+  } catch (error) {
+    console.error('Error in moveToProject:', error);
+    // If it's a timeout error, provide a clearer message
+    if (error.name === 'AbortError') {
+      throw new Error('Operation timed out. Please try again.');
+    }
+    throw error;
+  }
 };
 
 export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId: string, noteIds: string[] }): Promise<void> => {

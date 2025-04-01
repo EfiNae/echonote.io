@@ -1,5 +1,5 @@
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 
 interface Message {
@@ -14,19 +14,51 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
+  // Track if user is manually scrolling
+  const [userIsScrolling, setUserIsScrolling] = useState(false);
+  // Track the last messages count to know when new messages arrive
+  const [lastMessagesCount, setLastMessagesCount] = useState(0);
+
+  // Scroll to bottom only on new messages or initial load
+  useEffect(() => {
+    // If this is the first load or there are new messages and user isn't manually scrolling
+    if (messages.length > lastMessagesCount && !userIsScrolling) {
+      scrollToBottom();
+    }
+    
+    // Update the last messages count
+    setLastMessagesCount(messages.length);
+  }, [messages, lastMessagesCount, userIsScrolling]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+  // Handle scroll events to detect user scrolling
+  const handleScroll = () => {
+    if (scrollAreaRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 50;
+      
+      // If user scrolls away from bottom, mark as scrolling
+      if (!isNearBottom) {
+        setUserIsScrolling(true);
+      } else {
+        // If user scrolls back to bottom, they're not manually viewing history anymore
+        setUserIsScrolling(false);
+      }
+    }
+  };
 
   return (
-    <div className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
+    <div 
+      ref={scrollAreaRef}
+      className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}
+      onScroll={handleScroll}
+    >
       <div className="max-w-4xl mx-auto">
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
