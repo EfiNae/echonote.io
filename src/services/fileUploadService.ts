@@ -43,10 +43,10 @@ export const handleFileTranscription = async (
     
     // Check file size before sending - strict maximum for Edge Function payload
     if (audioBase64.length > 5.5 * 1024 * 1024) { // ~5.5MB base64 data
-      throw new Error('Audio file is too large for direct processing. Please try a shorter audio file (under 4 minutes).');
+      throw new Error('Audio file is too large for direct processing. Maximum file size is 5MB.');
     }
 
-    // Set up a timeout for the function call
+    // Set up a timeout for the function call - increased to handle longer files
     const functionCallPromise = supabase.functions.invoke('transcribe-audio', {
       body: {
         audioData: audioBase64,
@@ -56,9 +56,9 @@ export const handleFileTranscription = async (
       }
     });
     
-    // Create a timeout promise
+    // Create a timeout promise - increased to 120 seconds for longer files
     const timeoutPromise = new Promise((_, reject) => {
-      setTimeout(() => reject(new Error('Transcription request timed out. Please try a shorter audio file.')), 60000); // 60 seconds timeout
+      setTimeout(() => reject(new Error('Transcription request timed out. The server is taking too long to process this file.')), 120000); // 120 seconds timeout
     });
     
     // Race the function call against the timeout
@@ -73,7 +73,7 @@ export const handleFileTranscription = async (
     if (error) {
       console.error('Error from transcribe-audio function:', error);
       if (error.message && error.message.includes('413')) {
-        throw new Error('The file is too large for the transcription service. Please try a shorter audio file.');
+        throw new Error('The file is too large for the transcription service. Maximum file size is 5MB.');
       }
       throw error;
     }

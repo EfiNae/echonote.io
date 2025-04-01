@@ -83,4 +83,3 @@ export function isCompleteSummary(summary: string): boolean {
   console.log(`Summary verification: ${bulletPointCount} bullet points, proper ending: ${hasProperEnding}`);
   return bulletPointCount >= 2 && hasProperEnding;
 }
-

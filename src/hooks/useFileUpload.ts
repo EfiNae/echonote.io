@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -50,24 +49,14 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Perform stricter file size check based on actual usage limits
+      // Check file size - focus on actual MB size not estimated duration
       if (files[0].size > 40 * 1024 * 1024) { // 40 MB maximum
         toast({
           variant: "destructive",
           title: "File too large",
-          description: "Maximum file size is 40MB. For longer recordings, please split them into smaller segments.",
+          description: "Maximum file size is 40MB. Please compress your audio or use a smaller file.",
         });
         return;
-      }
-      
-      // Check file duration estimate (rough estimate based on size)
-      const estimatedMinutes = files[0].size / (1024 * 1024) * 0.75; // ~0.75 minutes per MB for typical audio
-      if (estimatedMinutes > 15) {
-        toast({
-          variant: "destructive",
-          title: "File likely too long",
-          description: "File size suggests it may be longer than 15 minutes. Very long recordings might time out during processing.",
-        });
       }
       
       setSelectedFile(files[0]);
@@ -161,9 +150,9 @@ export const useFileUpload = (
       setConversionProgress(95);
       
       try {
-        // Check converted file size
-        if (processResult.convertedFile.size > 20 * 1024 * 1024) {
-          throw new Error('The converted audio file is too large for transcription (max 20MB). Try a shorter recording.');
+        // Check converted file size for transcription limits
+        if (processResult.convertedFile.size > 25 * 1024 * 1024) {
+          throw new Error('The converted audio file is too large for transcription (max 25MB). Try a smaller file or compress your audio.');
         }
         
         const { transcription, summary, title, language, isRTL } = await handleFileTranscription(
@@ -190,9 +179,9 @@ export const useFileUpload = (
         
         // Provide more specific error messages based on the error
         if (transcriptionError.message?.includes('413') || transcriptionError.message?.includes('too large')) {
-          throw new Error('The file is too large for transcription. Please try a shorter audio file (under 4 minutes).');
+          throw new Error('The file is too large for transcription. Maximum size is 25MB after conversion.');
         } else if (transcriptionError.message?.includes('timeout')) {
-          throw new Error('The transcription process timed out. Please try a shorter audio file or break your recording into smaller segments.');
+          throw new Error('The transcription process timed out. This might be due to server load. Please try again later.');
         } else if (transcriptionError.message?.includes('Failed to fetch') || transcriptionError.message?.includes('network')) {
           throw new Error('Network connection error during transcription. Please check your internet connection and try again.');
         } else {

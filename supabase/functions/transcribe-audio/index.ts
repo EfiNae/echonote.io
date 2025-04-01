@@ -48,7 +48,7 @@ serve(async (req) => {
     if (audioData.length * 0.75 > MAX_PAYLOAD_SIZE) { // base64 is ~4/3 the size of binary
       return new Response(
         JSON.stringify({ 
-          error: 'Audio data too large. Please use a shorter audio file.',
+          error: 'Audio data too large. Maximum size is 6MB after base64 encoding.',
           code: 'payload_too_large'
         }),
         { 
