@@ -1,8 +1,13 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL");
+const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -16,7 +21,7 @@ serve(async (req) => {
   }
 
   try {
-    const { messages } = await req.json();
+    const { messages, noteContext } = await req.json();
     
     if (!messages || !Array.isArray(messages)) {
       return new Response(
@@ -25,15 +30,42 @@ serve(async (req) => {
       );
     }
 
-    console.log("Calling OpenAI with messages:", JSON.stringify(messages).substring(0, 100) + "...");
+    // Fetch the brainstorming system prompt from the database
+    const { data: promptData, error: promptError } = await supabase
+      .from('system_prompts')
+      .select('content')
+      .eq('id', 'brainstorming')
+      .single();
+
+    if (promptError) {
+      console.error("Error fetching system prompt:", promptError);
+      // Fall back to default prompt if we can't fetch from database
+      var systemPromptContent = "You are an AI brainstorming assistant that helps users develop and refine ideas. Be supportive, ask clarifying questions, and suggest related concepts. Keep responses concise and focused on helping the user expand their thinking.";
+    } else {
+      var systemPromptContent = promptData.content;
+    }
 
     // Add system message for brainstorming context
     const systemMessage = {
       role: "system",
-      content: "You are an AI brainstorming assistant that helps users develop and refine ideas. Be supportive, ask clarifying questions, and suggest related concepts. Keep responses concise and focused on helping the user expand their thinking."
+      content: systemPromptContent
     };
 
-    const apiMessages = [systemMessage, ...messages];
+    // Add note context as "system" message if provided
+    const apiMessages = [systemMessage];
+    
+    if (noteContext) {
+      // Add note context as a system message (will be hidden from the user)
+      apiMessages.push({
+        role: "system",
+        content: `Additional context from user notes: ${noteContext}`
+      });
+    }
+    
+    // Add user messages last to preserve conversation flow
+    apiMessages.push(...messages);
+
+    console.log("Calling OpenAI with messages:", JSON.stringify(apiMessages).substring(0, 100) + "...");
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',

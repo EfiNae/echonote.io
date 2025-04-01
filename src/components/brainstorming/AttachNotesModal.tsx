@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Note } from '@/types/notes';
-import { Check, FileText } from 'lucide-react';
+import { Check, FileText, AlertTriangle } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 
 interface AttachNotesModalProps {
@@ -41,14 +41,18 @@ export const AttachNotesModal = ({
     setSelectedNoteIds([]);
   }, [isOpen]);
 
+  // Check if maximum notes limit is reached
+  const isMaxLimitReached = existingNoteIds.length >= maxNotes;
+  const remainingSlots = Math.max(0, maxNotes - existingNoteIds.length);
+
   const toggleNoteSelection = (noteId: string) => {
     if (selectedNoteIds.includes(noteId)) {
       setSelectedNoteIds(selectedNoteIds.filter(id => id !== noteId));
     } else {
-      if (selectedNoteIds.length >= maxNotes) {
+      if (selectedNoteIds.length >= remainingSlots) {
         toast({
           title: "Maximum notes reached",
-          description: `You can only select up to ${maxNotes} notes`,
+          description: `You can only attach up to ${maxNotes} notes total`,
           variant: "destructive",
         });
         return;
@@ -62,6 +66,15 @@ export const AttachNotesModal = ({
       toast({
         title: "No notes selected",
         description: "Please select at least one note to attach",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (existingNoteIds.length + selectedNoteIds.length > maxNotes) {
+      toast({
+        title: "Too many notes",
+        description: `You can only attach up to ${maxNotes} notes total`,
         variant: "destructive",
       });
       return;
@@ -84,7 +97,14 @@ export const AttachNotesModal = ({
         <DialogHeader>
           <DialogTitle>Attach Notes</DialogTitle>
           <DialogDescription>
-            Select up to {maxNotes} notes to add context to your brainstorming session.
+            {isMaxLimitReached ? (
+              <div className="flex items-center text-amber-500 gap-2">
+                <AlertTriangle className="h-5 w-5" />
+                <span>Maximum of {maxNotes} notes already attached. Remove some notes before adding more.</span>
+              </div>
+            ) : (
+              <span>Select up to {remainingSlots} more notes to add context to your brainstorming session.</span>
+            )}
           </DialogDescription>
         </DialogHeader>
         
@@ -92,6 +112,10 @@ export const AttachNotesModal = ({
           {isLoading ? (
             <div className="flex justify-center p-4">
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
+            </div>
+          ) : isMaxLimitReached ? (
+            <div className="text-center py-6 text-amber-500">
+              You've reached the maximum of {maxNotes} attached notes.
             </div>
           ) : availableNotes.length === 0 ? (
             <div className="text-center py-6 text-gray-500">
@@ -102,12 +126,12 @@ export const AttachNotesModal = ({
               {availableNotes.map((note) => (
                 <div
                   key={note.id}
-                  className={`flex items-center p-3 rounded-md cursor-pointer border ${
+                  className={`flex items-center p-3 rounded-md ${!isMaxLimitReached ? 'cursor-pointer' : 'opacity-50'} border ${
                     selectedNoteIds.includes(note.id)
                       ? 'bg-primary/10 border-primary'
                       : 'bg-white hover:bg-gray-50 border-gray-200'
                   }`}
-                  onClick={() => toggleNoteSelection(note.id)}
+                  onClick={() => !isMaxLimitReached && toggleNoteSelection(note.id)}
                 >
                   <div className="mr-3">
                     {selectedNoteIds.includes(note.id) ? (
@@ -133,13 +157,21 @@ export const AttachNotesModal = ({
         <DialogFooter>
           <div className="flex justify-between w-full">
             <div className="text-sm text-gray-500">
-              Selected: {selectedNoteIds.length}/{maxNotes}
+              <span className={existingNoteIds.length >= maxNotes ? "text-amber-500 font-medium" : ""}>
+                Total: {existingNoteIds.length}/{maxNotes} notes attached
+              </span>
+              {remainingSlots > 0 && (
+                <span> ({selectedNoteIds.length}/{remainingSlots} selected)</span>
+              )}
             </div>
             <div className="space-x-2">
               <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
                 Cancel
               </Button>
-              <Button onClick={handleAttach} disabled={selectedNoteIds.length === 0 || isSubmitting}>
+              <Button 
+                onClick={handleAttach} 
+                disabled={selectedNoteIds.length === 0 || isSubmitting || isMaxLimitReached}
+              >
                 {isSubmitting ? (
                   <>
                     <span className="animate-spin mr-2 h-4 w-4 border-2 border-t-transparent border-white rounded-full"></span>

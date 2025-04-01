@@ -1,29 +1,61 @@
 
-import React from 'react';
-import { Button } from "@/components/ui/button";
-import { Paperclip } from "lucide-react";
-import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PaperclipIcon, Settings2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useTheme } from '@/contexts/ThemeContext';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface ChatHeaderProps {
   title: string;
   onAttachNotes: () => void;
+  attachedNotesCount?: number;
+  maxNotes?: number;
 }
 
-const ChatHeader: React.FC<ChatHeaderProps> = ({ title, onAttachNotes }) => {
+const ChatHeader: React.FC<ChatHeaderProps> = ({ 
+  title, 
+  onAttachNotes, 
+  attachedNotesCount = 0,
+  maxNotes = 3
+}) => {
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
+  
+  const isMaxNotesReached = attachedNotesCount >= maxNotes;
+
   return (
-    <div className="px-4 py-3 border-b flex items-center justify-between bg-white dark:bg-[#171E2E] dark:border-gray-800">
-      <h2 className="text-lg font-medium flex-1 dark:text-white">{title}</h2>
-      <div className="flex items-center gap-2">
-        <ThemeToggle />
-        <Button
-          onClick={onAttachNotes}
-          variant="outline"
-          size="sm"
-          className="flex items-center gap-2 dark:bg-[#242C3D] dark:text-white dark:hover:bg-[#2A3347] dark:border-gray-700"
-        >
-          <Paperclip className="h-4 w-4" />
-          <span>Attach Notes</span>
-        </Button>
+    <div className={`p-4 border-b ${isDarkMode ? 'border-gray-700 bg-gray-800' : 'border-gray-200 bg-white'}`}>
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className={`text-xl font-semibold ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>{title}</h2>
+          {attachedNotesCount > 0 && (
+            <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+              {attachedNotesCount} note{attachedNotesCount !== 1 ? 's' : ''} attached
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={`flex items-center gap-1 ${isMaxNotesReached ? 'opacity-50 cursor-not-allowed' : ''}`}
+                onClick={!isMaxNotesReached ? onAttachNotes : undefined}
+                disabled={isMaxNotesReached}
+              >
+                <PaperclipIcon className="h-4 w-4" />
+                <span className="hidden sm:inline">
+                  {attachedNotesCount > 0 ? `(${attachedNotesCount}/${maxNotes})` : 'Attach Notes'}
+                </span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {isMaxNotesReached 
+                ? `Maximum of ${maxNotes} notes already attached` 
+                : `Attach up to ${maxNotes - attachedNotesCount} more notes`}
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </div>
     </div>
   );

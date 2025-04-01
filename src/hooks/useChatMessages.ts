@@ -9,6 +9,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp?: string;
+  isHidden?: boolean;
 }
 
 // Define the hook props
@@ -19,7 +20,7 @@ interface UseChatMessagesProps {
     addMessage: (message: string) => Promise<void>;
     addSystemMessage: (message: string) => void;
     addAssistantMessage: (message: string) => void;
-    getAIResponse: (userMessage: string) => Promise<string>;
+    getAIResponse: (userMessage: string, noteContext?: string) => Promise<string>;
   };
 }
 
@@ -29,22 +30,27 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   
   // Get AI response from our edge function
-  const getAIResponse = async (userMessage: string): Promise<string> => {
+  const getAIResponse = async (userMessage: string, noteContext?: string): Promise<string> => {
     try {
       setIsLoading(true);
       
-      // Collect all previous messages to provide context
-      const contextMessages = messages.map(msg => ({
-        role: msg.role,
-        content: msg.content
-      }));
+      // Collect all previous messages to provide context (excluding hidden system messages)
+      const contextMessages = messages
+        .filter(msg => !msg.isHidden)
+        .map(msg => ({
+          role: msg.role,
+          content: msg.content
+        }));
       
       // Add the new user message
       contextMessages.push({ role: 'user', content: userMessage });
       
       // Call our edge function
       const { data, error } = await supabase.functions.invoke('chat-completion', {
-        body: { messages: contextMessages }
+        body: { 
+          messages: contextMessages,
+          noteContext: noteContext // Pass note context separately
+        }
       });
       
       if (error) {
@@ -88,11 +94,13 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
           }
           
           if (data && data.length > 0) {
+            // Only show non-system messages to the user
             setMessages(data.map(msg => ({
               id: msg.id,
               role: msg.role as 'user' | 'assistant' | 'system',
               content: msg.content,
-              timestamp: msg.created_at
+              timestamp: msg.created_at,
+              isHidden: msg.role === 'system' // Hide system messages from UI
             })));
             setInitialMessageProcessed(true);
           } else if (initialMessage && !initialMessageProcessed) {
@@ -208,6 +216,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       role: 'system',
       content,
       timestamp: new Date().toISOString(),
+      isHidden: true, // Hide system messages from UI
     };
     
     setMessages(prev => [...prev, systemMessage]);
@@ -260,7 +269,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   };
   
   return {
-    messages,
+    messages: messages.filter(msg => !msg.isHidden), // Filter out hidden messages for UI
     isLoading,
     addMessage,
     addSystemMessage,
