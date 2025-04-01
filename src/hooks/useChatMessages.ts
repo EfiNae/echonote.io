@@ -48,6 +48,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       console.log("Calling AI with context messages count:", contextMessages.length);
       if (noteContext) {
         console.log("Including note context (first 100 chars):", noteContext.substring(0, 100) + "...");
+      } else {
+        console.log("No note context provided");
       }
       
       // Call our edge function with noteContext

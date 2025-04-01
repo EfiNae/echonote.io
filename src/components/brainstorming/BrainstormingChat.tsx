@@ -47,13 +47,20 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
           const notes = await fetchNotesForChat(noteIds);
           setAttachedNotes(notes);
           
-          // Build a more detailed note context string
-          const contextString = notes.map((note, i) => 
-            `Note ${i+1} - ${note.title}:\n${note.summary || note.content || "No content"}`
-          ).join('\n\n');
+          // Build a more comprehensive note context string with clear structure
+          const contextString = notes.map((note, i) => {
+            // Get the most valuable content from each note
+            const noteContent = note.summary || note.content || "No content";
+            
+            return `
+=== NOTE ${i+1}: "${note.title}" ===
+${noteContent}
+=======================
+`;
+          }).join('\n\n');
           
           setNoteContext(contextString);
-          console.log("Note context updated with", notes.length, "notes");
+          console.log(`Note context updated with ${notes.length} notes. Content sample:`, contextString.substring(0, 200) + "...");
         } catch (error) {
           console.error('Error loading attached notes:', error);
         }
@@ -90,19 +97,29 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       const newNotes = await fetchNotesForChat(selectedNoteIds);
       setAttachedNotes(prev => [...prev, ...newNotes]);
       
-      // Update note context
+      // Update note context with more comprehensive format
       const updatedNotes = [...attachedNotes, ...newNotes];
-      const contextString = updatedNotes.map((note, i) => 
-        `Note ${i+1} - ${note.title}:\n${note.summary || note.content || "No content"}`
-      ).join('\n\n');
+      const contextString = updatedNotes.map((note, i) => {
+        const noteContent = note.summary || note.content || "No content";
+        
+        return `
+=== NOTE ${i+1}: "${note.title}" ===
+${noteContent}
+=======================
+`;
+      }).join('\n\n');
       
       setNoteContext(contextString);
-      console.log("Updated note context after attaching", newNotes.length, "new notes");
+      console.log(`Updated note context after attaching ${newNotes.length} new notes. Full content:`, contextString);
       
       // Add a system message with context from the notes (hidden from UI)
-      const contextMessage = `New notes attached for context:\n\n${newNotes.map((note, i) => 
-        `Note ${attachedNotes.length + i + 1}: ${note.title}\n${note.summary || note.content || "No content"}`
-      ).join('\n\n')}`;
+      const contextMessage = `New notes attached to the conversation: ${newNotes.map(note => note.title).join(', ')}
+
+Detailed content:
+${newNotes.map((note, i) => 
+  `--- Note ${attachedNotes.length + i + 1}: ${note.title} ---
+${note.summary || note.content || "No content"}
+`).join('\n\n')}`;
       
       addSystemMessage(contextMessage);
       
@@ -121,9 +138,9 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       // Add AI response acknowledging the added context
       setTimeout(() => {
         if (responseLanguage === "he") {
-          addAssistantMessage("קיבלתי את המידע הנוסף מההערות שלך. אשמור על המידע הזה במהלך שיחת הסיעור שלנו. איך תרצה להמשיך?");
+          addAssistantMessage("קיבלתי את המידע מההערות שלך. אני אשתמש במידע זה כדי לעזור לך להמשיך בדיון. אם יש לך שאלות על התוכן של ההערות, אשמח לענות על בסיס המידע שיש בהן.");
         } else {
-          addAssistantMessage("I've received the additional context from your notes. I'll keep this information in mind during our brainstorming session. How would you like to proceed?");
+          addAssistantMessage("I've received the information from your notes. I'll use this information to help you continue the discussion. If you have questions about the content of the notes, I'd be happy to answer based on the information they contain.");
         }
       }, 1000);
     } catch (error) {

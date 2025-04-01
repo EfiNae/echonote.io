@@ -40,20 +40,28 @@ function detectLanguage(text) {
   return "english";
 }
 
-// Format note content for better context
+// Improved note context formatting
 function formatNoteContext(noteContext) {
   if (!noteContext || noteContext.trim().length === 0) {
     return null;
   }
   
-  return `
-  IMPORTANT - ATTACHED NOTES CONTEXT:
-  The user has attached the following notes to this conversation. Please reference this information when responding:
-  
+  // Create a more detailed and explicit context message for the AI
+  const formattedContext = `
+  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:
+  ===================================================
   ${noteContext}
+  ===================================================
   
-  When the user asks about these notes, please refer to the content above.
+  INSTRUCTIONS:
+  1. You MUST incorporate the information from these notes in your responses
+  2. You MUST reference this context when answering questions about the attached notes
+  3. If asked about these notes, explain what you understand from them based on the content above
+  4. Do NOT say you cannot see or access the notes - you have their content above
   `;
+  
+  console.log("Formatted note context (first 100 chars):", formattedContext.substring(0, 100) + "...");
+  return formattedContext;
 }
 
 serve(async (req) => {
@@ -100,9 +108,9 @@ serve(async (req) => {
     // Add language instruction to system prompt
     let languageInstruction = "";
     if (userLanguage === "hebrew") {
-      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד. תרגם את כל תשובותיך לעברית.";
+      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד. תרגם את כל תשובותיך לעברית. אל תאמר שאתה לא יכול לראות את ההערות אם הן צורפו - תוכנן מופיע כטקסט בהוראות המערכת.";
     } else if (userLanguage === "arabic") {
-      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط. ترجم جميع إجاباتك إلى العربية.";
+      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط. ترجم جميع إجاباتك إلى العربية. لا تقل أنك لا تستطيع رؤية الملاحظات إذا تم إرفاقها - محتواها يظهر كنص في تعليمات النظام.";
     }
     
     // Prepare system message with language instruction if needed
@@ -114,7 +122,7 @@ serve(async (req) => {
     // Start building API messages with system message
     const apiMessages = [systemMessage];
     
-    // Add formatted note context if provided
+    // Add formatted note context if provided - we'll make this a priority message
     const formattedNoteContext = formatNoteContext(noteContext);
     if (formattedNoteContext) {
       apiMessages.push({
@@ -122,7 +130,7 @@ serve(async (req) => {
         content: formattedNoteContext
       });
       
-      console.log("Added formatted note context to API messages");
+      console.log("Added note context to API messages");
     }
     
     // Add user messages last to preserve conversation flow
