@@ -13,6 +13,7 @@ import {
 import { Note } from '@/types/notes';
 import { Check, FileText, AlertTriangle } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { useTheme } from '@/contexts/ThemeContext';
 
 interface AttachNotesModalProps {
   isOpen: boolean;
@@ -29,6 +30,8 @@ export const AttachNotesModal = ({
   existingNoteIds = [],
   maxNotes = 3,
 }: AttachNotesModalProps) => {
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { data: notes = [], isLoading } = useNotes('all');
@@ -93,10 +96,10 @@ export const AttachNotesModal = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={`sm:max-w-md ${isDarkMode ? 'bg-gray-800 text-white border-gray-700' : ''}`}>
         <DialogHeader>
-          <DialogTitle>Attach Notes</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className={isDarkMode ? 'text-white' : ''}>Attach Notes</DialogTitle>
+          <DialogDescription className={isDarkMode ? 'text-gray-300' : ''}>
             {isMaxLimitReached ? (
               <div className="flex items-center text-amber-500 gap-2">
                 <AlertTriangle className="h-5 w-5" />
@@ -111,14 +114,14 @@ export const AttachNotesModal = ({
         <div className="max-h-[400px] overflow-y-auto my-4">
           {isLoading ? (
             <div className="flex justify-center p-4">
-              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
+              <div className={`animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 ${isDarkMode ? 'border-white' : 'border-primary'}`}></div>
             </div>
           ) : isMaxLimitReached ? (
-            <div className="text-center py-6 text-amber-500">
+            <div className={`text-center py-6 ${isDarkMode ? 'text-amber-400' : 'text-amber-500'}`}>
               You've reached the maximum of {maxNotes} attached notes.
             </div>
           ) : availableNotes.length === 0 ? (
-            <div className="text-center py-6 text-gray-500">
+            <div className={`text-center py-6 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
               No notes available to attach
             </div>
           ) : (
@@ -126,25 +129,29 @@ export const AttachNotesModal = ({
               {availableNotes.map((note) => (
                 <div
                   key={note.id}
-                  className={`flex items-center p-3 rounded-md ${!isMaxLimitReached ? 'cursor-pointer' : 'opacity-50'} border ${
-                    selectedNoteIds.includes(note.id)
-                      ? 'bg-primary/10 border-primary'
-                      : 'bg-white hover:bg-gray-50 border-gray-200'
-                  }`}
+                  className={`flex items-center p-3 rounded-md ${!isMaxLimitReached ? 'cursor-pointer' : 'opacity-50'} 
+                    ${isDarkMode 
+                      ? selectedNoteIds.includes(note.id)
+                        ? 'bg-gray-700 border-primary border'
+                        : 'bg-gray-700 hover:bg-gray-600 border border-gray-600' 
+                      : selectedNoteIds.includes(note.id)
+                        ? 'bg-primary/10 border-primary border'
+                        : 'bg-white hover:bg-gray-50 border-gray-200 border'
+                    }`}
                   onClick={() => !isMaxLimitReached && toggleNoteSelection(note.id)}
                 >
                   <div className="mr-3">
                     {selectedNoteIds.includes(note.id) ? (
-                      <div className="h-5 w-5 rounded-full bg-primary flex items-center justify-center">
+                      <div className={`h-5 w-5 rounded-full ${isDarkMode ? 'bg-primary/70' : 'bg-primary'} flex items-center justify-center`}>
                         <Check className="h-3 w-3 text-white" />
                       </div>
                     ) : (
-                      <FileText className="h-5 w-5 text-gray-400" />
+                      <FileText className={`h-5 w-5 ${isDarkMode ? 'text-gray-300' : 'text-gray-400'}`} />
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <h4 className="font-medium text-sm">{note.title}</h4>
-                    <p className="text-xs text-gray-500 truncate">
+                    <h4 className={`font-medium text-sm ${isDarkMode ? 'text-white' : ''}`}>{note.title}</h4>
+                    <p className={`text-xs ${isDarkMode ? 'text-gray-300' : 'text-gray-500'} truncate`}>
                       {note.summary || note.content?.substring(0, 60) || "No content"}...
                     </p>
                   </div>
@@ -154,10 +161,10 @@ export const AttachNotesModal = ({
           )}
         </div>
         
-        <DialogFooter>
+        <DialogFooter className={isDarkMode ? 'border-t border-gray-700 pt-4' : ''}>
           <div className="flex justify-between w-full">
-            <div className="text-sm text-gray-500">
-              <span className={existingNoteIds.length >= maxNotes ? "text-amber-500 font-medium" : ""}>
+            <div className={`text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-500'}`}>
+              <span className={existingNoteIds.length >= maxNotes ? `${isDarkMode ? 'text-amber-400' : 'text-amber-500'} font-medium` : ""}>
                 Total: {existingNoteIds.length}/{maxNotes} notes attached
               </span>
               {remainingSlots > 0 && (
@@ -165,12 +172,18 @@ export const AttachNotesModal = ({
               )}
             </div>
             <div className="space-x-2">
-              <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+              <Button 
+                variant={isDarkMode ? "outline" : "outline"}
+                className={isDarkMode ? "border-gray-600 text-gray-200 hover:bg-gray-700" : ""}
+                onClick={onClose} 
+                disabled={isSubmitting}
+              >
                 Cancel
               </Button>
               <Button 
                 onClick={handleAttach} 
                 disabled={selectedNoteIds.length === 0 || isSubmitting || isMaxLimitReached}
+                className={isDarkMode ? "bg-primary hover:bg-primary/80" : ""}
               >
                 {isSubmitting ? (
                   <>

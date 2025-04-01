@@ -37,9 +37,9 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                variant="outline"
+                variant={isDarkMode ? "outline" : "outline"}
                 size="sm"
-                className={`flex items-center gap-1 ${isMaxNotesReached ? 'opacity-50 cursor-not-allowed' : ''}`}
+                className={`flex items-center gap-1 ${isDarkMode ? 'border-gray-600 text-gray-200 hover:bg-gray-700' : ''} ${isMaxNotesReached ? 'opacity-50 cursor-not-allowed' : ''}`}
                 onClick={!isMaxNotesReached ? onAttachNotes : undefined}
                 disabled={isMaxNotesReached}
               >
@@ -49,7 +49,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                 </span>
               </Button>
             </TooltipTrigger>
-            <TooltipContent>
+            <TooltipContent className={isDarkMode ? 'bg-gray-700 text-white border-gray-600' : ''}>
               {isMaxNotesReached 
                 ? `Maximum of ${maxNotes} notes already attached` 
                 : `Attach up to ${maxNotes - attachedNotesCount} more notes`}

@@ -14,6 +14,30 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
+// Helper function to detect language from text
+function detectLanguage(text) {
+  // Simple language detection based on character sets and common words
+  // Hebrew detection - check for Hebrew Unicode range
+  const hebrewPattern = /[\u0590-\u05FF]/;
+  if (hebrewPattern.test(text)) {
+    console.log("Detected Hebrew language");
+    return "hebrew";
+  }
+  
+  // Arabic detection
+  const arabicPattern = /[\u0600-\u06FF]/;
+  if (arabicPattern.test(text)) {
+    console.log("Detected Arabic language");
+    return "arabic";
+  }
+  
+  // Add more language detection as needed
+  
+  // Default to English
+  console.log("Defaulting to English language");
+  return "english";
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -46,10 +70,28 @@ serve(async (req) => {
       console.log("Using system prompt from database:", systemPromptContent.substring(0, 100) + "...");
     }
 
+    // Detect the user's language from their messages
+    let userLanguage = "english";
+    const userMessages = messages.filter(msg => msg.role === "user");
+    if (userMessages.length > 0) {
+      const lastUserMessage = userMessages[userMessages.length - 1].content;
+      userLanguage = detectLanguage(lastUserMessage);
+    }
+    
+    console.log("User language detected:", userLanguage);
+
+    // Add language instruction to system prompt
+    let languageInstruction = "";
+    if (userLanguage === "hebrew") {
+      languageInstruction = "המשתמש כותב בעברית. אנא השב בעברית בלבד.";
+    } else if (userLanguage === "arabic") {
+      languageInstruction = "المستخدم يكتب بالعربية. يرجى الرد باللغة العربية فقط.";
+    }
+    
     // Add system message for brainstorming context
     const systemMessage = {
       role: "system",
-      content: systemPromptContent
+      content: systemPromptContent + (languageInstruction ? "\n\n" + languageInstruction : "")
     };
 
     // Add note context as "system" message if provided
