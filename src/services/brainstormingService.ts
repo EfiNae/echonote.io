@@ -101,7 +101,7 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
   }
   
   try {
-    // Add the notes to the chat_attached_notes table using direct insert query
+    // Add the notes to the chat_attached_notes table using direct insert
     const notesToAdd = noteIds.map(noteId => ({
       chat_id: chatId,
       note_id: noteId,
@@ -109,7 +109,6 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
     }));
     
     if (notesToAdd.length > 0) {
-      // Using direct insert instead of RPC call to avoid typing issues
       const { error: insertError } = await supabase
         .from('chat_attached_notes')
         .insert(notesToAdd);
@@ -141,7 +140,7 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
 
 export const removeNoteFromChat = async (chatId: string, noteId: string): Promise<void> => {
   try {
-    // Using direct delete query instead of RPC call to avoid typing issues
+    // Using direct delete query instead of RPC call
     const { error: deleteError } = await supabase
       .from('chat_attached_notes')
       .delete()
@@ -198,7 +197,7 @@ export const deleteBrainstormingChat = async (id: string): Promise<void> => {
 
 export const fetchChatNotes = async (chatId: string): Promise<Note[]> => {
   try {
-    // Using direct query instead of RPC to fetch attached notes
+    // Using direct query to fetch attached notes
     const { data: attachedNotes, error: attachedNotesError } = await supabase
       .from('chat_attached_notes')
       .select('note_id')

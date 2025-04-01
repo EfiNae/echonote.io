@@ -57,7 +57,7 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
 // Function to safely get attached notes from either the new table or legacy field
 const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
   try {
-    // First try the chat_attached_notes table using direct query instead of RPC
+    // First try the chat_attached_notes table using direct query
     const { data: attachedNotes, error: attachedNotesError } = await supabase
       .from('chat_attached_notes')
       .select('note_id')
