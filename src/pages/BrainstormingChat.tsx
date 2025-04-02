@@ -97,7 +97,9 @@ const BrainstormingChat = () => {
       />
       
       {/* Chat content area */}
-      {chatId && <ChatContainer chatId={chatId} />}
+      {chatId && (
+        <ChatContainer chatId={chatId} />
+      )}
 
       {/* All dialogs */}
       <BrainstormingDialogs

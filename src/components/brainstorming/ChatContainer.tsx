@@ -72,17 +72,19 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     };
     
     fetchChat();
-  }, [chatId, navigate, currentChat]);
+  }, [chatId, navigate]);
 
   if (isLoading && !chatSwitching) {
-    return <div className="flex items-center justify-center h-full">
-      <LoadingSpinner message="Loading chat..." />
-    </div>;
+    return (
+      <div className="flex items-center justify-center h-full">
+        <LoadingSpinner message="Loading chat..." />
+      </div>
+    );
   }
 
   return (
     <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900">
-      {chatSwitching && (
+      {chatSwitching ? (
         <div className="flex items-center justify-center h-full">
           <div className="animate-pulse flex space-x-2">
             <div className="h-3 w-3 bg-primary rounded-full"></div>
@@ -90,14 +92,14 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
             <div className="h-3 w-3 bg-primary rounded-full"></div>
           </div>
         </div>
-      )}
-      
-      {!chatSwitching && currentChat && (
-        <BrainstormingChat 
-          chatId={currentChat.id} 
-          title={currentChat.title} 
-          noteIds={currentChat.note_ids || []}
-        />
+      ) : (
+        currentChat && (
+          <BrainstormingChat 
+            chatId={currentChat.id} 
+            title={currentChat.title} 
+            noteIds={currentChat.note_ids || []}
+          />
+        )
       )}
     </div>
   );
