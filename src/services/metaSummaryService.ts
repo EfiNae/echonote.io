@@ -27,18 +27,18 @@ export const createMetaSummary = async (
 
 export const fetchMetaSummaries = async (): Promise<MetaSummary[]> => {
   try {
-    // Use type casting to work around the TypeScript limitations with dynamic table names
+    // Use type assertion to bypass TypeScript limitations
     const { data, error } = await supabase
       .from('meta_summaries')
       .select('*')
-      .order('created_at', { ascending: false }) as { data: MetaSummary[] | null, error: any };
+      .order('created_at', { ascending: false });
 
     if (error) {
       console.error('Error fetching meta summaries:', error);
       throw error;
     }
 
-    return data || [];
+    return (data || []) as MetaSummary[];
   } catch (error) {
     console.error('Error in fetchMetaSummaries:', error);
     throw error;
@@ -47,12 +47,12 @@ export const fetchMetaSummaries = async (): Promise<MetaSummary[]> => {
 
 export const fetchMetaSummaryById = async (id: string): Promise<MetaSummary> => {
   try {
-    // Use type casting to work around the TypeScript limitations with dynamic table names
+    // Use type assertion to bypass TypeScript limitations
     const { data, error } = await supabase
       .from('meta_summaries')
       .select('*')
       .eq('id', id)
-      .single() as { data: MetaSummary | null, error: any };
+      .single();
 
     if (error) {
       console.error('Error fetching meta summary:', error);
@@ -63,7 +63,7 @@ export const fetchMetaSummaryById = async (id: string): Promise<MetaSummary> => 
       throw new Error('Meta summary not found');
     }
 
-    return data;
+    return data as MetaSummary;
   } catch (error) {
     console.error('Error in fetchMetaSummaryById:', error);
     throw error;

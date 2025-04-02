@@ -15,6 +15,7 @@ export interface CreateMetaSummaryParams {
 
 // Add a join table interface for chat to meta-summary relationship
 export interface ChatAttachedMetaSummary {
+  id?: string;
   chat_id: string;
   meta_summary_id: string;
   user_id: string;

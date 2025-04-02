@@ -13,7 +13,7 @@ export const addMetaSummaryToChat = async (
       .from('meta_summaries')
       .select('*')
       .eq('id', metaSummaryId)
-      .single() as { data: MetaSummary | null, error: any };
+      .single();
     
     if (fetchError || !metaSummary) {
       console.error('Error fetching meta-summary:', fetchError);
@@ -30,13 +30,14 @@ export const addMetaSummaryToChat = async (
       });
     
     // Create a special entry in a join table to track which meta-summaries are attached to which chats
+    // Use type assertion to bypass TypeScript limitations with dynamic table names
     await supabase
       .from('chat_attached_meta_summaries')
       .insert({
         chat_id: chatId,
         meta_summary_id: metaSummaryId,
         user_id: (await supabase.auth.getUser()).data.user?.id
-      }) as { data: any, error: any };
+      }) as unknown as { data: any, error: any };
     
     console.log(`Successfully added meta-summary ${metaSummaryId} to chat ${chatId}`);
   } catch (error) {
@@ -48,11 +49,14 @@ export const addMetaSummaryToChat = async (
 // Fetch all meta-summaries attached to a specific chat
 export const fetchChatMetaSummaries = async (chatId: string): Promise<MetaSummary[]> => {
   try {
-    // Use type casting to work around the TypeScript limitations with dynamic table names
+    // Use type assertion to bypass TypeScript limitations with dynamic table names
     const { data, error } = await supabase
       .from('chat_attached_meta_summaries')
       .select('meta_summary_id')
-      .eq('chat_id', chatId) as { data: { meta_summary_id: string }[] | null, error: any };
+      .eq('chat_id', chatId) as unknown as { 
+        data: { meta_summary_id: string }[] | null, 
+        error: any 
+      };
     
     if (error) {
       console.error('Error fetching chat meta-summaries:', error);
@@ -70,14 +74,14 @@ export const fetchChatMetaSummaries = async (chatId: string): Promise<MetaSummar
     const { data: metaSummaries, error: fetchError } = await supabase
       .from('meta_summaries')
       .select('*')
-      .in('id', metaSummaryIds) as { data: MetaSummary[] | null, error: any };
+      .in('id', metaSummaryIds);
     
     if (fetchError) {
       console.error('Error fetching meta-summaries by IDs:', fetchError);
       throw fetchError;
     }
     
-    return metaSummaries || [];
+    return (metaSummaries || []) as MetaSummary[];
   } catch (error) {
     console.error('Error in fetchChatMetaSummaries:', error);
     return [];
@@ -87,11 +91,15 @@ export const fetchChatMetaSummaries = async (chatId: string): Promise<MetaSummar
 // Remove a meta-summary from a chat
 export const removeMetaSummaryFromChat = async (chatId: string, metaSummaryId: string): Promise<void> => {
   try {
+    // Use type assertion to bypass TypeScript limitations with dynamic table names
     const { error } = await supabase
       .from('chat_attached_meta_summaries')
       .delete()
       .eq('chat_id', chatId)
-      .eq('meta_summary_id', metaSummaryId) as { data: any, error: any };
+      .eq('meta_summary_id', metaSummaryId) as unknown as { 
+        data: any, 
+        error: any 
+      };
     
     if (error) {
       console.error('Error removing meta-summary from chat:', error);
