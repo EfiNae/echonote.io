@@ -30,6 +30,22 @@ function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE
   return chunks;
 }
 
+// Function to extract a representative sample from a long transcription
+function extractRepresentativeSample(transcription: string, maxLength = 1500): string {
+  if (transcription.length <= maxLength) {
+    return transcription;
+  }
+  
+  // Take segments from beginning, middle, and end for a representative sample
+  const beginSegment = transcription.substring(0, maxLength * 0.4);
+  const middleStart = Math.floor(transcription.length / 2 - (maxLength * 0.2));
+  const middleSegment = transcription.substring(middleStart, middleStart + (maxLength * 0.2));
+  const endStart = transcription.length - (maxLength * 0.4);
+  const endSegment = transcription.substring(endStart);
+  
+  return `${beginSegment}...\n[MIDDLE PORTION]\n${middleSegment}...\n[END PORTION]\n${endSegment}`;
+}
+
 serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -123,10 +139,18 @@ serve(async (req) => {
     
     console.log("All chunks processed, generating summary");
     
-    // Generate a summary on the full transcription
+    // For very long transcriptions, send a representative sample to the summarization service
+    // This helps reduce token usage while maintaining quality of the summary
+    const transcriptionForSummary = fullTranscription.length > 15000 
+      ? extractRepresentativeSample(fullTranscription)
+      : fullTranscription;
+    
+    console.log(`Using ${transcriptionForSummary.length} chars for summary generation (${Math.round(transcriptionForSummary.length/fullTranscription.length*100)}% of full transcription)`);
+    
+    // Generate a summary on the processed transcription
     let summary;
     try {
-      const result = await createSummaryWithTitle(fullTranscription, language);
+      const result = await createSummaryWithTitle(transcriptionForSummary, language);
       summary = result.summary;
       console.log("Summary completed successfully", { 
         summaryLength: summary.length

@@ -29,6 +29,7 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
+  const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
   
   // Get AI response from our edge function
   const getAIResponse = async (userMessage: string): Promise<string> => {
@@ -48,6 +49,13 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
       
       console.log("Calling AI with context messages count:", contextMessages.length);
       
+      // Determine if this is the first message in the conversation
+      // This will be true if there are no messages yet, or if only the initial system messages exist
+      const isFirstMessage = !hasFirstMessageBeenSent;
+      if (!hasFirstMessageBeenSent) {
+        setHasFirstMessageBeenSent(true);
+      }
+      
       // Get note IDs for the current chat if we have a chatId
       let noteIds: string[] = [];
       if (chatId) {
@@ -65,7 +73,8 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
         body: { 
           messages: contextMessages,
           chatId: chatId,
-          noteIds: noteIds
+          noteIds: noteIds,
+          isFirstMessage: isFirstMessage // Tell the edge function if this is the first message
         }
       });
       
@@ -129,6 +138,9 @@ export const useChatMessages: UseChatMessagesProps = (initialMessage, chatId) =>
               isHidden: msg.role === 'system' // Hide system messages from UI
             })));
             setInitialMessageProcessed(true);
+            
+            // If we loaded existing messages, they've already been through the "first message" phase
+            setHasFirstMessageBeenSent(true);
           } else if (initialMessage && !initialMessageProcessed) {
             console.log("No messages in DB but initialMessage exists:", initialMessage);
             

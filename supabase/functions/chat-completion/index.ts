@@ -1,4 +1,3 @@
-
 // deno-lint-ignore-file no-explicit-any
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
@@ -17,7 +16,7 @@ const corsHeaders = {
 }
 
 // Add this function to format the notes for better context
-const formatNotesContext = async (noteIds: string[]): Promise<string> => {
+const formatNotesContext = async (noteIds: string[], isFirstMessage: boolean = false): Promise<string> => {
   if (!noteIds || noteIds.length === 0) {
     return '';
   }
@@ -26,7 +25,7 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
     // Use the admin client to bypass RLS policies
     const { data: notes, error } = await adminClient
       .from('notes')
-      .select('title, content, summary')
+      .select('id, title, content, summary')
       .in('id', noteIds);
 
     if (error) {
@@ -38,19 +37,33 @@ const formatNotesContext = async (noteIds: string[]): Promise<string> => {
       return '';
     }
 
-    // Format notes for better context
-    let formattedNotes = '  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:\n';
-    formattedNotes += '  =========================================\n\n';
+    // For the first message, include comprehensive note content
+    if (isFirstMessage) {
+      // Format notes for better context with full content
+      let formattedNotes = '  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:\n';
+      formattedNotes += '  =========================================\n\n';
 
-    notes.forEach((note, index) => {
-      formattedNotes += `  NOTE ${index + 1} - Title: "${note.title}"\n\n`;
-      formattedNotes += `  Content:\n${note.summary || note.content || "No content"}\n\n`;
-    });
+      notes.forEach((note, index) => {
+        formattedNotes += `  NOTE ${index + 1} - ID: "${note.id}" - Title: "${note.title}"\n\n`;
+        formattedNotes += `  Content:\n${note.summary || note.content || "No content"}\n\n`;
+      });
 
-    formattedNotes += '  =========================================\n';
-    
-    console.log(`Note context included (first 100 chars): ${formattedNotes.substring(0, 100)}...`);
-    return formattedNotes;
+      formattedNotes += '  =========================================\n';
+      
+      console.log(`Full note context included (first 100 chars): ${formattedNotes.substring(0, 100)}...`);
+      return formattedNotes;
+    } 
+    // For subsequent messages, only include note IDs and titles for reference
+    else {
+      let formattedNotes = '  REFERENCE - User has these notes attached (IDs and titles only):\n';
+      
+      notes.forEach((note, index) => {
+        formattedNotes += `  NOTE ${index + 1} - ID: "${note.id}" - Title: "${note.title}"\n`;
+      });
+      
+      console.log(`Minimal note context included: ${notes.length} note references`);
+      return formattedNotes;
+    }
   } catch (error) {
     console.error('Error formatting notes context:', error);
     return '';
@@ -91,6 +104,42 @@ const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
   }
 };
 
+// Function to summarize conversation history to reduce token count
+const summarizeConversation = (messages: any[]): any[] => {
+  // If we have fewer than 10 messages, no need to summarize
+  if (messages.length < 10) {
+    return messages;
+  }
+  
+  // Keep all system messages
+  const systemMessages = messages.filter(msg => msg.role === 'system');
+  
+  // For user and assistant messages:
+  // - Keep the 4 most recent messages
+  // - For the rest, summarize by keeping just the first 100 chars
+  const nonSystemMessages = messages
+    .filter(msg => msg.role !== 'system')
+    .map((msg, index, array) => {
+      const isRecentMessage = index >= array.length - 4;
+      
+      if (isRecentMessage) {
+        return msg; // Keep recent messages intact
+      } else {
+        // For older messages, truncate content
+        const truncatedContent = msg.content.length > 100 
+          ? msg.content.substring(0, 100) + '...' 
+          : msg.content;
+        
+        return {
+          role: msg.role,
+          content: truncatedContent
+        };
+      }
+    });
+  
+  return [...systemMessages, ...nonSystemMessages];
+};
+
 serve(async (req) => {
   // Handle CORS pre-flight request
   if (req.method === 'OPTIONS') {
@@ -103,7 +152,7 @@ serve(async (req) => {
     console.log('requestBody', requestBody)
 
     // Extract data from the request body
-    const { messages } = requestBody
+    const { messages, isFirstMessage = false } = requestBody
 
     if (!messages) {
       return new Response(JSON.stringify({ error: 'Missing messages in the request body' }), {
@@ -140,11 +189,11 @@ serve(async (req) => {
       }
     }
     
-    // Format and fetch notes content
+    // Format and fetch notes content - use different formats based on whether this is the first message
     let noteContext = '';
     if (uniqueNoteIds.length > 0) {
       console.log(`Fetching ${uniqueNoteIds.length} notes content from database...`);
-      noteContext = await formatNotesContext(uniqueNoteIds);
+      noteContext = await formatNotesContext(uniqueNoteIds, isFirstMessage);
     }
 
     // Include the system prompt
@@ -159,8 +208,13 @@ serve(async (req) => {
       systemPrompt.content += `\n${noteContext}`;
     }
 
+    // Apply conversation summarization to reduce token count
+    let processedMessages = summarizeConversation([...messages]);
+    
     // Add the system prompt to the beginning of the messages array
-    messages.unshift(systemPrompt)
+    processedMessages.unshift(systemPrompt);
+    
+    console.log(`Sending ${processedMessages.length} messages to OpenAI API`);
 
     // Call the OpenAI API with the environment variable API key
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -171,7 +225,7 @@ serve(async (req) => {
       },
       body: JSON.stringify({
         model: 'gpt-3.5-turbo',
-        messages,
+        messages: processedMessages,
         stream: false,
       }),
     })

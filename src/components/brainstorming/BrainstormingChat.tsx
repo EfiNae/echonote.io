@@ -82,19 +82,15 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       const updatedNotes = await fetchNotesForChat(chatId);
       setAttachedNotes(updatedNotes);
       
-      // Add a system message with context from the notes (hidden from UI)
+      // Get only the newly added notes
       const newNotes = updatedNotes.filter(note => 
         selectedNoteIds.includes(note.id)
       );
       
-      const contextMessage = `New notes attached to the conversation: ${newNotes.map(note => note.title).join(', ')}
-
-Detailed content:
-${newNotes.map((note, i) => 
-  `--- Note ${i + 1}: ${note.title} ---
-${note.summary || note.content || "No content"}
-`).join('\n\n')}`;
+      // Create a system message with more concise context (titles only)
+      const contextMessage = `New notes attached to the conversation: ${newNotes.map(note => note.title).join(', ')}`;
       
+      // Add a system message (hidden from UI) to inform the AI about attached notes
       addSystemMessage(contextMessage);
       
       // Determine the language to use for the response
@@ -112,9 +108,9 @@ ${note.summary || note.content || "No content"}
       // Add AI response acknowledging the added notes
       setTimeout(() => {
         if (responseLanguage === "he") {
-          addAssistantMessage("קיבלתי את המידע מההערות שלך. אני אשתמש במידע זה כדי לעזור לך להמשיך בדיון. אם יש לך שאלות על התוכן של ההערות, אשמח לענות על בסיס המידע שיש בהן.");
+          addAssistantMessage("קיבלתי את המידע מההערות שלך. אני אשתמש במידע זה כדי לעזור לך להמשיך בדיון.");
         } else {
-          addAssistantMessage("I've received the information from your notes. I'll use this information to help you continue the discussion. If you have questions about the content of the notes, I'd be happy to answer based on the information they contain.");
+          addAssistantMessage("I've received the information from your notes. I'll use this information to help you continue the discussion.");
         }
       }, 1000);
       
