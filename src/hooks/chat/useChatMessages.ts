@@ -27,6 +27,19 @@ export const useChatMessages = (
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
   
+  // On component mount, check if we've already marked this chat as having sent messages
+  useEffect(() => {
+    if (chatId) {
+      const sessionKey = `chat-${chatId}-has-messages`;
+      const hasMessages = sessionStorage.getItem(sessionKey) === 'true';
+      
+      if (hasMessages) {
+        console.log(`Chat ${chatId} already has messages according to session storage`);
+        setHasFirstMessageBeenSent(true);
+      }
+    }
+  }, [chatId]);
+  
   // Get AI response wrapper
   const getAIResponse = async (userMessage: string): Promise<string> => {
     setIsLoading(true);
@@ -35,6 +48,13 @@ export const useChatMessages = (
     const isFirstMessage = !hasFirstMessageBeenSent;
     if (!hasFirstMessageBeenSent) {
       setHasFirstMessageBeenSent(true);
+      
+      // Mark in session storage that this chat has messages
+      if (chatId) {
+        const sessionKey = `chat-${chatId}-has-messages`;
+        sessionStorage.setItem(sessionKey, 'true');
+        console.log(`Marked chat ${chatId} as having messages`);
+      }
     }
     
     try {
@@ -53,9 +73,15 @@ export const useChatMessages = (
           const loadedMessages = await loadMessages();
           
           if (loadedMessages.length > 0) {
+            console.log(`Loaded ${loadedMessages.length} messages from database for chat ${chatId}`);
             setMessages(loadedMessages);
             setInitialMessageProcessed(true);
+            
+            // Mark that this chat has messages
             setHasFirstMessageBeenSent(true);
+            const sessionKey = `chat-${chatId}-has-messages`;
+            sessionStorage.setItem(sessionKey, 'true');
+            
           } else if (initialMessage && !initialMessageProcessed) {
             console.log("No messages in DB but initialMessage exists:", initialMessage);
             

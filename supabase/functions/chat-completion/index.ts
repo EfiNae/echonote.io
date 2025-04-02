@@ -22,6 +22,8 @@ const formatNotesContext = async (noteIds: string[], isFirstMessage: boolean = f
   }
 
   try {
+    console.log(`Formatting notes context for ${noteIds.length} notes. isFirstMessage: ${isFirstMessage}`);
+    
     // Use the admin client to bypass RLS policies
     const { data: notes, error } = await adminClient
       .from('notes')
@@ -50,7 +52,7 @@ const formatNotesContext = async (noteIds: string[], isFirstMessage: boolean = f
 
       formattedNotes += '  =========================================\n';
       
-      console.log(`Full note context included (first 100 chars): ${formattedNotes.substring(0, 100)}...`);
+      console.log(`FIRST MESSAGE: Full note context included for ${notes.length} notes`);
       return formattedNotes;
     } 
     // For subsequent messages, only include note IDs and titles for reference
@@ -61,7 +63,7 @@ const formatNotesContext = async (noteIds: string[], isFirstMessage: boolean = f
         formattedNotes += `  NOTE ${index + 1} - ID: "${note.id}" - Title: "${note.title}"\n`;
       });
       
-      console.log(`Minimal note context included: ${notes.length} note references`);
+      console.log(`SUBSEQUENT MESSAGE: Minimal note context included for ${notes.length} notes`);
       return formattedNotes;
     }
   } catch (error) {
@@ -149,10 +151,20 @@ serve(async (req) => {
   try {
     const requestBody = await req.json()
 
-    console.log('requestBody', requestBody)
+    console.log('Request received:', {
+      chatId: requestBody.chatId || 'none',
+      isFirstMessage: requestBody.isFirstMessage || false,
+      contextAlreadySent: requestBody.contextAlreadySent || false,
+      messageCount: requestBody.messages?.length || 0,
+      hasNoteIds: (requestBody.noteIds?.length > 0) || false,
+    });
 
     // Extract data from the request body
-    const { messages, isFirstMessage = false } = requestBody
+    const { 
+      messages, 
+      isFirstMessage = false, 
+      contextAlreadySent = false 
+    } = requestBody;
 
     if (!messages) {
       return new Response(JSON.stringify({ error: 'Missing messages in the request body' }), {
@@ -177,7 +189,7 @@ serve(async (req) => {
     let uniqueNoteIds = [...noteIds];
     
     if (requestBody.chatId) {
-      console.log(`Received request with chatId: ${requestBody.chatId}`);
+      console.log(`Processing request for chat ${requestBody.chatId}`);
       
       // Get note IDs from either the new table or legacy field
       const attachedNoteIds = await getAttachedNoteIds(requestBody.chatId);
@@ -185,15 +197,27 @@ serve(async (req) => {
       // Add any new note IDs to our collection
       if (attachedNoteIds.length > 0) {
         uniqueNoteIds = [...new Set([...uniqueNoteIds, ...attachedNoteIds])];
-        console.log(`Combined noteIds: ${JSON.stringify(uniqueNoteIds)}`);
       }
     }
     
     // Format and fetch notes content - use different formats based on whether this is the first message
+    // and if context has already been sent
     let noteContext = '';
     if (uniqueNoteIds.length > 0) {
-      console.log(`Fetching ${uniqueNoteIds.length} notes content from database...`);
-      noteContext = await formatNotesContext(uniqueNoteIds, isFirstMessage);
+      // Only send full context if it's the first message AND context hasn't been sent yet
+      const shouldSendFullContext = isFirstMessage && !contextAlreadySent;
+      
+      console.log(`Note context decision - uniqueNoteIds: ${uniqueNoteIds.length}, isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}, shouldSendFullContext: ${shouldSendFullContext}`);
+      
+      if (shouldSendFullContext) {
+        console.log(`Fetching FULL notes context for ${uniqueNoteIds.length} notes`);
+        noteContext = await formatNotesContext(uniqueNoteIds, true);
+      } else if (uniqueNoteIds.length > 0) {
+        console.log(`Fetching MINIMAL notes context for ${uniqueNoteIds.length} notes`);
+        noteContext = await formatNotesContext(uniqueNoteIds, false);
+      }
+    } else {
+      console.log('No notes attached to this chat, skipping context fetch');
     }
 
     // Include the system prompt
@@ -204,8 +228,10 @@ serve(async (req) => {
 
     // Add note context to the system prompt if available
     if (noteContext) {
-      console.log('Added note context to API messages');
+      console.log(`Adding note context to system prompt (length: ${noteContext.length} chars)`);
       systemPrompt.content += `\n${noteContext}`;
+    } else {
+      console.log('No note context to add to system prompt');
     }
 
     // Apply conversation summarization to reduce token count
@@ -244,6 +270,7 @@ serve(async (req) => {
 
     // Extract the completion text from the OpenAI response
     const output = responseData.choices[0].message.content
+    console.log('Successfully generated response');
 
     // Return the completion text
     return new Response(

@@ -37,15 +37,38 @@ export const useAIResponse = (chatId?: string) => {
         }
       }
       
+      // Check if this chat has already received the full context
+      // We'll use sessionStorage to track this on a per-chat basis
+      const sessionKey = `chat-${chatId}-context-sent`;
+      const contextAlreadySent = sessionStorage.getItem(sessionKey) === 'true';
+      
+      // Only set isFirstMessage to true if it's actually the first message AND
+      // we haven't already sent the context in this session
+      const shouldSendFullContext = isFirstMessage && !contextAlreadySent;
+      
+      console.log(
+        `Context info - chatId: ${chatId}, ` +
+        `isFirstMessage: ${isFirstMessage}, ` + 
+        `contextAlreadySent: ${contextAlreadySent}, ` +
+        `shouldSendFullContext: ${shouldSendFullContext}`
+      );
+      
       // Call our edge function with chatId and noteIds
       const { data, error } = await supabase.functions.invoke('chat-completion', {
         body: { 
           messages: contextMessages,
           chatId: chatId,
           noteIds: noteIds,
-          isFirstMessage: isFirstMessage
+          isFirstMessage: shouldSendFullContext,
+          contextAlreadySent: contextAlreadySent
         }
       });
+      
+      // If this was the first successful message with notes, mark context as sent
+      if (shouldSendFullContext && !error && noteIds.length > 0) {
+        sessionStorage.setItem(sessionKey, 'true');
+        console.log(`Marked full context as sent for chat ${chatId}`);
+      }
       
       if (error) {
         console.error('Error calling AI assistant:', error);
