@@ -97,6 +97,45 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_attached_meta_summaries: {
+        Row: {
+          chat_id: string
+          created_at: string
+          id: string
+          meta_summary_id: string
+          user_id: string
+        }
+        Insert: {
+          chat_id: string
+          created_at?: string
+          id?: string
+          meta_summary_id: string
+          user_id: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string
+          id?: string
+          meta_summary_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_attached_meta_summaries_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "brainstorming_chats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_attached_meta_summaries_meta_summary_id_fkey"
+            columns: ["meta_summary_id"]
+            isOneToOne: false
+            referencedRelation: "meta_summaries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       chat_attached_notes: {
         Row: {
           chat_id: string
