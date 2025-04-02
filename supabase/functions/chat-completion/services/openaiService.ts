@@ -10,7 +10,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     throw new Error('Missing OpenAI API key in environment');
   }
 
-  console.log(`Sending ${messages.length} messages to OpenAI API`);
+  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4 model`);
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -19,7 +19,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       Authorization: `Bearer ${openAIKey}`,
     },
     body: JSON.stringify({
-      model: 'gpt-3.5-turbo',
+      model: 'gpt-4o',
       messages: messages,
       stream: false,
     }),
