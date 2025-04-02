@@ -1,12 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
-import { MetaSummary } from '@/types/meta-summary';
-
-export interface MetaSummaryContext {
-  metaSummaryId: string;
-  context: string;
-  title: string;
-}
+import { MetaSummary, ChatAttachedMetaSummary } from '@/types/meta-summary';
 
 // Send the meta-summary content to the chat context
 export const addMetaSummaryToChat = async (
@@ -19,7 +13,7 @@ export const addMetaSummaryToChat = async (
       .from('meta_summaries')
       .select('*')
       .eq('id', metaSummaryId)
-      .single();
+      .single() as { data: MetaSummary | null, error: any };
     
     if (fetchError || !metaSummary) {
       console.error('Error fetching meta-summary:', fetchError);
@@ -35,14 +29,14 @@ export const addMetaSummaryToChat = async (
         content: `Meta-summary added to the conversation: "${metaSummary.title}"\n\n${metaSummary.content}`
       });
     
-    // Create a special entry in a new join table to track which meta-summaries are attached to which chats
+    // Create a special entry in a join table to track which meta-summaries are attached to which chats
     await supabase
       .from('chat_attached_meta_summaries')
       .insert({
         chat_id: chatId,
         meta_summary_id: metaSummaryId,
         user_id: (await supabase.auth.getUser()).data.user?.id
-      });
+      }) as { data: any, error: any };
     
     console.log(`Successfully added meta-summary ${metaSummaryId} to chat ${chatId}`);
   } catch (error) {
@@ -54,10 +48,11 @@ export const addMetaSummaryToChat = async (
 // Fetch all meta-summaries attached to a specific chat
 export const fetchChatMetaSummaries = async (chatId: string): Promise<MetaSummary[]> => {
   try {
+    // Use type casting to work around the TypeScript limitations with dynamic table names
     const { data, error } = await supabase
       .from('chat_attached_meta_summaries')
       .select('meta_summary_id')
-      .eq('chat_id', chatId);
+      .eq('chat_id', chatId) as { data: { meta_summary_id: string }[] | null, error: any };
     
     if (error) {
       console.error('Error fetching chat meta-summaries:', error);
@@ -75,7 +70,7 @@ export const fetchChatMetaSummaries = async (chatId: string): Promise<MetaSummar
     const { data: metaSummaries, error: fetchError } = await supabase
       .from('meta_summaries')
       .select('*')
-      .in('id', metaSummaryIds);
+      .in('id', metaSummaryIds) as { data: MetaSummary[] | null, error: any };
     
     if (fetchError) {
       console.error('Error fetching meta-summaries by IDs:', fetchError);
@@ -96,7 +91,7 @@ export const removeMetaSummaryFromChat = async (chatId: string, metaSummaryId: s
       .from('chat_attached_meta_summaries')
       .delete()
       .eq('chat_id', chatId)
-      .eq('meta_summary_id', metaSummaryId);
+      .eq('meta_summary_id', metaSummaryId) as { data: any, error: any };
     
     if (error) {
       console.error('Error removing meta-summary from chat:', error);

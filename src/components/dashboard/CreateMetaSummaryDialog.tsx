@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { 
   Dialog, 
@@ -51,7 +50,7 @@ const CreateMetaSummaryDialog: React.FC<CreateMetaSummaryDialogProps> = ({ isOpe
         toast({
           title: "Selection limit reached",
           description: "You can select a maximum of 3 notes for a meta-summary.",
-          variant: "warning",
+          variant: "destructive",
         });
       }
     }
@@ -62,7 +61,7 @@ const CreateMetaSummaryDialog: React.FC<CreateMetaSummaryDialogProps> = ({ isOpe
       toast({
         title: "No notes selected",
         description: "Please select at least one note to create a meta-summary.",
-        variant: "warning",
+        variant: "destructive",
       });
       return;
     }

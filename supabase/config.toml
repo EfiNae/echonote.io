@@ -48,12 +48,5 @@ port = 54327
 vector_port = 54328
 backend = "postgres"
 
-[experimental]
-multitenancy = false
-recipe_path = ""
-
-[ai]
-enabled = false
-
 [functions.meta-summary]
 verify_jwt = true
