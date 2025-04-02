@@ -9,8 +9,6 @@ import MessageList from './MessageList';
 import ChatInput from './ChatInput';
 import { useChatMessages } from '@/hooks/useChatMessages';
 import { useTheme } from "@/contexts/ThemeContext";
-import { AttachMetaSummariesModal } from './AttachMetaSummariesModal';
-import { useMetaSummaryIntegration } from '@/hooks/useMetaSummaryIntegration';
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -28,14 +26,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const { addNotesToChat, removeNoteFromChat, fetchNotesForChat } = useBrainstormingChats();
-  const { 
-    attachedMetaSummaries,
-    attachMetaSummary,
-    detachMetaSummary 
-  } = useMetaSummaryIntegration(chatId);
-  
-  const [isAttachNotesModalOpen, setIsAttachNotesModalOpen] = useState(false);
-  const [isAttachMetaSummaryModalOpen, setIsAttachMetaSummaryModalOpen] = useState(false);
+  const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   
   // Use the custom hook for handling chat messages, passing the chatId
@@ -165,22 +156,12 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     }
   };
 
-  const handleAttachMetaSummary = async (metaSummaryId: string) => {
-    try {
-      await attachMetaSummary(metaSummaryId);
-      setIsAttachMetaSummaryModalOpen(false);
-    } catch (error) {
-      console.error('Error attaching meta-summary:', error);
-    }
-  };
-
   return (
     <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
       {/* Chat header component */}
       <ChatHeader 
         title={title} 
-        onAttachNotes={() => setIsAttachNotesModalOpen(true)}
-        onAttachMetaSummary={() => setIsAttachMetaSummaryModalOpen(true)}
+        onAttachNotes={() => setIsAttachModalOpen(true)} 
         attachedNotesCount={attachedNotes.length}
         attachedNotes={attachedNotes}
         onDetachNote={handleDetachNote}
@@ -197,23 +178,16 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       <ChatInput 
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
-        attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
+        attachedNotesCount={attachedNotes.length}
       />
 
       {/* Attach Notes Modal */}
       <AttachNotesModal
-        isOpen={isAttachNotesModalOpen}
-        onClose={() => setIsAttachNotesModalOpen(false)}
+        isOpen={isAttachModalOpen}
+        onClose={() => setIsAttachModalOpen(false)}
         onAttach={handleAttachNotes}
         existingNoteIds={attachedNotes.map(note => note.id)}
         maxNotes={10}
-      />
-
-      {/* Attach Meta-Summaries Modal */}
-      <AttachMetaSummariesModal
-        isOpen={isAttachMetaSummaryModalOpen}
-        onClose={() => setIsAttachMetaSummaryModalOpen(false)}
-        onAttach={handleAttachMetaSummary}
       />
     </div>
   );
