@@ -11,6 +11,7 @@ import MainSidebar from '@/components/dashboard/MainSidebar';
 import { useNotes } from '@/hooks/useNotes';
 import PinnedNotes from '@/components/dashboard/PinnedNotes';
 import NoteDialog from '@/components/dashboard/NoteDialog';
+import MetaSummaryList from '@/components/dashboard/MetaSummaryList';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -86,6 +87,9 @@ const Dashboard = () => {
         />
         
         <div className="flex-1 overflow-y-auto p-6">
+          {/* Meta-Summaries section */}
+          <MetaSummaryList />
+          
           {pinnedNotes.length > 0 && (
             <PinnedNotes 
               notes={pinnedNotes} 
