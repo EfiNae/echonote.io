@@ -47,11 +47,14 @@ serve(async (req) => {
 
     // Get the system prompt for meta-summary generation
     const systemPrompt = await getSystemPrompt('meta_summary_generation');
+    console.log('Retrieved system prompt for meta-summary generation');
     
     // Format notes for OpenAI prompt
     const notesText = notes.map((note, index) => (
       `Summary ${index + 1}: ${note.title}\n\n${note.summary || 'No summary available'}`
     )).join('\n\n---\n\n');
+
+    console.log(`Formatted ${notes.length} notes for the OpenAI prompt`);
 
     // Prepare the messages for OpenAI
     const messages = [
@@ -65,14 +68,16 @@ serve(async (req) => {
       }
     ];
 
-    // Call OpenAI API for the meta-summary
+    console.log('Sending request to OpenAI for meta-summary generation');
+    
+    // Call OpenAI API for the meta-summary using GPT-4o
     const metaSummaryText = await getChatCompletion(messages);
     
     if (!metaSummaryText) {
       throw new Error('Failed to generate meta-summary');
     }
 
-    console.log('Successfully generated meta-summary');
+    console.log('Successfully generated meta-summary from OpenAI');
 
     // Insert the meta-summary into the database
     const { data: metaSummary, error: insertError } = await supabaseClient
@@ -90,6 +95,8 @@ serve(async (req) => {
       console.error('Error inserting meta-summary:', insertError);
       throw new Error('Failed to save meta-summary');
     }
+
+    console.log('Meta-summary successfully stored in database');
 
     // Return the result
     return new Response(JSON.stringify({

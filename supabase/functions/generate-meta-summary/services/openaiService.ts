@@ -1,44 +1,46 @@
 
-// deno-lint-ignore-file no-explicit-any
-import { corsHeaders } from '../utils/corsHeaders.ts';
+// Create OpenAI client
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") || '';
 
-// Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[]): Promise<string> => {
-  const openAIKey = Deno.env.get('OPENAI_API_KEY');
+if (!OPENAI_API_KEY) {
+  console.error("Missing OPENAI_API_KEY environment variable");
+}
 
-  if (!openAIKey) {
-    throw new Error('Missing OpenAI API key in environment');
+export async function getChatCompletion(messages: any[]): Promise<string> {
+  try {
+    console.log(`Sending ${messages.length} messages to OpenAI`);
+    
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o',  // Using GPT-4o for better summarization
+        messages: messages,
+        temperature: 0.3,  // Lower temperature for more focused responses
+        max_tokens: 2000
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.text();
+      console.error('OpenAI API error:', errorData);
+      throw new Error(`OpenAI API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log('OpenAI response received successfully');
+    
+    if (!data.choices || data.choices.length === 0) {
+      console.error('Invalid response format from OpenAI:', data);
+      throw new Error('Invalid response format from OpenAI');
+    }
+
+    return data.choices[0].message.content;
+  } catch (error) {
+    console.error('Error calling OpenAI API:', error);
+    throw new Error('Failed to generate text with OpenAI: ' + error.message);
   }
-
-  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
-  console.log('First message:', messages[0].content.substring(0, 100) + '...');
-  console.log('User message:', messages[1].content.substring(0, 100) + '...');
-
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${openAIKey}`,
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      messages: messages,
-      stream: false,
-      temperature: 0.2, // Lower temperature for more focused summaries
-    }),
-  });
-
-  if (!response.ok) {
-    console.error('OpenAI API error:', response.status, response.statusText)
-    const errorDetails = await response.text()
-    console.error('OpenAI API error details:', errorDetails)
-    throw new Error('Failed to call OpenAI API');
-  }
-
-  const responseData = await response.json();
-  const output = responseData.choices[0].message.content;
-  console.log('Successfully generated response with length:', output.length);
-  console.log('Response preview:', output.substring(0, 100) + '...');
-  
-  return output;
-};
+}
