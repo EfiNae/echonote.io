@@ -82,10 +82,8 @@ gcp_project_id = ""
 gcp_project_number = ""
 gcp_jwt_path = "supabase/gcloud.json"
 
-# Functions configuration
+# Functions API configuration - removing the direct port setting
 [functions]
-# Port to use for Functions API.
-port = 54321
 
 # Individual function configuration
 [functions.generate-meta-summary]
