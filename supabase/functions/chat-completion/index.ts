@@ -1,22 +1,54 @@
 
-// deno-lint-ignore-file no-explicit-any
-import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { corsHeaders } from './utils/corsHeaders.ts'
-import { handleChatCompletion } from './handlers/chatHandler.ts'
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { handleChatCompletion } from "./handlers/chatHandler.ts";
+import { corsHeaders } from "./utils/corsHeaders.ts";
 
 serve(async (req) => {
-  // Handle CORS pre-flight request
+  // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
+    return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    return await handleChatCompletion(req)
+    const reqBody = await req.json();
+    const { 
+      messages = [], 
+      chatId, 
+      noteIds = [],
+      metaSummaryIds = [], // New: support for meta-summary IDs
+      isFirstMessage = false,
+      contextAlreadySent = false
+    } = reqBody;
+
+    // Process the chat completion request
+    const response = await handleChatCompletion({
+      messages,
+      chatId,
+      noteIds,
+      metaSummaryIds, // Pass meta-summary IDs to handler
+      isFirstMessage,
+      contextAlreadySent
+    });
+
+    // Return the successful response
+    return new Response(JSON.stringify(response), {
+      headers: { 
+        ...corsHeaders,
+        'Content-Type': 'application/json' 
+      },
+    });
   } catch (error) {
-    console.error('Function error:', error)
-    return new Response(JSON.stringify({ error: error.message }), {
+    console.error("Error in chat-completion edge function:", error);
+    
+    // Return an error response
+    return new Response(JSON.stringify({
+      error: error.message || 'An unknown error occurred',
+    }), {
       status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+      headers: { 
+        ...corsHeaders,
+        'Content-Type': 'application/json' 
+      },
+    });
   }
-})
+});

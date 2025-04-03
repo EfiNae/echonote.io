@@ -15,6 +15,8 @@ import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { useQueryClient } from '@tanstack/react-query';
+import MetaSummaryList from '@/components/dashboard/MetaSummaryList';
+import MetaSummaryDialog from '@/components/dashboard/MetaSummaryDialog';
 
 const Index = () => {
   const navigate = useNavigate();
@@ -28,6 +30,7 @@ const Index = () => {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState('all');
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
+  const [selectedMetaSummary, setSelectedMetaSummary] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
@@ -105,6 +108,10 @@ const Index = () => {
         />
         
         <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-gray-900">
+          {/* Meta-summaries section */}
+          <MetaSummaryList onMetaSummaryClick={(id) => setSelectedMetaSummary(id)} />
+          
+          {/* Pinned notes section */}
           {pinnedNotes.length > 0 && (
             <PinnedNotes 
               notes={pinnedNotes} 
@@ -113,6 +120,7 @@ const Index = () => {
             />
           )}
           
+          {/* Regular notes list */}
           <NotesList 
             notes={filteredNotes} 
             loading={notesLoading}
@@ -132,6 +140,12 @@ const Index = () => {
         noteId={selectedNote} 
         open={!!selectedNote} 
         onOpenChange={() => setSelectedNote(null)}
+      />
+      
+      <MetaSummaryDialog 
+        metaSummaryId={selectedMetaSummary} 
+        open={!!selectedMetaSummary} 
+        onOpenChange={() => setSelectedMetaSummary(null)}
       />
     </div>
   );

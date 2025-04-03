@@ -1,109 +1,125 @@
 
-// deno-lint-ignore-file no-explicit-any
-import { corsHeaders } from '../utils/corsHeaders.ts';
-import { formatNotesContext, getAttachedNoteIds } from '../services/noteService.ts';
-import { summarizeConversation } from '../services/messageService.ts';
 import { getChatCompletion } from '../services/openaiService.ts';
+import { getNotesForChat } from '../services/noteService.ts';
+import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
+import { supabaseClient } from '../utils/supabaseClient.ts';
 
-export const handleChatCompletion = async (req: Request): Promise<Response> => {
-  const requestBody = await req.json();
-
-  console.log('Request received:', {
-    chatId: requestBody.chatId || 'none',
-    isFirstMessage: requestBody.isFirstMessage || false,
-    contextAlreadySent: requestBody.contextAlreadySent || false,
-    messageCount: requestBody.messages?.length || 0,
-    hasNoteIds: (requestBody.noteIds?.length > 0) || false,
-  });
-
-  // Extract data from the request body
-  const { 
-    messages, 
-    isFirstMessage = false, 
-    contextAlreadySent = false 
-  } = requestBody;
-
-  if (!messages) {
-    return new Response(JSON.stringify({ error: 'Missing messages in the request body' }), {
-      status: 400,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-  }
-
-  // Get noteIds from request body
-  const noteIds = requestBody.noteIds || [];
-  
-  // Fetch the chat to get additional note IDs if available
-  let uniqueNoteIds = [...noteIds];
-  
-  if (requestBody.chatId) {
-    console.log(`Processing request for chat ${requestBody.chatId}`);
-    
-    // Get note IDs from either the new table or legacy field
-    const attachedNoteIds = await getAttachedNoteIds(requestBody.chatId);
-    
-    // Add any new note IDs to our collection
-    if (attachedNoteIds.length > 0) {
-      uniqueNoteIds = [...new Set([...uniqueNoteIds, ...attachedNoteIds])];
-    }
-  }
-  
-  // Format and fetch notes content - use different formats based on whether this is the first message
-  // and if context has already been sent
-  let noteContext = '';
-  if (uniqueNoteIds.length > 0) {
-    // Only send full context if it's the first message AND context hasn't been sent yet
-    const shouldSendFullContext = isFirstMessage && !contextAlreadySent;
-    
-    console.log(`Note context decision - uniqueNoteIds: ${uniqueNoteIds.length}, isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}, shouldSendFullContext: ${shouldSendFullContext}`);
-    
-    if (shouldSendFullContext) {
-      console.log(`Fetching FULL notes context for ${uniqueNoteIds.length} notes`);
-      noteContext = await formatNotesContext(uniqueNoteIds, true);
-    } else if (uniqueNoteIds.length > 0) {
-      console.log(`Fetching MINIMAL notes context for ${uniqueNoteIds.length} notes`);
-      noteContext = await formatNotesContext(uniqueNoteIds, false);
-    }
-  } else {
-    console.log('No notes attached to this chat, skipping context fetch');
-  }
-
-  // Include the system prompt
-  const systemPrompt = {
-    role: 'system',
-    content: `You are an assistant helping brainstorm ideas. Focus on answering the user's questions and providing helpful and creative insights. Be concise and to the point.`,
-  };
-
-  // Add note context to the system prompt if available
-  if (noteContext) {
-    console.log(`Adding note context to system prompt (length: ${noteContext.length} chars)`);
-    systemPrompt.content += `\n${noteContext}`;
-  } else {
-    console.log('No note context to add to system prompt');
-  }
-
-  // Apply conversation summarization to reduce token count
-  let processedMessages = summarizeConversation([...messages]);
-  
-  // Add the system prompt to the beginning of the messages array
-  processedMessages.unshift(systemPrompt);
-
+// Get the system prompt for brainstorming
+async function getBrainstormingSystemPrompt(): Promise<string> {
   try {
-    // Call OpenAI API to get completion
-    const output = await getChatCompletion(processedMessages);
+    const { data, error } = await supabaseClient
+      .from('system_prompts')
+      .select('content')
+      .eq('id', 'brainstorming')
+      .single();
 
-    // Return the completion text
-    return new Response(
-      JSON.stringify({ response: output }),
-      { 
-        status: 200,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      }
-    );
+    if (error) {
+      console.error('Error fetching system prompt:', error);
+      return 'You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas.';
+    }
+
+    return data.content;
   } catch (error) {
-    return new Response(JSON.stringify({ error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('Error in getBrainstormingSystemPrompt:', error);
+    return 'You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas.';
   }
-};
+}
+
+// Handle chat completion requests
+export async function handleChatCompletion({ 
+  messages, 
+  chatId, 
+  noteIds = [],
+  metaSummaryIds = [], 
+  isFirstMessage = false,
+  contextAlreadySent = false
+}: {
+  messages: any[],
+  chatId?: string,
+  noteIds?: string[],
+  metaSummaryIds?: string[],
+  isFirstMessage?: boolean,
+  contextAlreadySent?: boolean
+}) {
+  console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
+  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
+  console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
+
+  // Process chat if chatId is provided
+  if (chatId) {
+    // Only attempt to fetch additional context for the first message or if context hasn't been sent
+    if (isFirstMessage && !contextAlreadySent) {
+      console.log("First message detected, adding context");
+      
+      try {
+        // Get notes attached to the chat
+        const chatNotes = await getNotesForChat(chatId);
+        console.log(`Found ${chatNotes.length} notes attached to chat ${chatId}`);
+        
+        // Get meta-summaries attached to the chat
+        const chatMetaSummaries = await getMetaSummariesForChat(chatId);
+        console.log(`Found ${chatMetaSummaries.length} meta-summaries attached to chat ${chatId}`);
+        
+        if (chatNotes.length > 0 || chatMetaSummaries.length > 0) {
+          // Get the system prompt
+          const systemPrompt = await getBrainstormingSystemPrompt();
+          
+          // Add the system prompt message
+          messages = [
+            { role: "system", content: systemPrompt },
+            ...messages
+          ];
+          
+          // Add contextual information from notes if available
+          if (chatNotes.length > 0) {
+            const notesContext = chatNotes.map(note => 
+              `Note: "${note.title}"\n${note.summary || note.content || 'No content available'}`
+            ).join('\n\n---\n\n');
+            
+            messages = [
+              ...messages,
+              {
+                role: "system",
+                content: `The following notes are relevant to this conversation:\n\n${notesContext}`
+              }
+            ];
+          }
+          
+          // Add contextual information from meta-summaries if available
+          if (chatMetaSummaries.length > 0) {
+            const metaSummariesContext = chatMetaSummaries.map(ms => 
+              `Meta-Summary: "${ms.title}"\n${ms.content}`
+            ).join('\n\n---\n\n');
+            
+            messages = [
+              ...messages,
+              {
+                role: "system",
+                content: `The following meta-summaries are relevant to this conversation:\n\n${metaSummariesContext}`
+              }
+            ];
+          }
+        }
+      } catch (error) {
+        console.error("Error adding context to first message:", error);
+        // Continue without context if there's an error
+      }
+    } else {
+      // Basic system prompt for non-first messages
+      messages = [
+        { role: "system", content: "You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas." },
+        ...messages
+      ];
+    }
+  }
+
+  // Get the chat completion from OpenAI
+  console.log(`Sending ${messages.length} messages to GPT-4 for completion`);
+  const response = await getChatCompletion(messages);
+
+  // Return the response
+  return {
+    response,
+    messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
+  };
+}

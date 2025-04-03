@@ -1,48 +1,54 @@
 
-import { Search, Plus } from 'lucide-react';
-import type { UserProfile } from '@/types/notes';
+// Update to import DashboardActions instead of CreateNoteButton
+import React from 'react';
+import { Search } from 'lucide-react';
+import { Input } from '../ui/input';
+import { UserProfile } from '@/types/notes';
 import { ThemeToggle } from '@/components/theme/ThemeToggle';
-import { formatDateHeader } from '@/utils/date';
+import { Button } from '../ui/button';
+import { useTheme } from '@/contexts/ThemeContext';
+import DashboardActions from './DashboardActions';
 
 interface DashboardHeaderProps {
-  profile: UserProfile | null;
+  profile?: UserProfile;
+  onCreateNote: () => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  onCreateNote: () => void;
 }
 
-const DashboardHeader = ({ profile, searchQuery, onSearchChange, onCreateNote }: DashboardHeaderProps) => {
+const DashboardHeader: React.FC<DashboardHeaderProps> = ({ 
+  profile, 
+  onCreateNote,
+  searchQuery,
+  onSearchChange
+}) => {
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
+  
   return (
-    <div className="px-8 pt-8 pb-4">
-      <div className="flex justify-between items-center mb-2">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">
-          {profile?.user_type === 'student' ? 'Study Notes' : 'Work Notes'}
+    <div className={`sticky top-0 z-10 ${isDarkMode ? 'bg-gray-900/95 border-gray-800' : 'bg-white/80 border-gray-200'} backdrop-blur-md border-b p-4 flex flex-col gap-2`}>
+      <div className="flex justify-between items-center">
+        <h1 className={`text-xl font-semibold ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
+          {profile?.first_name ? `${profile.first_name}'s Notes` : 'My Notes'}
         </h1>
-        <div className="flex items-center space-x-2">
+        <div className="flex gap-2 items-center">
           <ThemeToggle />
-          
-          <div className="relative">
-            <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" />
-            <input 
-              type="text" 
-              placeholder={profile?.user_type === 'student' ? 'Search study notes...' : 'Search work notes...'} 
-              className="pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all shadow-sm bg-gray-50 dark:bg-gray-800 dark:text-gray-300"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-            />
-          </div>
-          
-          <button 
-            onClick={onCreateNote}
-            className="bg-indigo-600 dark:bg-indigo-500 text-white p-2 rounded-lg flex items-center hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-all shadow-sm"
-          >
-            <Plus size={20} />
-          </button>
         </div>
       </div>
-      <p className="text-md text-gray-500 dark:text-gray-400">
-        {formatDateHeader()}
-      </p>
+      <div className="flex flex-col sm:flex-row gap-3 justify-between items-center">
+        <div className="relative w-full sm:w-64 md:w-80 lg:w-96">
+          <Search className={`absolute left-2 top-2.5 h-4 w-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+          <Input
+            type="search"
+            placeholder="Search notes..."
+            className={`pl-8 w-full ${isDarkMode ? 'bg-gray-800 border-gray-700 focus:border-gray-600 text-white' : ''}`}
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+          />
+        </div>
+        
+        <DashboardActions onCreateNote={onCreateNote} />
+      </div>
     </div>
   );
 };

@@ -2,6 +2,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { fetchChatNotes } from '@/services/brainstormingService';
+import { fetchChatMetaSummaries } from '@/services/metaSummaryService';
 import { ChatMessage } from './types';
 
 export const useAIResponse = (chatId?: string) => {
@@ -27,13 +28,21 @@ export const useAIResponse = (chatId?: string) => {
       
       // Get note IDs for the current chat if we have a chatId
       let noteIds: string[] = [];
+      let metaSummaryIds: string[] = [];
+      
       if (chatId) {
         try {
+          // Get attached notes
           const notes = await fetchChatNotes(chatId);
           noteIds = notes.map(note => note.id);
           console.log(`Found ${noteIds.length} attached notes for chat ${chatId}`);
+          
+          // Get attached meta-summaries
+          const metaSummaries = await fetchChatMetaSummaries(chatId);
+          metaSummaryIds = metaSummaries.map(ms => ms.id);
+          console.log(`Found ${metaSummaryIds.length} attached meta-summaries for chat ${chatId}`);
         } catch (error) {
-          console.error('Error fetching notes for chat:', error);
+          console.error('Error fetching attachments for chat:', error);
         }
       }
       
@@ -53,19 +62,20 @@ export const useAIResponse = (chatId?: string) => {
         `shouldSendFullContext: ${shouldSendFullContext}`
       );
       
-      // Call our edge function with chatId and noteIds
+      // Call our edge function with chatId, noteIds, and metaSummaryIds
       const { data, error } = await supabase.functions.invoke('chat-completion', {
         body: { 
           messages: contextMessages,
           chatId: chatId,
           noteIds: noteIds,
+          metaSummaryIds: metaSummaryIds, // Pass meta-summary IDs to edge function
           isFirstMessage: shouldSendFullContext,
           contextAlreadySent: contextAlreadySent
         }
       });
       
-      // If this was the first successful message with notes, mark context as sent
-      if (shouldSendFullContext && !error && noteIds.length > 0) {
+      // If this was the first successful message with notes or meta-summaries, mark context as sent
+      if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
         sessionStorage.setItem(sessionKey, 'true');
         console.log(`Marked full context as sent for chat ${chatId}`);
       }
