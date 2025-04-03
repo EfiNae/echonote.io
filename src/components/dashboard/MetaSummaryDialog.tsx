@@ -169,7 +169,7 @@ const MetaSummaryDialog: React.FC<MetaSummaryDialogProps> = ({
                   <div className={`prose max-w-none ${isDarkMode ? 'prose-invert' : ''}`}>
                     <div 
                       className="summary-content" 
-                      dangerouslySetInnerHTML={formatSummary(metaSummary.content, false).__html} 
+                      dangerouslySetInnerHTML={formatSummary(metaSummary.content, false)} 
                     />
                   </div>
                 ) : (
@@ -181,7 +181,7 @@ const MetaSummaryDialog: React.FC<MetaSummaryDialogProps> = ({
                         </h3>
                         <div
                           className="summary-content text-sm"
-                          dangerouslySetInnerHTML={formatSummary(note.summary || '', !!note.is_rtl).__html}
+                          dangerouslySetInnerHTML={formatSummary(note.summary || '', !!note.is_rtl)}
                         />
                       </div>
                     ))}
