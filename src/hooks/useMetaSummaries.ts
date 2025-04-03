@@ -5,6 +5,7 @@ import {
   fetchMetaSummaries,
   createMetaSummary,
   getMetaSummary,
+  deleteMetaSummary,
   MetaSummary,
   attachMetaSummaryToChat,
   removeMetaSummaryFromChat,
@@ -41,6 +42,30 @@ export const useMetaSummaries = () => {
         variant: 'destructive',
       });
       console.error('Error creating meta-summary:', error);
+    },
+  });
+
+  const deleteMetaSummaryMutation = useMutation({
+    mutationFn: deleteMetaSummary,
+    onSuccess: (_, metaSummaryId) => {
+      queryClient.setQueryData(['meta-summaries'], (oldData: MetaSummary[] = []) => {
+        return oldData.filter(ms => ms.id !== metaSummaryId);
+      });
+      
+      queryClient.invalidateQueries({ queryKey: ['meta-summaries'] });
+      
+      toast({
+        title: 'Success',
+        description: 'Meta-summary deleted successfully.',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: `Failed to delete meta-summary: ${error.message}`,
+        variant: 'destructive',
+      });
+      console.error('Error deleting meta-summary:', error);
     },
   });
 
@@ -102,6 +127,8 @@ export const useMetaSummaries = () => {
     error,
     createMetaSummary: createMetaSummaryMutation.mutateAsync,
     isCreating: createMetaSummaryMutation.isPending,
+    deleteMetaSummary: deleteMetaSummaryMutation.mutateAsync,
+    isDeleting: deleteMetaSummaryMutation.isPending,
     // Updated these functions to match the expected parameter types
     attachMetaSummaryToChat: (params: { chatId: string, metaSummaryId: string }) => 
       attachToChat.mutateAsync(params),

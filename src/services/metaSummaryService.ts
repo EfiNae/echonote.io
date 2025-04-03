@@ -73,6 +73,18 @@ export const getMetaSummary = async (id: string): Promise<MetaSummary> => {
   return data as MetaSummary;
 };
 
+export const deleteMetaSummary = async (id: string): Promise<void> => {
+  const { error } = await supabase
+    .from('meta_summaries')
+    .delete()
+    .eq('id', id);
+    
+  if (error) {
+    console.error('Error deleting meta summary:', error);
+    throw error;
+  }
+};
+
 export const attachMetaSummaryToChat = async (
   chatId: string, 
   metaSummaryId: string
