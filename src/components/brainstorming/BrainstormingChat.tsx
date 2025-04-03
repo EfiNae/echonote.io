@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -144,7 +143,11 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       // Process each meta-summary
       for (const metaSummaryId of selectedMetaSummaryIds) {
         // Attach the meta-summary to the chat
-        await attachMetaSummaryToChat(chatId, metaSummaryId);
+        // Fix: Pass an object with chatId and metaSummaryId properties
+        await attachMetaSummaryToChat({
+          chatId,
+          metaSummaryId
+        });
       }
       
       // Get the newly attached meta-summaries for context
@@ -231,7 +234,11 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   
   const handleDetachMetaSummary = async (metaSummaryId: string) => {
     try {
-      await removeMetaSummaryFromChat(chatId, metaSummaryId);
+      // Fix: Pass an object with chatId and metaSummaryId properties
+      await removeMetaSummaryFromChat({
+        chatId, 
+        metaSummaryId
+      });
       
       // Add a system message about the removed meta-summary
       const removedMetaSummary = attachedMetaSummaries.find(ms => ms.id === metaSummaryId);

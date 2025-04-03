@@ -59,3 +59,21 @@ export const formatDateHeader = (): string => {
   const options: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' };
   return now.toLocaleDateString('en-US', options);
 };
+
+// Add the missing formatDashboardDate function
+export const formatDashboardDate = (date: Date): string => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  
+  const dateWithoutTime = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  
+  if (dateWithoutTime.getTime() === today.getTime()) {
+    return `Today at ${formatTime(date)}`;
+  } else if (dateWithoutTime.getTime() === yesterday.getTime()) {
+    return `Yesterday at ${formatTime(date)}`;
+  } else {
+    return formatDateTime(date);
+  }
+};

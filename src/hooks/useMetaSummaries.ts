@@ -45,6 +45,7 @@ export const useMetaSummaries = () => {
   });
 
   const attachToChat = useMutation({
+    // Update type to accept an object with chatId and metaSummaryId properties
     mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) =>
       attachMetaSummaryToChat(chatId, metaSummaryId),
     onSuccess: (_, variables) => {
@@ -66,6 +67,7 @@ export const useMetaSummaries = () => {
   });
   
   const removeFromChat = useMutation({
+    // Update type to accept an object with chatId and metaSummaryId properties
     mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) =>
       removeMetaSummaryFromChat(chatId, metaSummaryId),
     onSuccess: (_, variables) => {
@@ -100,9 +102,12 @@ export const useMetaSummaries = () => {
     error,
     createMetaSummary: createMetaSummaryMutation.mutateAsync,
     isCreating: createMetaSummaryMutation.isPending,
-    attachMetaSummaryToChat: attachToChat.mutateAsync,
+    // Updated these functions to match the expected parameter types
+    attachMetaSummaryToChat: (params: { chatId: string, metaSummaryId: string }) => 
+      attachToChat.mutateAsync(params),
     isAttaching: attachToChat.isPending,
-    removeMetaSummaryFromChat: removeFromChat.mutateAsync,
+    removeMetaSummaryFromChat: (params: { chatId: string, metaSummaryId: string }) => 
+      removeFromChat.mutateAsync(params),
     isRemoving: removeFromChat.isPending,
     useMetaSummariesForChat,
   };
