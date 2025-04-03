@@ -85,7 +85,7 @@ gcp_jwt_path = "supabase/gcloud.json"
 # Functions configuration
 [functions]
 # Port to use for Functions API.
-serve_port = 54321
+port = 54321
 
 # Individual function configuration
 [functions.generate-meta-summary]
