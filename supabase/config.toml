@@ -82,10 +82,11 @@ gcp_project_id = ""
 gcp_project_number = ""
 gcp_jwt_path = "supabase/gcloud.json"
 
-# Fix the functions section format
+# Functions configuration
 [functions]
 # Port to use for Functions API.
-port = 54321
+serve_port = 54321
 
+# Individual function configuration
 [functions.generate-meta-summary]
 verify_jwt = true
