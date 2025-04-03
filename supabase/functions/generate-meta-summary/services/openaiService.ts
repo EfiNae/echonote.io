@@ -11,6 +11,8 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
+  console.log('First message:', messages[0].content.substring(0, 100) + '...');
+  console.log('User message:', messages[1].content.substring(0, 100) + '...');
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -22,6 +24,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       model: 'gpt-4o',
       messages: messages,
       stream: false,
+      temperature: 0.2, // Lower temperature for more focused summaries
     }),
   });
 
@@ -34,7 +37,8 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
 
   const responseData = await response.json();
   const output = responseData.choices[0].message.content;
-  console.log('Successfully generated response');
+  console.log('Successfully generated response with length:', output.length);
+  console.log('Response preview:', output.substring(0, 100) + '...');
   
   return output;
 };
