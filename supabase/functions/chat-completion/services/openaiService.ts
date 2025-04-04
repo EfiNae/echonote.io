@@ -3,14 +3,14 @@
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
 // Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[]): Promise<string> => {
+export const getChatCompletion = async (messages: any[], temperature: number = 0.3): Promise<string> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
 
   if (!openAIKey) {
     throw new Error('Missing OpenAI API key in environment');
   }
 
-  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4 model`);
+  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model with temperature ${temperature}`);
 
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -21,6 +21,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     body: JSON.stringify({
       model: 'gpt-4o',
       messages: messages,
+      temperature: temperature,
       stream: false,
     }),
   });

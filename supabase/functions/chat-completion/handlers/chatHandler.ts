@@ -25,6 +25,43 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
   }
 }
 
+// Get the system prompt for meta-summary discussion
+async function getMetaSummaryDiscussionPrompt(): Promise<string> {
+  try {
+    const { data, error } = await supabaseClient
+      .from('system_prompts')
+      .select('content')
+      .eq('id', 'metaSummaryDiscussion')
+      .single();
+
+    if (error) {
+      console.error('Error fetching meta-summary discussion prompt:', error);
+      return `
+You are an AI Brainstorming Assistant.
+The user just attached a meta-summary. Immediately:
+1. Briefly restate key points of the meta-summary in your own words (1-2 sentences).
+2. Provide at least three creative directions or action steps for deeper brainstorming based on the meta-summary content.
+3. Ask a thought-provoking question that encourages the user to explore one of these directions further.
+
+Be specific, actionable, and creative. The user is counting on your guidance to make the most of this meta-summary.
+      `;
+    }
+
+    return data.content;
+  } catch (error) {
+    console.error('Error in getMetaSummaryDiscussionPrompt:', error);
+    return `
+You are an AI Brainstorming Assistant.
+The user just attached a meta-summary. Immediately:
+1. Briefly restate key points of the meta-summary in your own words (1-2 sentences).
+2. Provide at least three creative directions or action steps for deeper brainstorming based on the meta-summary content.
+3. Ask a thought-provoking question that encourages the user to explore one of these directions further.
+
+Be specific, actionable, and creative. The user is counting on your guidance to make the most of this meta-summary.
+    `;
+  }
+}
+
 // Handle chat completion requests
 export async function handleChatCompletion({ 
   messages, 
@@ -53,14 +90,21 @@ export async function handleChatCompletion({
   if (metaSummaryDiscussion) {
     console.log("Processing a meta-summary discussion request with custom system prompt");
     
-    // Use the provided system prompt for meta-summary discussions
+    // If no custom system prompt is provided, get the default one
+    if (!systemPrompt) {
+      systemPrompt = await getMetaSummaryDiscussionPrompt();
+    }
+    
+    // Temperature set to 0.7 for more creative responses
+    console.log(`Using system prompt for meta-summary discussion: ${systemPrompt.substring(0, 100)}...`);
+    
     const customMessages = [
-      { role: "system", content: systemPrompt || 'You are an AI Brainstorming Assistant that helps users explore ideas from meta-summaries' },
+      { role: "system", content: systemPrompt },
       ...messages
     ];
     
-    console.log(`Sending ${customMessages.length} messages to GPT-4 for meta-summary discussion`);
-    const response = await getChatCompletion(customMessages);
+    console.log(`Sending ${customMessages.length} messages to GPT-4o for meta-summary discussion (temperature 0.7)`);
+    const response = await getChatCompletion(customMessages, 0.7);
     
     return {
       response,
@@ -137,7 +181,7 @@ export async function handleChatCompletion({
   }
 
   // Get the chat completion from OpenAI
-  console.log(`Sending ${messages.length} messages to GPT-4 for completion`);
+  console.log(`Sending ${messages.length} messages to GPT-4o for completion`);
   const response = await getChatCompletion(messages);
 
   // Return the response

@@ -68,7 +68,7 @@ export const useAIResponse = (chatId?: string) => {
           messages: contextMessages,
           chatId: chatId,
           noteIds: noteIds,
-          metaSummaryIds: metaSummaryIds, // Pass meta-summary IDs to edge function
+          metaSummaryIds: metaSummaryIds,
           isFirstMessage: shouldSendFullContext,
           contextAlreadySent: contextAlreadySent
         }

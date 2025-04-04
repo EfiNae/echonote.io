@@ -95,13 +95,27 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       
       if (error) {
         console.error('Error fetching meta-summary discussion prompt:', error);
-        return 'You are an AI Brainstorming Assistant. The user just attached a meta-summary. Please restate it briefly, suggest creative directions for brainstorming, and offer relevant questions to explore.';
+        return `
+You are an AI Brainstorming Assistant.
+The user just attached a meta-summary. Immediately:
+1. Briefly restate key points of the meta-summary in your own words (1-2 sentences).
+2. Provide at least three creative directions or action steps for deeper brainstorming based on the meta-summary content.
+3. Ask a thought-provoking question that encourages the user to explore one of these directions further.
+
+Be specific, actionable, and creative. The user is counting on your guidance to make the most of this meta-summary.`;
       }
       
       return data.content;
     } catch (error) {
       console.error('Error in fetchMetaSummaryDiscussionPrompt:', error);
-      return 'You are an AI Brainstorming Assistant. The user just attached a meta-summary. Please restate it briefly, suggest creative directions for brainstorming, and offer relevant questions to explore.';
+      return `
+You are an AI Brainstorming Assistant.
+The user just attached a meta-summary. Immediately:
+1. Briefly restate key points of the meta-summary in your own words (1-2 sentences).
+2. Provide at least three creative directions or action steps for deeper brainstorming based on the meta-summary content.
+3. Ask a thought-provoking question that encourages the user to explore one of these directions further.
+
+Be specific, actionable, and creative. The user is counting on your guidance to make the most of this meta-summary.`;
     }
   };
 
