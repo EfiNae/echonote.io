@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -28,13 +29,17 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const { addNotesToChat, removeNoteFromChat, fetchNotesForChat } = useBrainstormingChats();
-  const { attachMetaSummaryToChat, removeMetaSummaryFromChat, useMetaSummariesForChat } = useMetaSummaries();
+  const { 
+    attachMetaSummaryToChat, 
+    removeMetaSummaryFromChat, 
+    useMetaSummariesForChat 
+  } = useMetaSummaries();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   
   // Use the custom hook for chat meta summaries
-  const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading } = useMetaSummariesForChat(chatId);
+  const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
   
   // Use the custom hook for handling chat messages, passing the chatId
   const { 
@@ -140,30 +145,36 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     try {
       if (selectedMetaSummaryIds.length === 0) return;
       
+      console.log("Attaching meta-summaries:", selectedMetaSummaryIds);
+      
       // Process each meta-summary
       for (const metaSummaryId of selectedMetaSummaryIds) {
         // Attach the meta-summary to the chat
-        // Fix: Pass an object with chatId and metaSummaryId properties
         await attachMetaSummaryToChat({
           chatId,
           metaSummaryId
         });
       }
       
-      // Get the newly attached meta-summaries for context
-      const newMetaSummaries = attachedMetaSummaries.filter(ms => 
-        selectedMetaSummaryIds.includes(ms.id)
-      );
+      // Refresh the meta-summaries list
+      await refetchMetaSummaries();
+      
+      // Get the newly attached meta-summaries
+      const updatedMetaSummaries = await refetchMetaSummaries();
+      const newMetaSummaries = updatedMetaSummaries.data || [];
       
       // Create a system message with the meta-summary titles
-      const contextMessage = `New meta-summaries attached to the conversation: ${newMetaSummaries.map(ms => ms.title).join(', ')}`;
+      const contextMessage = `New meta-summaries attached to the conversation: ${newMetaSummaries
+        .filter(ms => selectedMetaSummaryIds.includes(ms.id))
+        .map(ms => ms.title)
+        .join(', ')}`;
       
       // Add a system message to inform the AI about attached meta-summaries
       addSystemMessage(contextMessage);
       
       // For each meta-summary, add its content as context in a system message
       for (const metaSummaryId of selectedMetaSummaryIds) {
-        const metaSummary = attachedMetaSummaries.find(ms => ms.id === metaSummaryId);
+        const metaSummary = newMetaSummaries.find(ms => ms.id === metaSummaryId);
         if (metaSummary) {
           addSystemMessage(`Meta-summary "${metaSummary.title}":\n${metaSummary.content}`);
         }
@@ -202,6 +213,8 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         description: "Failed to attach meta-summaries to this chat.",
         variant: "destructive",
       });
+    } finally {
+      setIsAttachMetaModalOpen(false);
     }
   };
   
@@ -234,11 +247,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   
   const handleDetachMetaSummary = async (metaSummaryId: string) => {
     try {
-      // Fix: Pass an object with chatId and metaSummaryId properties
       await removeMetaSummaryFromChat({
         chatId, 
         metaSummaryId
       });
+      
+      // Refresh the meta-summaries list
+      await refetchMetaSummaries();
       
       // Add a system message about the removed meta-summary
       const removedMetaSummary = attachedMetaSummaries.find(ms => ms.id === metaSummaryId);

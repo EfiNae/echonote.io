@@ -15,7 +15,7 @@ serve(async (req) => {
       messages = [], 
       chatId, 
       noteIds = [],
-      metaSummaryIds = [], // New: support for meta-summary IDs
+      metaSummaryIds = [], // Support for meta-summary IDs
       isFirstMessage = false,
       contextAlreadySent = false
     } = reqBody;

@@ -13,7 +13,7 @@ import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 interface ChatHeaderProps {
   title: string;
   onAttachNotes: () => void;
-  onAttachMetaSummaries?: () => void;
+  onAttachMetaSummaries: () => void;
   attachedNotesCount: number;
   attachedMetaSummariesCount?: number;
   attachedNotes: Note[];
@@ -39,7 +39,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
-  const [isMetaSummaryModalOpen, setIsMetaSummaryModalOpen] = useState(false);
   
   const totalAttached = attachedNotesCount + attachedMetaSummariesCount;
   
@@ -82,7 +81,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                 <Button 
                   variant="outline" 
                   size="sm" 
-                  onClick={() => setIsMetaSummaryModalOpen(true)}
+                  onClick={onAttachMetaSummaries}
                   className={`${isDarkMode ? 'hover:bg-gray-800 text-gray-300 border-gray-700' : ''} flex items-center`}
                 >
                   <Layers className="h-4 w-4 mr-1" />
@@ -149,21 +148,6 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
           ))}
         </div>
       )}
-      
-      <AttachMetaSummaryModal
-        isOpen={isMetaSummaryModalOpen}
-        onClose={() => setIsMetaSummaryModalOpen(false)}
-        onAttach={(metaSummaryIds) => {
-          if (onAttachMetaSummaries) {
-            // Call a function in parent component that will handle the attachment
-            // This is just a placeholder, we'll implement the actual function later
-            // For now we just close the modal
-            setIsMetaSummaryModalOpen(false);
-          }
-        }}
-        existingMetaSummaryIds={attachedMetaSummaries.map(ms => ms.id)}
-        maxMetaSummaries={maxMetaSummaries}
-      />
     </div>
   );
 };

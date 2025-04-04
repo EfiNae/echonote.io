@@ -68,8 +68,8 @@ export const AttachMetaSummaryModal: React.FC<AttachMetaSummaryModalProps> = ({
   };
   
   const handleAttach = () => {
+    console.log("AttachMetaSummaryModal - Attaching ids:", selectedMetaSummaryIds);
     onAttach(selectedMetaSummaryIds);
-    onClose();
   };
   
   const remainingSlots = maxMetaSummaries - existingMetaSummaryIds.length;
