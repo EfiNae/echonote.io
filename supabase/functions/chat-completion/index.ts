@@ -15,9 +15,11 @@ serve(async (req) => {
       messages = [], 
       chatId, 
       noteIds = [],
-      metaSummaryIds = [], // Support for meta-summary IDs
+      metaSummaryIds = [], 
       isFirstMessage = false,
-      contextAlreadySent = false
+      contextAlreadySent = false,
+      metaSummaryDiscussion = false,
+      systemPrompt = ''
     } = reqBody;
 
     // Process the chat completion request
@@ -25,9 +27,11 @@ serve(async (req) => {
       messages,
       chatId,
       noteIds,
-      metaSummaryIds, // Pass meta-summary IDs to handler
+      metaSummaryIds,
       isFirstMessage,
-      contextAlreadySent
+      contextAlreadySent,
+      metaSummaryDiscussion,
+      systemPrompt
     });
 
     // Return the successful response

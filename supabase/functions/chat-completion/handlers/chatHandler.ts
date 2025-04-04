@@ -32,18 +32,41 @@ export async function handleChatCompletion({
   noteIds = [],
   metaSummaryIds = [], 
   isFirstMessage = false,
-  contextAlreadySent = false
+  contextAlreadySent = false,
+  metaSummaryDiscussion = false,
+  systemPrompt = ''
 }: {
   messages: any[],
   chatId?: string,
   noteIds?: string[],
   metaSummaryIds?: string[],
   isFirstMessage?: boolean,
-  contextAlreadySent?: boolean
+  contextAlreadySent?: boolean,
+  metaSummaryDiscussion?: boolean,
+  systemPrompt?: string
 }) {
   console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
-  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
+  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}, metaSummaryDiscussion: ${metaSummaryDiscussion}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
+  
+  // Handle meta-summary discussion requests (specifically triggered when a meta-summary is attached)
+  if (metaSummaryDiscussion) {
+    console.log("Processing a meta-summary discussion request with custom system prompt");
+    
+    // Use the provided system prompt for meta-summary discussions
+    const customMessages = [
+      { role: "system", content: systemPrompt || 'You are an AI Brainstorming Assistant that helps users explore ideas from meta-summaries' },
+      ...messages
+    ];
+    
+    console.log(`Sending ${customMessages.length} messages to GPT-4 for meta-summary discussion`);
+    const response = await getChatCompletion(customMessages);
+    
+    return {
+      response,
+      messages: messages
+    };
+  }
 
   // Process chat if chatId is provided
   if (chatId) {

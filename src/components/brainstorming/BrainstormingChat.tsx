@@ -12,6 +12,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
 import { MetaSummary } from '@/services/metaSummaryService';
+import { supabase } from '@/integrations/supabase/client';
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -79,6 +80,74 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         title: "Error",
         description: "Failed to send your message. Please try again.",
         variant: "destructive",
+      });
+    }
+  };
+
+  // Fetch meta-summary discussion prompt from the database
+  const fetchMetaSummaryDiscussionPrompt = async (): Promise<string> => {
+    try {
+      const { data, error } = await supabase
+        .from('system_prompts')
+        .select('content')
+        .eq('id', 'metaSummaryDiscussion')
+        .single();
+      
+      if (error) {
+        console.error('Error fetching meta-summary discussion prompt:', error);
+        return 'You are an AI Brainstorming Assistant. The user just attached a meta-summary. Please restate it briefly, suggest creative directions for brainstorming, and offer relevant questions to explore.';
+      }
+      
+      return data.content;
+    } catch (error) {
+      console.error('Error in fetchMetaSummaryDiscussionPrompt:', error);
+      return 'You are an AI Brainstorming Assistant. The user just attached a meta-summary. Please restate it briefly, suggest creative directions for brainstorming, and offer relevant questions to explore.';
+    }
+  };
+
+  // Function to trigger the meta-summary discussion with AI
+  const triggerMetaSummaryDiscussion = async (metaSummary: MetaSummary) => {
+    try {
+      console.log("Triggering meta-summary discussion for:", metaSummary.title);
+      
+      // Fetch the system prompt
+      const systemPrompt = await fetchMetaSummaryDiscussionPrompt();
+      
+      // Call the chat-completion edge function with the specialized system prompt and meta-summary content
+      const { data, error } = await supabase.functions.invoke('chat-completion', {
+        body: { 
+          messages: [
+            { role: "user", content: metaSummary.content }
+          ],
+          metaSummaryDiscussion: true,
+          systemPrompt
+        }
+      });
+      
+      if (error) {
+        console.error('Error getting meta-summary discussion:', error);
+        throw error;
+      }
+      
+      if (!data || !data.response) {
+        console.error('Invalid response format from AI assistant:', data);
+        throw new Error('Received invalid response format');
+      }
+      
+      // Add the AI's creative suggestions as an assistant message
+      addAssistantMessage(data.response);
+    } catch (error) {
+      console.error('Error triggering meta-summary discussion:', error);
+      
+      // Add a fallback message if there's an error
+      addAssistantMessage(
+        "I've received the meta-summary information. Let me think about some creative directions we could explore with this content..."
+      );
+      
+      toast({
+        title: "Notice",
+        description: "The AI had trouble generating detailed suggestions. Using basic response instead.",
+        variant: "default",
       });
     }
   };
@@ -157,14 +226,11 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       }
       
       // Refresh the meta-summaries list
-      await refetchMetaSummaries();
-      
-      // Get the newly attached meta-summaries
       const updatedMetaSummaries = await refetchMetaSummaries();
-      const newMetaSummaries = updatedMetaSummaries.data || [];
+      const metaSummaries = updatedMetaSummaries.data || [];
       
       // Create a system message with the meta-summary titles
-      const contextMessage = `New meta-summaries attached to the conversation: ${newMetaSummaries
+      const contextMessage = `New meta-summaries attached to the conversation: ${metaSummaries
         .filter(ms => selectedMetaSummaryIds.includes(ms.id))
         .map(ms => ms.title)
         .join(', ')}`;
@@ -172,34 +238,17 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       // Add a system message to inform the AI about attached meta-summaries
       addSystemMessage(contextMessage);
       
-      // For each meta-summary, add its content as context in a system message
+      // For the newly attached meta-summaries, add their content as context in a system message
+      // and trigger the discussion
       for (const metaSummaryId of selectedMetaSummaryIds) {
-        const metaSummary = newMetaSummaries.find(ms => ms.id === metaSummaryId);
+        const metaSummary = metaSummaries.find(ms => ms.id === metaSummaryId);
         if (metaSummary) {
           addSystemMessage(`Meta-summary "${metaSummary.title}":\n${metaSummary.content}`);
+          
+          // Trigger the meta-summary discussion with AI
+          await triggerMetaSummaryDiscussion(metaSummary);
         }
       }
-      
-      // Determine the language for response
-      const userMessages = messages.filter(msg => msg.role === "user");
-      let responseLanguage = "en";
-      
-      if (userMessages.length > 0) {
-        const lastUserMessage = userMessages[userMessages.length - 1].content;
-        // Simple detection for Hebrew
-        if (/[\u0590-\u05FF]/.test(lastUserMessage)) {
-          responseLanguage = "he";
-        }
-      }
-      
-      // Add AI response acknowledging the added meta-summaries
-      setTimeout(() => {
-        if (responseLanguage === "he") {
-          addAssistantMessage("קיבלתי את המידע מהמטא-סיכומים שלך. אני אשתמש במידע מורחב זה כדי לעזור לך בדיון.");
-        } else {
-          addAssistantMessage("I've received the information from your meta-summaries. I'll use this synthesized content to help enhance our discussion.");
-        }
-      }, 1000);
       
       // Show success message
       toast({
