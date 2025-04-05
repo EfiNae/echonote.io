@@ -11,9 +11,16 @@ export const getChatCompletion = async (messages: any[], temperature: number = 0
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model with temperature ${temperature}`);
-  console.log('Messages structure:', JSON.stringify(messages.map(m => ({ role: m.role, contentLength: m.content.length }))));
-
+  
   try {
+    // Log message structure for debugging (without exposing full content)
+    const messageStructure = messages.map(m => ({
+      role: m.role,
+      contentLength: m.content ? m.content.length : 0,
+      contentStart: m.content ? `${m.content.substring(0, 30)}...` : 'empty'
+    }));
+    console.log('Messages structure:', JSON.stringify(messageStructure));
+
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {

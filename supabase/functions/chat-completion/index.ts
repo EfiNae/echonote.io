@@ -29,7 +29,8 @@ serve(async (req) => {
       metaSummaryIdsCount: metaSummaryIds.length,
       isFirstMessage,
       contextAlreadySent,
-      metaSummaryDiscussion
+      metaSummaryDiscussion: metaSummaryDiscussion ? "true" : "false",
+      hasSystemPrompt: systemPrompt ? "true" : "false"
     });
 
     // Process the chat completion request
