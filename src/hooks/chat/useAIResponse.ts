@@ -82,6 +82,11 @@ export const useAIResponse = (chatId?: string) => {
       
       if (error) {
         console.error('Error calling AI assistant:', error);
+        
+        // Log more detailed error information if available
+        if (error.message) console.error('Error message:', error.message);
+        if (error.details) console.error('Error details:', error.details);
+        
         toast({
           title: 'Error',
           description: 'Failed to get AI response. Please try again.',
@@ -103,6 +108,13 @@ export const useAIResponse = (chatId?: string) => {
       return data.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
+      // Log the detailed error structure for debugging
+      if (error instanceof Error) {
+        console.error('Error name:', error.name);
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
+      }
+      
       toast({
         title: 'Error',
         description: 'Failed to get AI response. Please try again.',

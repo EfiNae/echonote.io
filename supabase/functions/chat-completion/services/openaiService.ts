@@ -11,31 +11,49 @@ export const getChatCompletion = async (messages: any[], temperature: number = 0
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model with temperature ${temperature}`);
+  console.log('Messages structure:', JSON.stringify(messages.map(m => ({ role: m.role, contentLength: m.content.length }))));
 
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${openAIKey}`,
-    },
-    body: JSON.stringify({
-      model: 'gpt-4o',
-      messages: messages,
-      temperature: temperature,
-      stream: false,
-    }),
-  });
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${openAIKey}`,
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o',
+        messages: messages,
+        temperature: temperature,
+        stream: false,
+      }),
+    });
 
-  if (!response.ok) {
-    console.error('OpenAI API error:', response.status, response.statusText)
-    const errorDetails = await response.text()
-    console.error('OpenAI API error details:', errorDetails)
-    throw new Error('Failed to call OpenAI API');
+    if (!response.ok) {
+      console.error('OpenAI API error:', response.status, response.statusText);
+      
+      try {
+        const errorDetails = await response.text();
+        console.error('OpenAI API error details:', errorDetails);
+      } catch (e) {
+        console.error('Failed to read error details:', e);
+      }
+      
+      throw new Error(`Failed to call OpenAI API: ${response.status} ${response.statusText}`);
+    }
+
+    const responseData = await response.json();
+    
+    if (!responseData || !responseData.choices || responseData.choices.length === 0) {
+      console.error('Invalid response format from OpenAI:', responseData);
+      throw new Error('Invalid response format from OpenAI');
+    }
+    
+    const output = responseData.choices[0].message.content;
+    console.log('Successfully generated response');
+    
+    return output;
+  } catch (error) {
+    console.error('Error in getChatCompletion:', error);
+    throw error; // Re-throw to allow proper error handling upstream
   }
-
-  const responseData = await response.json();
-  const output = responseData.choices[0].message.content;
-  console.log('Successfully generated response');
-  
-  return output;
 };

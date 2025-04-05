@@ -1,36 +1,41 @@
 
-import { supabaseClient } from '../utils/supabaseClient.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.31.0';
 
-// Get meta-summaries for a specific chat by chat ID
-export async function getMetaSummariesForChat(chatId: string): Promise<any[]> {
+const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
+const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+// Get meta summaries for a specific chat
+export async function getMetaSummariesForChat(chatId: string) {
   try {
-    // First get the meta-summary IDs from the junction table
-    const { data: attachedMetaSummaries, error: attachedError } = await supabaseClient
-      .from('chat_attached_meta_summaries')
+    const { data, error } = await supabase
+      .from('chat_meta_summaries')
       .select('meta_summary_id')
       .eq('chat_id', chatId);
 
-    if (attachedError) {
-      console.error('Error fetching attached meta-summaries:', attachedError);
-      throw attachedError;
-    }
-
-    if (!attachedMetaSummaries || attachedMetaSummaries.length === 0) {
+    if (error) {
+      console.error('Error fetching meta summary IDs for chat:', error);
       return [];
     }
 
-    // Extract the meta-summary IDs
-    const metaSummaryIds = attachedMetaSummaries.map(item => item.meta_summary_id);
+    // If no meta-summaries are attached to this chat, return empty array
+    if (!data || data.length === 0) {
+      return [];
+    }
+
+    // Extract meta-summary IDs
+    const metaSummaryIds = data.map(item => item.meta_summary_id);
 
     // Fetch the actual meta-summaries
-    const { data: metaSummaries, error: metaSummaryError } = await supabaseClient
+    const { data: metaSummaries, error: metaSummariesError } = await supabase
       .from('meta_summaries')
-      .select('id, title, content, summaries_included, created_at')
+      .select('*')
       .in('id', metaSummaryIds);
 
-    if (metaSummaryError) {
-      console.error('Error fetching meta-summaries:', metaSummaryError);
-      throw metaSummaryError;
+    if (metaSummariesError) {
+      console.error('Error fetching meta-summaries:', metaSummariesError);
+      return [];
     }
 
     return metaSummaries || [];
