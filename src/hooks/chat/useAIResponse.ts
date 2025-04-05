@@ -29,7 +29,6 @@ export const useAIResponse = (chatId?: string) => {
       // Get note IDs for the current chat if we have a chatId
       let noteIds: string[] = [];
       let metaSummaryIds: string[] = [];
-      let metaSummaryDiscussion = false;
       
       if (chatId) {
         try {
@@ -42,21 +41,6 @@ export const useAIResponse = (chatId?: string) => {
           const metaSummaries = await fetchChatMetaSummaries(chatId);
           metaSummaryIds = metaSummaries.map(ms => ms.id);
           console.log(`Found ${metaSummaryIds.length} attached meta-summaries for chat ${chatId}`);
-          
-          // Check if the last message was attaching a meta-summary
-          const lastUserMessage = messages
-            .filter(m => m.role === 'user')
-            .slice(-1)[0]?.content?.toLowerCase() || "";
-          
-          // If the last message mentioned attaching a meta-summary and we have meta-summaries
-          if (
-            (lastUserMessage.includes("attach") || lastUserMessage.includes("added") || lastUserMessage.includes("linked")) && 
-            (lastUserMessage.includes("meta") || lastUserMessage.includes("summary")) &&
-            metaSummaryIds.length > 0
-          ) {
-            console.log("Detected meta-summary attachment in last message, enabling discussion mode");
-            metaSummaryDiscussion = true;
-          }
         } catch (error) {
           console.error('Error fetching attachments for chat:', error);
         }
@@ -75,8 +59,7 @@ export const useAIResponse = (chatId?: string) => {
         `Context info - chatId: ${chatId}, ` +
         `isFirstMessage: ${isFirstMessage}, ` + 
         `contextAlreadySent: ${contextAlreadySent}, ` +
-        `shouldSendFullContext: ${shouldSendFullContext}, ` +
-        `metaSummaryDiscussion: ${metaSummaryDiscussion}`
+        `shouldSendFullContext: ${shouldSendFullContext}`
       );
       
       // Call our edge function with chatId, noteIds, and metaSummaryIds
@@ -85,10 +68,9 @@ export const useAIResponse = (chatId?: string) => {
           messages: contextMessages,
           chatId: chatId,
           noteIds: noteIds,
-          metaSummaryIds: metaSummaryIds,
+          metaSummaryIds: metaSummaryIds, // Pass meta-summary IDs to edge function
           isFirstMessage: shouldSendFullContext,
-          contextAlreadySent: contextAlreadySent,
-          metaSummaryDiscussion: metaSummaryDiscussion
+          contextAlreadySent: contextAlreadySent
         }
       });
       
@@ -100,11 +82,6 @@ export const useAIResponse = (chatId?: string) => {
       
       if (error) {
         console.error('Error calling AI assistant:', error);
-        
-        // Log more detailed error information if available
-        if (error.message) console.error('Error message:', error.message);
-        if (error.details) console.error('Error details:', error.details);
-        
         toast({
           title: 'Error',
           description: 'Failed to get AI response. Please try again.',
@@ -126,13 +103,6 @@ export const useAIResponse = (chatId?: string) => {
       return data.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
-      // Log the detailed error structure for debugging
-      if (error instanceof Error) {
-        console.error('Error name:', error.name);
-        console.error('Error message:', error.message);
-        console.error('Error stack:', error.stack);
-      }
-      
       toast({
         title: 'Error',
         description: 'Failed to get AI response. Please try again.',

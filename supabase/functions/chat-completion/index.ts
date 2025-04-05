@@ -15,34 +15,19 @@ serve(async (req) => {
       messages = [], 
       chatId, 
       noteIds = [],
-      metaSummaryIds = [], 
+      metaSummaryIds = [], // Support for meta-summary IDs
       isFirstMessage = false,
-      contextAlreadySent = false,
-      metaSummaryDiscussion = false,
-      systemPrompt = ''
+      contextAlreadySent = false
     } = reqBody;
-
-    console.log("Chat-completion request received:", {
-      messageCount: messages.length,
-      chatId,
-      noteIdsCount: noteIds.length,
-      metaSummaryIdsCount: metaSummaryIds.length,
-      isFirstMessage,
-      contextAlreadySent,
-      metaSummaryDiscussion: metaSummaryDiscussion ? "true" : "false",
-      hasSystemPrompt: systemPrompt ? "true" : "false"
-    });
 
     // Process the chat completion request
     const response = await handleChatCompletion({
       messages,
       chatId,
       noteIds,
-      metaSummaryIds,
+      metaSummaryIds, // Pass meta-summary IDs to handler
       isFirstMessage,
-      contextAlreadySent,
-      metaSummaryDiscussion,
-      systemPrompt
+      contextAlreadySent
     });
 
     // Return the successful response
@@ -55,15 +40,9 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error in chat-completion edge function:", error);
     
-    // Create a detailed error message
-    const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred';
-    const errorStack = error instanceof Error ? error.stack : 'No stack trace available';
-    
-    // Return an error response with detailed information
+    // Return an error response
     return new Response(JSON.stringify({
-      error: errorMessage,
-      stack: errorStack,
-      message: 'Failed to process chat completion request'
+      error: error.message || 'An unknown error occurred',
     }), {
       status: 500,
       headers: { 
