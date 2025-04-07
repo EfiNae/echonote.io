@@ -36,11 +36,13 @@ export const useAIResponse = (chatId?: string) => {
       if (chatId) {
         try {
           // Get attached notes
+          console.log(`Fetching notes for chat ${chatId}`);
           const notes = await fetchChatNotes(chatId);
           noteIds = notes.map(note => note.id);
           console.log(`Found ${noteIds.length} attached notes for chat ${chatId}`);
           
           // Get attached meta-summaries
+          console.log(`Fetching meta-summaries for chat ${chatId}`);
           const metaSummaries = await fetchChatMetaSummaries(chatId);
           metaSummaryIds = metaSummaries.map(ms => ms.id);
           console.log(`Found ${metaSummaryIds.length} attached meta-summaries for chat ${chatId}`);
@@ -118,7 +120,15 @@ export const useAIResponse = (chatId?: string) => {
       } catch (invokeError) {
         console.error('Error invoking chat-completion function:', invokeError);
         console.error('Error details:', JSON.stringify(invokeError, null, 2));
-        throw invokeError;
+        
+        // More specific error message based on the error type
+        let errorMessage = "I'm sorry, I couldn't process your request right now.";
+        
+        if (invokeError.message && invokeError.message.includes('Failed to fetch')) {
+          errorMessage = "I'm having trouble connecting to the AI service. Please check your internet connection and try again.";
+        }
+        
+        return errorMessage;
       }
     } catch (error) {
       console.error('Error getting AI response:', error);

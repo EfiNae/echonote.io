@@ -11,7 +11,7 @@ export interface Note {
 // Get notes attached to a specific chat
 export async function getNotesForChat(chatId: string): Promise<Note[]> {
   try {
-    console.log(`Fetching notes for chat: ${chatId}`);
+    console.log(`[noteService] Fetching notes for chat: ${chatId}`);
     
     // First, get the note IDs attached to this chat
     const { data: attachedNotes, error: attachedError } = await supabaseClient
@@ -20,11 +20,11 @@ export async function getNotesForChat(chatId: string): Promise<Note[]> {
       .eq('chat_id', chatId);
       
     if (attachedError) {
-      console.error('Error fetching chat_attached_notes:', attachedError);
+      console.error('[noteService] Error fetching chat_attached_notes:', attachedError);
       return [];
     }
     
-    console.log(`Found ${attachedNotes?.length || 0} attached note IDs`);
+    console.log(`[noteService] Found ${attachedNotes?.length || 0} attached note IDs`);
     
     if (!attachedNotes || attachedNotes.length === 0) {
       return [];
@@ -40,14 +40,14 @@ export async function getNotesForChat(chatId: string): Promise<Note[]> {
       .in('id', noteIds);
       
     if (notesError) {
-      console.error('Error fetching notes:', notesError);
+      console.error('[noteService] Error fetching notes:', notesError);
       return [];
     }
     
-    console.log(`Successfully fetched ${notes?.length || 0} notes`);
+    console.log(`[noteService] Successfully fetched ${notes?.length || 0} notes`);
     return notes || [];
   } catch (error) {
-    console.error('Unexpected error in getNotesForChat:', error);
+    console.error('[noteService] Unexpected error in getNotesForChat:', error);
     return [];
   }
 }
