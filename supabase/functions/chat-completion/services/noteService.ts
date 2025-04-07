@@ -1,93 +1,53 @@
 
-import { adminClient } from '../utils/supabaseClient.ts'
+import { supabaseClient } from '../utils/supabaseClient.ts';
 
-// Function to format the notes for better context
-export const formatNotesContext = async (noteIds: string[], isFirstMessage: boolean = false): Promise<string> => {
-  if (!noteIds || noteIds.length === 0) {
-    return '';
-  }
+export interface Note {
+  id: string;
+  title: string;
+  content?: string;
+  summary?: string;
+}
 
+// Get notes attached to a specific chat
+export async function getNotesForChat(chatId: string): Promise<Note[]> {
   try {
-    console.log(`Formatting notes context for ${noteIds.length} notes. isFirstMessage: ${isFirstMessage}`);
+    console.log(`Fetching notes for chat: ${chatId}`);
     
-    // Use the admin client to bypass RLS policies
-    const { data: notes, error } = await adminClient
-      .from('notes')
-      .select('id, title, content, summary')
-      .in('id', noteIds);
-
-    if (error) {
-      console.error('Error fetching notes for context:', error);
-      return '';
-    }
-
-    if (!notes || notes.length === 0) {
-      return '';
-    }
-
-    // For the first message, include comprehensive note content
-    if (isFirstMessage) {
-      // Format notes for better context with full content
-      let formattedNotes = '  IMPORTANT - USER HAS ATTACHED NOTES WITH THIS CONTENT:\n';
-      formattedNotes += '  =========================================\n\n';
-
-      notes.forEach((note, index) => {
-        formattedNotes += `  NOTE ${index + 1} - ID: "${note.id}" - Title: "${note.title}"\n\n`;
-        formattedNotes += `  Content:\n${note.summary || note.content || "No content"}\n\n`;
-      });
-
-      formattedNotes += '  =========================================\n';
-      
-      console.log(`FIRST MESSAGE: Full note context included for ${notes.length} notes`);
-      return formattedNotes;
-    } 
-    // For subsequent messages, only include note IDs and titles for reference
-    else {
-      let formattedNotes = '  REFERENCE - User has these notes attached (IDs and titles only):\n';
-      
-      notes.forEach((note, index) => {
-        formattedNotes += `  NOTE ${index + 1} - ID: "${note.id}" - Title: "${note.title}"\n`;
-      });
-      
-      console.log(`SUBSEQUENT MESSAGE: Minimal note context included for ${notes.length} notes`);
-      return formattedNotes;
-    }
-  } catch (error) {
-    console.error('Error formatting notes context:', error);
-    return '';
-  }
-};
-
-// Function to safely get attached notes from either the new table or legacy field
-export const getAttachedNoteIds = async (chatId: string): Promise<string[]> => {
-  try {
-    // First try the chat_attached_notes table using the admin client to bypass RLS
-    const { data: attachedNotes, error: attachedNotesError } = await adminClient
+    // First, get the note IDs attached to this chat
+    const { data: attachedNotes, error: attachedError } = await supabaseClient
       .from('chat_attached_notes')
       .select('note_id')
       .eq('chat_id', chatId);
-    
-    if (!attachedNotesError && attachedNotes && attachedNotes.length > 0) {
-      console.log(`Found ${attachedNotes.length} notes in chat_attached_notes table`);
-      return attachedNotes.map(item => item.note_id);
+      
+    if (attachedError) {
+      console.error('Error fetching chat_attached_notes:', attachedError);
+      return [];
     }
     
-    // Fallback to legacy note_ids field
-    console.log('Falling back to legacy note_ids field');
-    const { data: chat, error: chatError } = await adminClient
-      .from('brainstorming_chats')
-      .select('note_ids')
-      .eq('id', chatId)
-      .single();
+    console.log(`Found ${attachedNotes?.length || 0} attached note IDs`);
     
-    if (!chatError && chat && chat.note_ids && chat.note_ids.length > 0) {
-      console.log(`Found ${chat.note_ids.length} notes in legacy field`);
-      return chat.note_ids;
+    if (!attachedNotes || attachedNotes.length === 0) {
+      return [];
     }
     
-    return [];
+    // Extract note IDs
+    const noteIds = attachedNotes.map(n => n.note_id);
+    
+    // Then, get the actual notes
+    const { data: notes, error: notesError } = await supabaseClient
+      .from('notes')
+      .select('id, title, content, summary')
+      .in('id', noteIds);
+      
+    if (notesError) {
+      console.error('Error fetching notes:', notesError);
+      return [];
+    }
+    
+    console.log(`Successfully fetched ${notes?.length || 0} notes`);
+    return notes || [];
   } catch (error) {
-    console.error('Error getting attached note IDs:', error);
+    console.error('Unexpected error in getNotesForChat:', error);
     return [];
   }
-};
+}

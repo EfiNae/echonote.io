@@ -13,6 +13,9 @@ export const useAIResponse = (chatId?: string) => {
     isFirstMessage: boolean
   ): Promise<string> => {
     try {
+      console.log(`Getting AI response for message with ${userMessage.length} characters`);
+      console.log(`Chat ID: ${chatId || 'none'}, isFirstMessage: ${isFirstMessage}`);
+      
       // Collect all previous messages to provide context (excluding hidden system messages)
       const contextMessages = messages
         .filter(msg => !msg.isHidden)
@@ -24,7 +27,7 @@ export const useAIResponse = (chatId?: string) => {
       // Add the new user message
       contextMessages.push({ role: 'user', content: userMessage });
       
-      console.log("Calling AI with context messages count:", contextMessages.length);
+      console.log(`Calling AI with ${contextMessages.length} context messages`);
       
       // Get note IDs for the current chat if we have a chatId
       let noteIds: string[] = [];
@@ -63,46 +66,63 @@ export const useAIResponse = (chatId?: string) => {
       );
       
       // Call our edge function with chatId, noteIds, and metaSummaryIds
-      const { data, error } = await supabase.functions.invoke('chat-completion', {
-        body: { 
-          messages: contextMessages,
-          chatId: chatId,
-          noteIds: noteIds,
-          metaSummaryIds: metaSummaryIds, // Pass meta-summary IDs to edge function
-          isFirstMessage: shouldSendFullContext,
-          contextAlreadySent: contextAlreadySent
+      console.log('Invoking chat-completion edge function');
+      const startTime = Date.now();
+      
+      try {
+        const { data, error } = await supabase.functions.invoke('chat-completion', {
+          body: { 
+            messages: contextMessages,
+            chatId: chatId,
+            noteIds: noteIds,
+            metaSummaryIds: metaSummaryIds,
+            isFirstMessage: shouldSendFullContext,
+            contextAlreadySent: contextAlreadySent
+          }
+        });
+        
+        const endTime = Date.now();
+        console.log(`Edge function call completed in ${endTime - startTime}ms`);
+        
+        // If this was the first successful message with notes or meta-summaries, mark context as sent
+        if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
+          sessionStorage.setItem(sessionKey, 'true');
+          console.log(`Marked full context as sent for chat ${chatId}`);
         }
-      });
-      
-      // If this was the first successful message with notes or meta-summaries, mark context as sent
-      if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
-        sessionStorage.setItem(sessionKey, 'true');
-        console.log(`Marked full context as sent for chat ${chatId}`);
+        
+        if (error) {
+          console.error('Error calling chat-completion:', error);
+          // More detailed error logging
+          console.error('Error details:', JSON.stringify(error));
+          
+          toast({
+            title: 'Error',
+            description: 'Failed to get AI response. Please try again.',
+            variant: 'destructive',
+          });
+          return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+        }
+        
+        if (!data || !data.response) {
+          console.error('Invalid response format from AI assistant:', data);
+          toast({
+            title: 'Error',
+            description: 'Received invalid response format. Please try again.',
+            variant: 'destructive',
+          });
+          return "I'm sorry, I received an invalid response format. Let's continue our discussion.";
+        }
+        
+        console.log(`Received AI response with ${data.response.length} characters`);
+        return data.response;
+      } catch (invokeError) {
+        console.error('Error invoking chat-completion function:', invokeError);
+        console.error('Error details:', JSON.stringify(invokeError, null, 2));
+        throw invokeError;
       }
-      
-      if (error) {
-        console.error('Error calling AI assistant:', error);
-        toast({
-          title: 'Error',
-          description: 'Failed to get AI response. Please try again.',
-          variant: 'destructive',
-        });
-        return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
-      }
-      
-      if (!data || !data.response) {
-        console.error('Invalid response format from AI assistant:', data);
-        toast({
-          title: 'Error',
-          description: 'Received invalid response format. Please try again.',
-          variant: 'destructive',
-        });
-        return "I'm sorry, I received an invalid response format. Let's continue our discussion.";
-      }
-      
-      return data.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
+      console.error('Error details:', JSON.stringify(error, null, 2));
       toast({
         title: 'Error',
         description: 'Failed to get AI response. Please try again.',
