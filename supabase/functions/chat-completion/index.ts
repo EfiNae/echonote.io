@@ -20,6 +20,9 @@ serve(async (req) => {
       contextAlreadySent = false
     } = reqBody;
 
+    console.log(`Processing chat completion request for chat: ${chatId || 'unknown'}`);
+    console.log(`Messages count: ${messages.length}, Notes: ${noteIds.length}, Meta-summaries: ${metaSummaryIds.length}`);
+
     // Process the chat completion request
     const response = await handleChatCompletion({
       messages,
@@ -40,9 +43,10 @@ serve(async (req) => {
   } catch (error) {
     console.error("Error in chat-completion edge function:", error);
     
-    // Return an error response
+    // Return a more detailed error response
     return new Response(JSON.stringify({
       error: error.message || 'An unknown error occurred',
+      success: false
     }), {
       status: 500,
       headers: { 

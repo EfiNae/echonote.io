@@ -87,7 +87,7 @@ export const useAIResponse = (chatId?: string) => {
           description: 'Failed to get AI response. Please try again.',
           variant: 'destructive',
         });
-        return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+        return "I'm sorry, I couldn't process your request right now. Please try again in a moment.";
       }
       
       if (!data || !data.response) {
@@ -97,7 +97,7 @@ export const useAIResponse = (chatId?: string) => {
           description: 'Received invalid response format. Please try again.',
           variant: 'destructive',
         });
-        return "I'm sorry, I received an invalid response format. Let's continue our discussion.";
+        return "I'm sorry, I received an invalid response format. Please try again.";
       }
       
       return data.response;
@@ -105,10 +105,10 @@ export const useAIResponse = (chatId?: string) => {
       console.error('Error getting AI response:', error);
       toast({
         title: 'Error',
-        description: 'Failed to get AI response. Please try again.',
+        description: `Failed to get AI response: ${error.message || 'Unknown error'}`,
         variant: 'destructive',
       });
-      return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+      return "I'm sorry, I couldn't process your request right now. Please try again in a moment.";
     }
   };
   
