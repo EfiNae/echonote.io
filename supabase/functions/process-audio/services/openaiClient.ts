@@ -1,0 +1,62 @@
+
+// OpenAI client for generating summaries and titles
+const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+
+/**
+ * Generates a summary and title using OpenAI's GPT model
+ * @param transcription The transcribed text to summarize
+ * @param systemPrompt The system prompt to guide the model
+ * @param language The language of the transcription
+ * @returns Object containing the generated summary and title
+ */
+export async function generateSummary(
+  transcription: string,
+  systemPrompt: string,
+  language: string = "en"
+): Promise<{ summary: string; title: string }> {
+  if (!OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY is not set");
+  }
+
+  console.log(`Generating summary using GPT-4o-mini for ${language} content`);
+  
+  try {
+    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${OPENAI_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `Language: ${language}\n\nTranscription:\n${transcription}` }
+        ],
+        temperature: 0.3,
+        max_tokens: 800
+      })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("OpenAI API error:", errorText);
+      throw new Error(`Summary generation failed: ${response.status} ${errorText}`);
+    }
+
+    const result = await response.json();
+    const aiResponse = result.choices[0].message.content;
+    
+    // Parse the AI response to extract summary and title
+    const titleMatch = aiResponse.match(/TITLE:\s*(.*?)(?:\n|$)/);
+    const summaryMatch = aiResponse.match(/SUMMARY:\s*([\s\S]*?)(?:$)/);
+    
+    const title = titleMatch ? titleMatch[1].trim() : `Meeting Note ${new Date().toLocaleString()}`;
+    const summary = summaryMatch ? summaryMatch[1].trim() : aiResponse;
+    
+    return { summary, title };
+  } catch (error) {
+    console.error("Error in OpenAI summary generation:", error);
+    throw error;
+  }
+}

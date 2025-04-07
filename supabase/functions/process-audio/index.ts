@@ -1,8 +1,8 @@
 
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { transcribeWithWhisper } from "../transcribe-audio/whisperService.ts";
-import { createSummaryWithTitle } from "../transcribe-audio/summaryService.ts";
-import { detectRTLText, detectHebrewText } from "../transcribe-audio/services/languageDetector.ts";
+import { transcribeWithWhisper } from "./whisperService.ts";
+import { createSummaryWithTitle } from "./summaryService.ts";
+import { detectRTLText, detectHebrewText } from "./services/languageDetector.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
