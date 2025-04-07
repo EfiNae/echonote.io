@@ -46,6 +46,15 @@ export const useAIResponse = (chatId?: string) => {
           const metaSummaries = await fetchChatMetaSummaries(chatId);
           metaSummaryIds = metaSummaries.map(ms => ms.id);
           console.log(`Found ${metaSummaryIds.length} attached meta-summaries for chat ${chatId}`);
+          console.log("Meta summary IDs:", metaSummaryIds);
+          
+          if (metaSummaries.length > 0) {
+            console.log("Meta summaries found:", metaSummaries.map(ms => ({
+              id: ms.id,
+              title: ms.title,
+              contentPreview: ms.content.substring(0, 50) + '...'
+            })));
+          }
         } catch (error) {
           console.error('Error fetching attachments for chat:', error);
         }
@@ -54,17 +63,20 @@ export const useAIResponse = (chatId?: string) => {
       // Check if this chat has already received the full context
       // We'll use sessionStorage to track this on a per-chat basis
       const sessionKey = `chat-${chatId}-context-sent`;
-      const contextAlreadySent = sessionStorage.getItem(sessionKey) === 'true';
+      let contextAlreadySent = sessionStorage.getItem(sessionKey) === 'true';
       
-      // Only set isFirstMessage to true if it's actually the first message AND
-      // we haven't already sent the context in this session
-      const shouldSendFullContext = isFirstMessage && !contextAlreadySent;
+      // For meta-summaries, we want to always send them (they may have been added after the chat started)
+      // So if we have meta-summaries, we'll ignore the contextAlreadySent flag
+      if (metaSummaryIds.length > 0) {
+        console.log("Meta-summaries found, forcing context to be sent");
+        contextAlreadySent = false;
+      }
       
       console.log(
         `Context info - chatId: ${chatId}, ` +
         `isFirstMessage: ${isFirstMessage}, ` + 
         `contextAlreadySent: ${contextAlreadySent}, ` +
-        `shouldSendFullContext: ${shouldSendFullContext}`
+        `metaSummaryIds: ${metaSummaryIds.length}`
       );
       
       // Call our edge function with chatId, noteIds, and metaSummaryIds
@@ -78,7 +90,7 @@ export const useAIResponse = (chatId?: string) => {
             chatId: chatId,
             noteIds: noteIds,
             metaSummaryIds: metaSummaryIds,
-            isFirstMessage: shouldSendFullContext,
+            isFirstMessage: isFirstMessage,
             contextAlreadySent: contextAlreadySent
           }
         });
@@ -88,7 +100,7 @@ export const useAIResponse = (chatId?: string) => {
         console.log('Edge function response:', data); // Log the full response for debugging
         
         // If this was the first successful message with notes or meta-summaries, mark context as sent
-        if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
+        if (!contextAlreadySent && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
           sessionStorage.setItem(sessionKey, 'true');
           console.log(`Marked full context as sent for chat ${chatId}`);
         }

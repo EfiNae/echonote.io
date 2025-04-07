@@ -39,6 +39,14 @@ export async function getMetaSummariesForChat(chatId: string): Promise<any[]> {
     }
 
     console.log(`[metaSummaryService] Successfully fetched ${metaSummaries?.length || 0} meta-summaries`);
+    console.log('[metaSummaryService] Meta-summaries content preview:', 
+      metaSummaries?.map(ms => ({ 
+        id: ms.id, 
+        title: ms.title,
+        contentPreview: ms.content ? `${ms.content.substring(0, 50)}...` : 'No content'
+      }))
+    );
+    
     return metaSummaries || [];
   } catch (error) {
     console.error('[metaSummaryService] Error in getMetaSummariesForChat:', error);

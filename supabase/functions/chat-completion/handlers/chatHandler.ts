@@ -54,8 +54,8 @@ export async function handleChatCompletion({
     
     if (chatId) {
       // Only attempt to fetch additional context for the first message or if context hasn't been sent
-      if (isFirstMessage && !contextAlreadySent) {
-        console.log("First message detected, adding context");
+      if (!contextAlreadySent) {
+        console.log("Adding context to this message");
         
         try {
           // Get notes attached to the chat
@@ -65,6 +65,13 @@ export async function handleChatCompletion({
           // Get meta-summaries attached to the chat
           chatMetaSummaries = await getMetaSummariesForChat(chatId);
           console.log(`Found ${chatMetaSummaries.length} meta-summaries attached to chat ${chatId}`);
+          
+          if (chatMetaSummaries.length > 0) {
+            console.log("Meta summaries content preview:");
+            chatMetaSummaries.forEach(ms => {
+              console.log(`- ${ms.title}: ${ms.content.substring(0, 100)}...`);
+            });
+          }
         } catch (contextError) {
           console.error("Error retrieving context for chat:", contextError);
           // Continue without context if there's an error
@@ -107,13 +114,28 @@ export async function handleChatCompletion({
           `Meta-Summary: "${ms.title}"\n${ms.content}`
         ).join('\n\n---\n\n');
         
+        // Add instructions on how to utilize meta-summaries
+        const metaInstructions = `
+You have been provided with meta-summaries that contain synthesized information from multiple notes. 
+When the user asks about this content or when it's relevant to the conversation:
+1. Refer to the specific meta-summary by title when appropriate
+2. Suggest possible actions the user might take based on this information, such as:
+   - Creating quiz questions to test knowledge
+   - Outlining study plans
+   - Identifying key concepts for further exploration
+   - Developing projects based on the material
+3. Offer to elaborate on any specific part of the meta-summary content
+        `;
+        
         messages = [
           ...messages,
           {
             role: "system",
-            content: `The following meta-summaries are relevant to this conversation:\n\n${metaSummariesContext}`
+            content: `${metaInstructions}\n\nThe following meta-summaries are relevant to this conversation:\n\n${metaSummariesContext}`
           }
         ];
+        
+        console.log("Added meta-summaries context to messages");
       }
     } else {
       // Basic system prompt for chats without a chatId
@@ -136,5 +158,59 @@ export async function handleChatCompletion({
     console.error("Error in handleChatCompletion:", error);
     console.error("Error details:", error.stack);
     throw error; // Rethrow to be handled at the edge function level
+  }
+}
+
+// This is the function expected by index.ts
+export async function handleChatRequest(req: Request): Promise<Response> {
+  const corsHeaders = {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  };
+  
+  // Parse the request body
+  try {
+    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent } = await req.json();
+    
+    console.log("Chat request received with params:", {
+      messageCount: messages.length,
+      chatId: chatId || 'not provided',
+      noteIdsCount: noteIds?.length || 0,
+      metaSummaryIdsCount: metaSummaryIds?.length || 0,
+      isFirstMessage: isFirstMessage || false,
+      contextAlreadySent: contextAlreadySent || false
+    });
+    
+    // Process the chat completion
+    const result = await handleChatCompletion({
+      messages,
+      chatId,
+      noteIds,
+      metaSummaryIds,
+      isFirstMessage,
+      contextAlreadySent
+    });
+    
+    // Return the chat completion result
+    return new Response(
+      JSON.stringify(result),
+      { 
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200 
+      }
+    );
+  } catch (error) {
+    console.error("Error handling chat request:", error);
+    
+    return new Response(
+      JSON.stringify({
+        error: "Failed to process chat request",
+        details: error.message
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      }
+    );
   }
 }
