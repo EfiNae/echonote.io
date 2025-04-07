@@ -1,5 +1,5 @@
 
-import { supabaseClient } from '../utils/supabaseClient.ts';
+import { adminClient } from '../utils/supabaseClient.ts';
 
 export interface Note {
   id: string;
@@ -14,7 +14,7 @@ export async function getNotesForChat(chatId: string): Promise<Note[]> {
     console.log(`[noteService] Fetching notes for chat: ${chatId}`);
     
     // First, get the note IDs attached to this chat
-    const { data: attachedNotes, error: attachedError } = await supabaseClient
+    const { data: attachedNotes, error: attachedError } = await adminClient
       .from('chat_attached_notes')
       .select('note_id')
       .eq('chat_id', chatId);
@@ -34,7 +34,7 @@ export async function getNotesForChat(chatId: string): Promise<Note[]> {
     const noteIds = attachedNotes.map(n => n.note_id);
     
     // Then, get the actual notes
-    const { data: notes, error: notesError } = await supabaseClient
+    const { data: notes, error: notesError } = await adminClient
       .from('notes')
       .select('id, title, content, summary')
       .in('id', noteIds);

@@ -1,9 +1,58 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "./utils/corsHeaders.ts";
-import { handleChatRequest } from "./handlers/chatHandler.ts";
+import { handleChatCompletion } from "./handlers/chatHandler.ts";
 
 console.log("Chat completion edge function started");
+
+// Create a wrapper function to handle HTTP requests
+async function handleChatRequest(req: Request): Promise<Response> {
+  // Parse the request body
+  try {
+    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent } = await req.json();
+    
+    console.log("Chat request received with params:", {
+      messageCount: messages.length,
+      chatId: chatId || 'not provided',
+      noteIdsCount: noteIds?.length || 0,
+      metaSummaryIdsCount: metaSummaryIds?.length || 0,
+      isFirstMessage: isFirstMessage || false,
+      contextAlreadySent: contextAlreadySent || false
+    });
+    
+    // Process the chat completion
+    const result = await handleChatCompletion({
+      messages,
+      chatId,
+      noteIds,
+      metaSummaryIds,
+      isFirstMessage,
+      contextAlreadySent
+    });
+    
+    // Return the chat completion result
+    return new Response(
+      JSON.stringify(result),
+      { 
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 200 
+      }
+    );
+  } catch (error) {
+    console.error("Error handling chat request:", error);
+    
+    return new Response(
+      JSON.stringify({
+        error: "Failed to process chat request",
+        details: error.message
+      }),
+      {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      }
+    );
+  }
+}
 
 serve(async (req) => {
   console.log("Chat completion request received");

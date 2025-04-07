@@ -2,13 +2,13 @@
 import { getChatCompletion } from '../services/openaiService.ts';
 import { getNotesForChat } from '../services/noteService.ts';
 import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
-import { supabaseClient } from '../utils/supabaseClient.ts';
+import { adminClient } from '../utils/supabaseClient.ts';
 
 // Get the system prompt for brainstorming
 async function getBrainstormingSystemPrompt(): Promise<string> {
   try {
     console.log('Fetching brainstorming system prompt');
-    const { data, error } = await supabaseClient
+    const { data, error } = await adminClient
       .from('system_prompts')
       .select('content')
       .eq('id', 'brainstorming')

@@ -1,5 +1,5 @@
 
-import { supabaseClient } from '../utils/supabaseClient.ts';
+import { adminClient } from '../utils/supabaseClient.ts';
 
 // Get meta-summaries for a specific chat by chat ID
 export async function getMetaSummariesForChat(chatId: string): Promise<any[]> {
@@ -7,7 +7,7 @@ export async function getMetaSummariesForChat(chatId: string): Promise<any[]> {
     console.log(`[metaSummaryService] Fetching meta-summaries for chat: ${chatId}`);
     
     // First get the meta-summary IDs from the junction table
-    const { data: attachedMetaSummaries, error: attachedError } = await supabaseClient
+    const { data: attachedMetaSummaries, error: attachedError } = await adminClient
       .from('chat_attached_meta_summaries')
       .select('meta_summary_id')
       .eq('chat_id', chatId);
@@ -28,7 +28,7 @@ export async function getMetaSummariesForChat(chatId: string): Promise<any[]> {
     const metaSummaryIds = attachedMetaSummaries.map(item => item.meta_summary_id);
 
     // Fetch the actual meta-summaries
-    const { data: metaSummaries, error: metaSummaryError } = await supabaseClient
+    const { data: metaSummaries, error: metaSummaryError } = await adminClient
       .from('meta_summaries')
       .select('id, title, content, summaries_included, created_at')
       .in('id', metaSummaryIds);

@@ -85,6 +85,7 @@ export const useAIResponse = (chatId?: string) => {
         
         const endTime = Date.now();
         console.log(`Edge function call completed in ${endTime - startTime}ms`);
+        console.log('Edge function response:', data); // Log the full response for debugging
         
         // If this was the first successful message with notes or meta-summaries, mark context as sent
         if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
@@ -127,6 +128,12 @@ export const useAIResponse = (chatId?: string) => {
         if (invokeError.message && invokeError.message.includes('Failed to fetch')) {
           errorMessage = "I'm having trouble connecting to the AI service. Please check your internet connection and try again.";
         }
+        
+        toast({
+          title: 'Error',
+          description: 'Failed to connect to AI service. Please try again.',
+          variant: 'destructive',
+        });
         
         return errorMessage;
       }
