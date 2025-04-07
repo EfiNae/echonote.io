@@ -43,6 +43,7 @@ export const useAIResponse = (chatId?: string) => {
           console.log(`Found ${metaSummaryIds.length} attached meta-summaries for chat ${chatId}`);
         } catch (error) {
           console.error('Error fetching attachments for chat:', error);
+          // Continue without attachments rather than failing completely
         }
       }
       
@@ -59,7 +60,9 @@ export const useAIResponse = (chatId?: string) => {
         `Context info - chatId: ${chatId}, ` +
         `isFirstMessage: ${isFirstMessage}, ` + 
         `contextAlreadySent: ${contextAlreadySent}, ` +
-        `shouldSendFullContext: ${shouldSendFullContext}`
+        `shouldSendFullContext: ${shouldSendFullContext}, ` +
+        `noteIds: ${noteIds.length}, ` +
+        `metaSummaryIds: ${metaSummaryIds.length}`
       );
       
       // Call our edge function with chatId, noteIds, and metaSummaryIds
@@ -68,14 +71,14 @@ export const useAIResponse = (chatId?: string) => {
           messages: contextMessages,
           chatId: chatId,
           noteIds: noteIds,
-          metaSummaryIds: metaSummaryIds, // Pass meta-summary IDs to edge function
+          metaSummaryIds: metaSummaryIds,
           isFirstMessage: shouldSendFullContext,
           contextAlreadySent: contextAlreadySent
         }
       });
       
       // If this was the first successful message with notes or meta-summaries, mark context as sent
-      if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
+      if (shouldSendFullContext && !error && (noteIds.length > 0 || metaSummaryIds.length > 0) && data?.success) {
         sessionStorage.setItem(sessionKey, 'true');
         console.log(`Marked full context as sent for chat ${chatId}`);
       }
@@ -84,7 +87,7 @@ export const useAIResponse = (chatId?: string) => {
         console.error('Error calling AI assistant:', error);
         toast({
           title: 'Error',
-          description: 'Failed to get AI response. Please try again.',
+          description: `Failed to get AI response: ${error.message || 'Unknown error'}`,
           variant: 'destructive',
         });
         return "I'm sorry, I couldn't process your request right now. Please try again in a moment.";
@@ -101,7 +104,7 @@ export const useAIResponse = (chatId?: string) => {
       }
       
       return data.response;
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error getting AI response:', error);
       toast({
         title: 'Error',

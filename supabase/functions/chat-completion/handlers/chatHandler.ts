@@ -1,130 +1,128 @@
 
+// deno-lint-ignore-file no-explicit-any
+import { getNotes } from '../services/noteService.ts';
+import { getMetaSummaries } from '../services/metaSummaryService.ts';
 import { getChatCompletion } from '../services/openaiService.ts';
-import { getNotesForChat } from '../services/noteService.ts';
-import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
-import { supabaseClient } from '../utils/supabaseClient.ts';
+import { createSystemMessage } from '../services/messageService.ts';
 
-// Get the system prompt for brainstorming
-async function getBrainstormingSystemPrompt(): Promise<string> {
-  try {
-    const { data, error } = await supabaseClient
-      .from('system_prompts')
-      .select('content')
-      .eq('id', 'brainstorming')
-      .single();
-
-    if (error) {
-      console.error('Error fetching system prompt:', error);
-      return 'You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas. When presented with meta-summaries or notes, immediately analyze them and offer 3-4 creative directions or insights based on the content.';
-    }
-
-    return data.content;
-  } catch (error) {
-    console.error('Error in getBrainstormingSystemPrompt:', error);
-    return 'You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas. When presented with meta-summaries or notes, immediately analyze them and offer 3-4 creative directions or insights based on the content.';
-  }
+// Type for chat completion request
+interface ChatCompletionRequest {
+  messages: any[];
+  chatId?: string;
+  noteIds?: string[];
+  metaSummaryIds?: string[];
+  isFirstMessage: boolean;
+  contextAlreadySent: boolean;
 }
 
-// Handle chat completion requests
-export async function handleChatCompletion({ 
-  messages, 
-  chatId, 
-  noteIds = [],
-  metaSummaryIds = [], 
-  isFirstMessage = false,
-  contextAlreadySent = false
-}: {
-  messages: any[],
-  chatId?: string,
-  noteIds?: string[],
-  metaSummaryIds?: string[],
-  isFirstMessage?: boolean,
-  contextAlreadySent?: boolean
-}) {
-  console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
-  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
-  console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
+// Type for chat completion response
+interface ChatCompletionResponse {
+  response: string;
+  success: boolean;
+  contextSent?: boolean;
+}
 
+/**
+ * Handles chat completion requests with enhanced context awareness
+ */
+export const handleChatCompletion = async ({
+  messages,
+  chatId,
+  noteIds = [],
+  metaSummaryIds = [],
+  isFirstMessage,
+  contextAlreadySent,
+}: ChatCompletionRequest): Promise<ChatCompletionResponse> => {
   try {
-    // Process chat if chatId is provided
-    if (chatId) {
-      // Only attempt to fetch additional context for the first message or if context hasn't been sent
-      if (isFirstMessage && !contextAlreadySent) {
-        console.log("First message detected, adding context");
-        
+    console.log(`Processing chat completion for chat: ${chatId || 'unknown'}`);
+    console.log(`Message count: ${messages.length}, Note IDs: ${noteIds.length}, Meta-summary IDs: ${metaSummaryIds.length}`);
+    console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
+
+    // Initialize the array of messages to send to OpenAI
+    const openAIMessages = [...messages];
+
+    // Boolean to track if we sent context in this request
+    let sentContextInThisRequest = false;
+
+    // Only add the extra context if this is the first message and context hasn't been sent before
+    if (isFirstMessage && !contextAlreadySent) {
+      console.log('This is the first message and context has not been sent before, adding context');
+      
+      // Create system message - always include this for first message
+      const systemMessage = await createSystemMessage();
+      openAIMessages.unshift(systemMessage);
+      
+      // Add note content if available and this is first message
+      if (noteIds.length > 0) {
+        console.log(`Adding ${noteIds.length} notes to context`);
         try {
-          // Get notes attached to the chat
-          const chatNotes = await getNotesForChat(chatId);
-          console.log(`Found ${chatNotes.length} notes attached to chat ${chatId}`);
-          
-          // Get meta-summaries attached to the chat
-          const chatMetaSummaries = await getMetaSummariesForChat(chatId);
-          console.log(`Found ${chatMetaSummaries.length} meta-summaries attached to chat ${chatId}`);
-          
-          if (chatNotes.length > 0 || chatMetaSummaries.length > 0) {
-            // Get the system prompt
-            const systemPrompt = await getBrainstormingSystemPrompt();
-            
-            // Add the system prompt message
-            messages = [
-              { role: "system", content: systemPrompt },
-              ...messages
-            ];
-            
-            // Add contextual information from notes if available
-            if (chatNotes.length > 0) {
-              const notesContext = chatNotes.map(note => 
-                `Note: "${note.title}"\n${note.summary || note.content || 'No content available'}`
-              ).join('\n\n---\n\n');
-              
-              messages = [
-                ...messages,
-                {
-                  role: "system",
-                  content: `The following notes are relevant to this conversation:\n\n${notesContext}`
-                }
-              ];
-            }
-            
-            // Add contextual information from meta-summaries if available
-            if (chatMetaSummaries.length > 0) {
-              const metaSummariesContext = chatMetaSummaries.map(ms => 
-                `Meta-Summary: "${ms.title}"\n${ms.content}`
-              ).join('\n\n---\n\n');
-              
-              messages = [
-                ...messages,
-                {
-                  role: "system",
-                  content: `The following meta-summaries are relevant to this conversation. Analyze them and offer creative directions or insights based on this content:\n\n${metaSummariesContext}`
-                }
-              ];
-            }
+          const notes = await getNotes(noteIds);
+          if (notes.length > 0) {
+            // Insert the notes just after the system message
+            const notesContext = {
+              role: 'system',
+              content: `Additional context from relevant notes:\n\n${notes.map((note, i) => 
+                `Note ${i+1}: ${note.title}\n${note.content}`
+              ).join('\n\n')}`
+            };
+            openAIMessages.splice(1, 0, notesContext);
+            sentContextInThisRequest = true;
           }
         } catch (error) {
-          console.error("Error adding context to first message:", error);
-          // Continue without context if there's an error
+          console.error(`Error fetching notes: ${error.message}`);
+          // Continue without notes rather than failing completely
         }
-      } else {
-        // Basic system prompt for non-first messages
-        messages = [
-          { role: "system", content: "You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas. When presented with meta-summaries or notes, immediately analyze them and offer 3-4 creative directions or insights based on the content." },
-          ...messages
-        ];
+      }
+      
+      // Add meta-summary content if available
+      if (metaSummaryIds.length > 0) {
+        console.log(`Adding ${metaSummaryIds.length} meta-summaries to context`);
+        try {
+          const metaSummaries = await getMetaSummaries(metaSummaryIds);
+          if (metaSummaries.length > 0) {
+            // Insert the meta-summaries after notes (or after system message if no notes)
+            const metaSummaryContext = {
+              role: 'system',
+              content: `Additional insights from meta-summaries:\n\n${metaSummaries.map((ms, i) => 
+                `Meta-Summary ${i+1}: ${ms.title}\n${ms.content}`
+              ).join('\n\n')}`
+            };
+            // Position depends on whether notes were added
+            const insertPosition = sentContextInThisRequest ? 2 : 1;
+            openAIMessages.splice(insertPosition, 0, metaSummaryContext);
+            sentContextInThisRequest = true;
+          }
+        } catch (error) {
+          console.error(`Error fetching meta-summaries: ${error.message}`);
+          // Continue without meta-summaries rather than failing completely
+        }
+      }
+    } else {
+      // Even if not first message, always ensure we have a system message
+      const systemMessage = await createSystemMessage();
+      
+      // Check if the first message is already a system message
+      const hasSystemMessage = openAIMessages.length > 0 && 
+                              openAIMessages[0].role === 'system';
+      
+      if (!hasSystemMessage) {
+        openAIMessages.unshift(systemMessage);
+        console.log('Added system message to non-first message');
       }
     }
 
-    // Get the chat completion from OpenAI
-    console.log(`Sending ${messages.length} messages to GPT-4 for completion`);
-    const response = await getChatCompletion(messages);
-
-    // Return the response
+    console.log(`Sending ${openAIMessages.length} messages to OpenAI`);
+    
+    // Get the completion from OpenAI
+    const response = await getChatCompletion(openAIMessages);
+    
     return {
       response,
-      messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
+      success: true,
+      contextSent: sentContextInThisRequest
     };
   } catch (error) {
-    console.error("Error in handleChatCompletion:", error);
-    throw error; // Re-throw for proper handling in index.ts
+    console.error(`Error in handleChatCompletion: ${error.message}`);
+    throw new Error(`Failed to handle chat completion: ${error.message}`);
   }
-}
+};

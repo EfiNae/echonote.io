@@ -11,7 +11,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     throw new Error('Missing OpenAI API key in environment');
   }
 
-  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4 model`);
+  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
 
   try {
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -21,17 +21,23 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
         Authorization: `Bearer ${openAIKey}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o',
+        model: 'gpt-4o',  // Using gpt-4o instead of gpt-4o-mini for better quality
         messages: messages,
-        temperature: 0.7, // Increased temperature for more creative responses
+        temperature: 0.8, // Increased temperature for more creative responses
         stream: false,
+        max_tokens: 1500, // Setting a reasonable max tokens limit
       }),
     });
 
     if (!response.ok) {
-      console.error('OpenAI API error:', response.status, response.statusText)
-      const errorDetails = await response.text()
-      console.error('OpenAI API error details:', errorDetails)
+      console.error('OpenAI API error:', response.status, response.statusText);
+      try {
+        const errorDetails = await response.json();
+        console.error('OpenAI API error details:', JSON.stringify(errorDetails));
+      } catch (e) {
+        const errorText = await response.text();
+        console.error('OpenAI API error text:', errorText);
+      }
       throw new Error(`Failed to call OpenAI API: ${response.status} ${response.statusText}`);
     }
 
@@ -42,7 +48,10 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     }
     
     const output = responseData.choices[0].message.content;
-    console.log('Successfully generated response');
+    console.log('Successfully generated response from OpenAI', {
+      firstFewChars: output.substring(0, 50) + '...',
+      totalChars: output.length
+    });
     
     return output;
   } catch (error) {
