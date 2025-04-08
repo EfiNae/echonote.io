@@ -1,8 +1,6 @@
 
 import React, { useState } from 'react';
-import { SendIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { ArrowRight } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 
 interface EmptyChatProps {
@@ -20,7 +18,6 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
-  const [isFocused, setIsFocused] = useState(false);
   
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -39,59 +36,69 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   };
 
   return (
-    <div className={`flex flex-col items-center justify-center h-full p-5 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
-      <div className="mb-12 text-center">
-        <h1 className={`text-3xl font-bold mb-4 ${isDarkMode ? 'text-gray-200' : 'text-gray-900'}`}>Brainstorming</h1>
-        <p className={`text-md mb-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Start a new conversation to brainstorm ideas.</p>
-        <p className={`text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>Your chats will appear in the sidebar.</p>
-      </div>
+    <div className={`flex flex-col h-full w-full px-4 pb-6 pt-8 relative ${isDarkMode ? 'bg-[#1A1F2C] text-white' : 'bg-white text-gray-900'}`}>
       
-      <div className="w-full max-w-xl">
-        <div className={`p-4 bg-white dark:bg-gray-800 border rounded-md ${isFocused ? 'border-primary shadow-sm' : isDarkMode ? 'border-gray-600' : 'border-gray-300'}`}>
-          <form onSubmit={handleSubmit} className="flex items-center gap-2">
-            <Input
+      {/* Centered AI Message Bubble */}
+      <div className="flex flex-col items-center justify-center flex-1">
+        <div className="max-w-xl w-full text-center mb-6">
+          <h1 className="text-2xl font-bold mb-2">Brainstorming</h1>
+          <p className={`${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
+            Start a new conversation to brainstorm ideas. Your chats will appear in the sidebar.
+          </p>
+        </div>
+
+        <div className="w-full max-w-xl">
+          <div className={`${isDarkMode ? 'bg-[#242C3D] text-gray-200' : 'bg-gray-100 text-gray-800'} p-4 rounded-xl shadow text-left`}>
+            👋 Hi there! What can I help you brainstorm today?
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Input Bar */}
+      <div className={`w-full max-w-3xl mx-auto sticky bottom-4`}>
+        <form onSubmit={handleSubmit} className="flex items-center">
+          <div className={`w-full flex items-center border ${isDarkMode ? 'border-gray-700 bg-[#242C3D]' : 'border-gray-300 bg-white'} rounded-2xl px-4 py-2 shadow-sm`}>
+            <input
+              type="text"
               placeholder="Type your message here..."
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleEnterKeyPress}
-              className={`flex-1 rounded-md ${isDarkMode ? 'bg-gray-800 text-gray-100' : ''}`}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
+              className={`flex-1 outline-none bg-transparent text-base ${isDarkMode ? 'placeholder-gray-500' : 'placeholder-gray-400'}`}
               disabled={isLoading}
             />
-            <Button 
+            <button 
               type="submit" 
-              size="icon" 
+              className={`ml-2 ${!inputValue.trim() || isLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} ${isDarkMode ? 'text-gray-300 hover:text-blue-400' : 'text-gray-600 hover:text-blue-500'} transition`}
               disabled={!inputValue.trim() || isLoading}
-              className={`${isDarkMode ? 'bg-primary hover:bg-primary/90' : ''}`}
             >
               {isLoading ? (
-                <div className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent" />
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-t-transparent" />
               ) : (
-                <SendIcon className="h-4 w-4" />
+                <ArrowRight className="h-5 w-5" />
               )}
-              <span className="sr-only">Send message</span>
-            </Button>
-          </form>
-        </div>
+            </button>
+          </div>
+        </form>
+      </div>
 
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div className={`p-4 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} border rounded-md`}>
-            <h3 className={`text-lg font-medium mb-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>How to use</h3>
-            <ul className={`text-sm space-y-2 list-disc pl-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-              <li>Type your question or idea to get started</li>
-              <li>Create projects to organize related chats</li>
-              <li>Attach notes to provide context</li>
-            </ul>
-          </div>
-          <div className={`p-4 ${isDarkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} border rounded-md`}>
-            <h3 className={`text-lg font-medium mb-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>Ideas to try</h3>
-            <ul className={`text-sm space-y-2 list-disc pl-4 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
-              <li>Outline a new project or paper</li>
-              <li>Explore different perspectives on a topic</li>
-              <li>Get feedback on your ideas</li>
-            </ul>
-          </div>
+      {/* How to Use & Ideas (Optional Positioning Below) */}
+      <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-4xl mx-auto">
+        <div className={`${isDarkMode ? 'bg-[#242C3D] border-gray-700' : 'bg-gray-50 border-gray-200'} rounded-lg p-4 shadow`}>
+          <h2 className={`font-semibold mb-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>How to use</h2>
+          <ul className={`list-disc pl-4 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+            <li>Type your question or idea to get started</li>
+            <li>Create projects to organize related chats</li>
+            <li>Attach notes to provide context</li>
+          </ul>
+        </div>
+        <div className={`${isDarkMode ? 'bg-[#242C3D] border-gray-700' : 'bg-gray-50 border-gray-200'} rounded-lg p-4 shadow`}>
+          <h2 className={`font-semibold mb-2 ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>Ideas to try</h2>
+          <ul className={`list-disc pl-4 text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
+            <li>Outline a new project or paper</li>
+            <li>Explore different perspectives on a topic</li>
+            <li>Get feedback on your ideas</li>
+          </ul>
         </div>
       </div>
     </div>
