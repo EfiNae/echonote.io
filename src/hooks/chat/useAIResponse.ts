@@ -10,8 +10,7 @@ export const useAIResponse = (chatId?: string) => {
   const getAIResponse = async (
     userMessage: string, 
     messages: ChatMessage[],
-    isFirstMessage: boolean,
-    onPartialResponse?: (partial: string) => void
+    isFirstMessage: boolean
   ): Promise<string> => {
     try {
       console.log(`Getting AI response for message with ${userMessage.length} characters`);
@@ -79,78 +78,12 @@ export const useAIResponse = (chatId?: string) => {
         `contextAlreadySent: ${contextAlreadySent}, ` +
         `metaSummaryIds: ${metaSummaryIds.length}`
       );
-
-      // Decide whether to use streaming or not
-      const useStreaming = !!onPartialResponse;
+      
+      // Call our edge function with chatId, noteIds, and metaSummaryIds
+      console.log('Invoking chat-completion edge function');
+      const startTime = Date.now();
       
       try {
-        // If streaming is requested, process the streamed response
-        if (useStreaming) {
-          console.log('Using streaming mode for AI response');
-          const { data, error } = await supabase.functions.invoke('chat-completion', {
-            body: { 
-              messages: contextMessages,
-              chatId: chatId,
-              noteIds: noteIds,
-              metaSummaryIds: metaSummaryIds,
-              isFirstMessage: isFirstMessage,
-              contextAlreadySent: contextAlreadySent,
-              stream: true
-            }
-          });
-          
-          if (error) {
-            console.error('Error calling streaming chat-completion:', error);
-            throw error;
-          }
-          
-          // Extract the streaming URL from the response
-          const streamUrl = data.streamUrl;
-          
-          // Direct fetch to the streaming endpoint
-          const response = await fetch(streamUrl);
-          
-          if (!response.ok) {
-            throw new Error(`Stream response error: ${response.status} ${response.statusText}`);
-          }
-          
-          // Process the streamed response
-          const reader = response.body?.getReader();
-          const decoder = new TextDecoder();
-          let fullResponse = '';
-          
-          if (reader) {
-            try {
-              while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                
-                const chunk = decoder.decode(value, { stream: true });
-                fullResponse += chunk;
-                
-                // Call the callback with each chunk
-                if (onPartialResponse) {
-                  onPartialResponse(fullResponse);
-                }
-              }
-            } finally {
-              reader.releaseLock();
-            }
-          }
-          
-          // If this was the first successful message with notes or meta-summaries, mark context as sent
-          if (!contextAlreadySent && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
-            sessionStorage.setItem(sessionKey, 'true');
-            console.log(`Marked full context as sent for chat ${chatId}`);
-          }
-          
-          return fullResponse;
-        }
-        
-        // Non-streaming mode (original behavior)
-        console.log('Invoking chat-completion edge function in non-streaming mode');
-        const startTime = Date.now();
-        
         const { data, error } = await supabase.functions.invoke('chat-completion', {
           body: { 
             messages: contextMessages,
@@ -158,8 +91,7 @@ export const useAIResponse = (chatId?: string) => {
             noteIds: noteIds,
             metaSummaryIds: metaSummaryIds,
             isFirstMessage: isFirstMessage,
-            contextAlreadySent: contextAlreadySent,
-            stream: false
+            contextAlreadySent: contextAlreadySent
           }
         });
         
