@@ -11,16 +11,9 @@ interface Message {
 interface MessageListProps {
   messages: Message[];
   isLoading: boolean;
-  isStreaming?: boolean;
-  streamedResponse?: string;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ 
-  messages, 
-  isLoading, 
-  isStreaming = false,
-  streamedResponse = ''
-}) => {
+const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
@@ -40,18 +33,18 @@ const MessageList: React.FC<MessageListProps> = ({
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
       setWasNearBottom(isNearBottom);
     }
-  }, [messages, streamedResponse]);
+  }, [messages]);
 
   // Scroll to bottom only on new messages or initial load and if previously at bottom
   useEffect(() => {
     // If there are new messages and user was at the bottom before
-    if ((messages.length > lastMessagesCount || isStreaming) && wasNearBottom && !userIsScrolling) {
+    if (messages.length > lastMessagesCount && wasNearBottom && !userIsScrolling) {
       scrollToBottom();
     }
     
     // Update the last messages count
     setLastMessagesCount(messages.length);
-  }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom, isStreaming, streamedResponse]);
+  }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -114,25 +107,7 @@ const MessageList: React.FC<MessageListProps> = ({
           );
         })}
         
-        {/* Show streaming response */}
-        {isStreaming && streamedResponse && (
-          <div className="flex justify-start">
-            <div className={`max-w-[80%] px-4 py-3 rounded-2xl shadow ${
-              isDarkMode
-                ? 'bg-gray-800 text-gray-100'
-                : 'bg-white text-gray-800 border border-gray-200'
-            }`}>
-              <div className={`prose ${isDarkMode ? 'prose-invert' : 'prose'} max-w-none`}>
-                <ReactMarkdown>
-                  {streamedResponse}
-                </ReactMarkdown>
-              </div>
-            </div>
-          </div>
-        )}
-        
-        {/* Show loading indicator */}
-        {isLoading && !isStreaming && (
+        {isLoading && (
           <div className="flex justify-start">
             <div className={`px-4 py-3 rounded-2xl shadow ${
               isDarkMode

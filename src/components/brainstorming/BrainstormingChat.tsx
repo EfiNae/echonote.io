@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -6,7 +7,7 @@ import { Note } from '@/types/notes';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
-import { useChatMessages } from '@/hooks/chat/useChatMessages';
+import { useChatMessages } from '@/hooks/useChatMessages';
 import { useTheme } from "@/contexts/ThemeContext";
 import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
@@ -40,17 +41,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
   
-  // Use the custom hook for chat messages, passing the chatId
+  // Use the custom hook for handling chat messages, passing the chatId
   const { 
     messages, 
     isLoading, 
-    isStreaming,
-    streamedResponse,
     addMessage, 
     addSystemMessage, 
-    addAssistantMessage,
-    cancelStreaming,
-    suggestedActions
+    addAssistantMessage 
   } = useChatMessages(initialMessage, chatId);
 
   // Load attached notes when component mounts or chatId changes
@@ -84,11 +81,6 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         variant: "destructive",
       });
     }
-  };
-
-  // Handle suggested action click
-  const handleSuggestedActionClick = (action: string) => {
-    handleSendMessage(`Can you help me ${action.toLowerCase()}?`);
   };
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
@@ -283,9 +275,6 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     }
   };
 
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
-
   return (
     <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
       {/* Chat header component */}
@@ -303,23 +292,17 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         maxMetaSummaries={3}
       />
       
-      {/* Messages area component - fixed props to match the interface */}
+      {/* Messages area component */}
       <MessageList 
         messages={messages} 
-        isLoading={isLoading}
-        isStreaming={isStreaming}
-        streamedResponse={streamedResponse}
+        isLoading={isLoading} 
       />
       
       {/* Input area component */}
       <ChatInput 
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
-        isStreaming={isStreaming}
-        onCancelStreaming={cancelStreaming}
         attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
-        suggestedActions={suggestedActions}
-        onSuggestedActionClick={handleSuggestedActionClick}
       />
 
       {/* Attach Notes Modal */}
