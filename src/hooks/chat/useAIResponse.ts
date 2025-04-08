@@ -88,7 +88,6 @@ export const useAIResponse = (chatId?: string) => {
           const startTime = Date.now();
           console.log('Invoking chat-completion edge function with streaming enabled');
           
-          // Fixed: Remove responseType from options as it doesn't exist in FunctionInvokeOptions
           const { data, error } = await supabase.functions.invoke('chat-completion', {
             body: { 
               messages: contextMessages,
