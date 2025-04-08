@@ -41,11 +41,6 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       scrollToBottom();
     }
     
-    // Always scroll to bottom on initial load
-    if (lastMessagesCount === 0 && messages.length > 0) {
-      scrollToBottom();
-    }
-    
     // Update the last messages count
     setLastMessagesCount(messages.length);
   }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom]);
@@ -76,40 +71,32 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}
       onScroll={handleScroll}
     >
-      <div className="max-w-3xl mx-auto">
-        {messages.length === 0 ? (
-          // Empty state - could show something here if needed
-          <div className="h-full flex items-center justify-center">
-            <div className="text-center text-gray-500 dark:text-gray-400 opacity-70"></div>
-          </div>
-        ) : (
-          // Map through messages
-          messages.map((message, index) => {
-            // Skip system messages in the UI (they're for context only)
-            if (message.role === 'system') return null;
-            
-            return (
-              <div
-                key={index}
-                className={`mb-6 ${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
+      <div className="max-w-4xl mx-auto">
+        {messages.map((message, index) => {
+          // Skip system messages in the UI (they're for context only)
+          if (message.role === 'system') return null;
+          
+          return (
+            <div
+              key={index}
+              className={`mb-6 ${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
+            >
+              <div 
+                className={`max-w-[85%] rounded-lg p-4 ${
+                  message.role === 'user' 
+                    ? isDarkMode
+                      ? 'bg-indigo-600 text-white'
+                      : 'bg-indigo-500 text-white'
+                    : isDarkMode
+                      ? 'bg-[#242C3D] text-gray-100'
+                      : 'bg-white text-gray-800 border border-gray-200'
+                }`}
               >
-                <div 
-                  className={`max-w-[85%] rounded-lg p-4 ${
-                    message.role === 'user' 
-                      ? isDarkMode
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-indigo-500 text-white'
-                      : isDarkMode
-                        ? 'bg-[#242C3D] text-gray-100'
-                        : 'bg-white text-gray-800 border border-gray-200'
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap">{message.content}</p>
-                </div>
+                <p className="whitespace-pre-wrap">{message.content}</p>
               </div>
-            );
-          })
-        )}
+            </div>
+          );
+        })}
         
         {isLoading && (
           <div className="flex justify-start mb-6">

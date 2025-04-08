@@ -1,3 +1,4 @@
+
 /* RTL Support Styles */
 .rtl-summary {
   direction: rtl;
@@ -106,69 +107,4 @@
   direction: rtl !important;
   text-align: right !important;
   unicode-bidi: bidi-override;
-}
-
-/* Chat input styling */
-.chat-input-container {
-  position: relative;
-  width: 100%;
-}
-
-.chat-input {
-  min-height: 52px;
-  max-height: 200px;
-  padding: 12px 48px 12px 16px;
-  width: 100%;
-  border-radius: 8px;
-  resize: none;
-  transition: all 0.2s ease;
-  overflow: hidden;
-}
-
-.chat-input:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.1);
-}
-
-.send-button {
-  position: absolute;
-  right: 8px;
-  bottom: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  transition: all 0.2s ease;
-}
-
-/* Message styling enhancements */
-.message-container {
-  max-width: 90%;
-  padding: 12px 16px;
-  border-radius: 12px;
-  margin-bottom: 16px;
-}
-
-.message-container.user {
-  background-color: #6366f1;
-  color: white;
-  margin-left: auto;
-}
-
-.message-container.assistant {
-  background-color: #f3f4f6;
-  color: #1f2937;
-}
-
-.dark .message-container.assistant {
-  background-color: #374151;
-  color: #f3f4f6;
-}
-
-/* Welcome message style */
-.welcome-message {
-  opacity: 0.9;
-  max-width: 600px;
 }
