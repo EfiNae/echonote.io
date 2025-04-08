@@ -12,16 +12,18 @@ export async function getSystemPrompt(promptType: string): Promise<string> {
 
 Your task is to:
 1. Create a clear, descriptive TITLE for this audio transcription (keep it under 10 words)
-2. Generate a structured SUMMARY with bullet points of the key information, insights, and action items
-3. Organize the information in a logical way, using headings where appropriate
+2. Generate a COMPREHENSIVE SUMMARY with bullet points of the key information, insights, and action items
+3. Organize the information in a logical way, using headings to group related content
+4. The input may contain samples from different parts of a longer recording - integrate this information cohesively
+5. Ensure ALL important topics from ALL sections are represented in your summary
 
 Format your response exactly like this:
 TITLE: [Your suggested title here]
 
 SUMMARY:
-[Your structured summary with bullet points, sections, etc.]
+[Your structured summary with clear section headings and bullet points]
 
-Keep the summary concise but comprehensive. Focus on capturing the essence and important details of the conversation.`;
+VERY IMPORTANT: This is a long recording that has been sampled. Each [SECTION X] represents a different part of the recording. Make sure your summary covers ALL the key points from ALL sections, maintaining a comprehensive overview of the entire content.`;
   }
   
   // Default general-purpose prompt

@@ -31,19 +31,41 @@ function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE
 }
 
 // Function to extract a representative sample from a long transcription
-function extractRepresentativeSample(transcription: string, maxLength = 1500): string {
+// UPDATED: Increased sample size from 1500 to 5000 characters and improved sampling
+function extractRepresentativeSample(transcription: string, maxLength = 5000): string {
   if (transcription.length <= maxLength) {
     return transcription;
   }
   
-  // Take segments from beginning, middle, and end for a representative sample
-  const beginSegment = transcription.substring(0, maxLength * 0.4);
-  const middleStart = Math.floor(transcription.length / 2 - (maxLength * 0.2));
-  const middleSegment = transcription.substring(middleStart, middleStart + (maxLength * 0.2));
-  const endStart = transcription.length - (maxLength * 0.4);
-  const endSegment = transcription.substring(endStart);
+  // For very long transcriptions, take more strategic samples
+  // to better represent the full content
+  const numSections = 5; // Get 5 sections from throughout the recording
+  const sectionLength = Math.floor(maxLength / numSections);
   
-  return `${beginSegment}...\n[MIDDLE PORTION]\n${middleSegment}...\n[END PORTION]\n${endSegment}`;
+  let sample = '';
+  
+  // Calculate positions for our samples 
+  // (beginning, 25%, 50%, 75%, and end of the transcript)
+  for (let i = 0; i < numSections; i++) {
+    const position = Math.floor((transcription.length - sectionLength) * (i / (numSections - 1)));
+    
+    // Extract this section
+    const section = transcription.substring(position, position + sectionLength);
+    
+    // Find a good starting point (beginning of a sentence when possible)
+    let startPos = 0;
+    if (i > 0) {
+      const firstPeriod = section.indexOf('. ');
+      if (firstPeriod !== -1 && firstPeriod < 100) {
+        startPos = firstPeriod + 2;
+      }
+    }
+    
+    // Add a section marker and the extract
+    sample += `\n\n[SECTION ${i+1}]\n${section.substring(startPos)}`;
+  }
+  
+  return sample;
 }
 
 serve(async (req) => {

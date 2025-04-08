@@ -34,7 +34,7 @@ export async function generateSummary(
           { role: "user", content: `Language: ${language}\n\nTranscription:\n${transcription}` }
         ],
         temperature: 0.3,
-        max_tokens: 800
+        max_tokens: 1500  // UPDATED: Increased from 800 to 1500 tokens
       })
     });
 
