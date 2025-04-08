@@ -4,8 +4,16 @@ import { toast } from '@/hooks/use-toast';
 import { fetchChatNotes } from '@/services/brainstormingService';
 import { fetchChatMetaSummaries } from '@/services/metaSummaryService';
 import { ChatMessage } from './types';
+import { useStreamingResponse } from './useStreamingResponse';
 
 export const useAIResponse = (chatId?: string) => {
+  const { 
+    getStreamingResponse, 
+    isStreaming, 
+    currentStreamedText, 
+    abortStreaming 
+  } = useStreamingResponse(chatId);
+  
   // Get AI response from our edge function
   const getAIResponse = async (
     userMessage: string, 
@@ -15,6 +23,12 @@ export const useAIResponse = (chatId?: string) => {
     try {
       console.log(`Getting AI response for message with ${userMessage.length} characters`);
       console.log(`Chat ID: ${chatId || 'none'}, isFirstMessage: ${isFirstMessage}`);
+      
+      // If we prefer streaming (default now), use the streaming implementation
+      return await getStreamingResponse(userMessage, messages, isFirstMessage);
+      
+      // The rest of the existing code is kept for fallback but won't be used
+      // unless we modify the function to have a non-streaming option
       
       // Collect all previous messages to provide context (excluding hidden system messages)
       const contextMessages = messages
@@ -162,5 +176,10 @@ export const useAIResponse = (chatId?: string) => {
     }
   };
   
-  return { getAIResponse };
+  return { 
+    getAIResponse,
+    isStreaming,
+    currentStreamedText,
+    abortStreaming
+  };
 };

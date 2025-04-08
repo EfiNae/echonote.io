@@ -9,10 +9,14 @@ import { useAIResponse } from './useAIResponse';
 export interface UseChatMessagesReturn {
   messages: ChatMessage[];
   isLoading: boolean;
+  isStreaming: boolean;
+  streamedResponse: string;
   addMessage: (message: string) => Promise<void>;
   addSystemMessage: (message: string) => void;
   addAssistantMessage: (message: string) => void;
   getAIResponse: (userMessage: string) => Promise<string>;
+  cancelStreaming: () => void;
+  suggestedActions: string[];
 }
 
 export const useChatMessages = (
@@ -23,9 +27,15 @@ export const useChatMessages = (
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
+  const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
   
   const { saveMessage, loadMessages } = useChatStorage(chatId);
-  const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
+  const { 
+    getAIResponse: fetchAIResponse, 
+    isStreaming, 
+    currentStreamedText,
+    abortStreaming 
+  } = useAIResponse(chatId);
   
   // On component mount, check if we've already marked this chat as having sent messages
   useEffect(() => {
@@ -58,10 +68,54 @@ export const useChatMessages = (
     }
     
     try {
+      // Generate suggested actions based on the current context
+      generateSuggestedActions(userMessage);
+      
       return await fetchAIResponse(userMessage, messages, isFirstMessage);
     } finally {
       setIsLoading(false);
     }
+  };
+  
+  // Generate suggested actions based on the conversation context
+  const generateSuggestedActions = (userMessage: string) => {
+    // Simple rule-based suggestions
+    const suggestions: string[] = [];
+    
+    // Check if user is asking about a specific topic
+    if (userMessage.toLowerCase().includes('summarize')) {
+      suggestions.push('Create a summary note');
+    }
+    
+    if (userMessage.toLowerCase().includes('question') || 
+        userMessage.toLowerCase().includes('quiz')) {
+      suggestions.push('Generate quiz questions');
+    }
+    
+    if (userMessage.toLowerCase().includes('plan') || 
+        userMessage.toLowerCase().includes('outline')) {
+      suggestions.push('Create detailed outline');
+    }
+    
+    if (userMessage.toLowerCase().includes('example') || 
+        userMessage.toLowerCase().includes('code')) {
+      suggestions.push('Show code examples');
+    }
+    
+    // If no specific suggestions, offer general ones
+    if (suggestions.length === 0) {
+      suggestions.push('Summarize this conversation');
+      suggestions.push('Ask follow-up questions');
+      suggestions.push('Create a to-do list');
+    }
+    
+    // Limit to 3 suggestions
+    setSuggestedActions(suggestions.slice(0, 3));
+  };
+  
+  // Cancel ongoing streaming
+  const cancelStreaming = () => {
+    abortStreaming();
   };
   
   // Load existing messages if chatId is provided
@@ -201,10 +255,14 @@ export const useChatMessages = (
   return {
     messages: messages.filter(msg => !msg.isHidden), // Filter out hidden messages for UI
     isLoading,
+    isStreaming,
+    streamedResponse: currentStreamedText,
     addMessage,
     addSystemMessage,
     addAssistantMessage,
-    getAIResponse
+    getAIResponse,
+    cancelStreaming,
+    suggestedActions
   };
 };
 

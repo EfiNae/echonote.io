@@ -7,7 +7,7 @@ import { Note } from '@/types/notes';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
 import ChatInput from './ChatInput';
-import { useChatMessages } from '@/hooks/useChatMessages';
+import { useChatMessages } from '@/hooks/chat/useChatMessages';
 import { useTheme } from "@/contexts/ThemeContext";
 import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
@@ -45,9 +45,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const { 
     messages, 
     isLoading, 
+    isStreaming,
+    streamedResponse,
     addMessage, 
     addSystemMessage, 
-    addAssistantMessage 
+    addAssistantMessage,
+    cancelStreaming,
+    suggestedActions
   } = useChatMessages(initialMessage, chatId);
 
   // Load attached notes when component mounts or chatId changes
@@ -81,6 +85,11 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         variant: "destructive",
       });
     }
+  };
+
+  // Handle suggested action click
+  const handleSuggestedActionClick = (action: string) => {
+    handleSendMessage(`Can you help me ${action.toLowerCase()}?`);
   };
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
@@ -295,14 +304,20 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       {/* Messages area component */}
       <MessageList 
         messages={messages} 
-        isLoading={isLoading} 
+        isLoading={isLoading}
+        isStreaming={isStreaming}
+        streamedResponse={streamedResponse}
       />
       
       {/* Input area component */}
       <ChatInput 
         onSendMessage={handleSendMessage}
         isLoading={isLoading}
+        isStreaming={isStreaming}
+        onCancelStreaming={cancelStreaming}
         attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
+        suggestedActions={suggestedActions}
+        onSuggestedActionClick={handleSuggestedActionClick}
       />
 
       {/* Attach Notes Modal */}

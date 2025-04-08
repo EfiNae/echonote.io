@@ -1,102 +1,174 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
-import { Textarea } from "@/components/ui/textarea";
+import { Send, Plus, Mic, MicOff, StopCircle } from "lucide-react";
 import { useTheme } from "@/contexts/ThemeContext";
 
 interface ChatInputProps {
-  onSendMessage: (message: string) => void;
+  onSendMessage: (message: string) => Promise<void>;
   isLoading: boolean;
-  attachedNotesCount: number;
+  isStreaming?: boolean;
+  onCancelStreaming?: () => void;
+  attachedNotesCount?: number;
+  suggestedActions?: string[];
+  onSuggestedActionClick?: (action: string) => void;
 }
 
-const ChatInput: React.FC<ChatInputProps> = ({ 
-  onSendMessage, 
+const ChatInput: React.FC<ChatInputProps> = ({
+  onSendMessage,
   isLoading,
-  attachedNotesCount
+  isStreaming = false,
+  onCancelStreaming,
+  attachedNotesCount = 0,
+  suggestedActions = [],
+  onSuggestedActionClick
 }) => {
-  const [inputValue, setInputValue] = useState('');
+  const [message, setMessage] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
 
-  const handleSendMessage = () => {
-    if (!inputValue.trim() || isLoading) return;
-    
-    onSendMessage(inputValue.trim());
-    setInputValue('');
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSendMessage();
+  // Handle form submission
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (message.trim() && !isLoading) {
+      const messageToSend = message;
+      setMessage('');
+      await onSendMessage(messageToSend);
     }
   };
 
-  // Auto-resize textarea as user types
-  const resizeTextarea = () => {
+  // Handle message input change
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setMessage(e.target.value);
+    
+    // Auto-resize the textarea
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 100)}px`;
+      textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 150)}px`;
     }
   };
 
-  useEffect(() => {
-    resizeTextarea();
-  }, [inputValue]);
-
-  // Focus textarea after sending a message
-  useEffect(() => {
-    if (!isLoading && textareaRef.current) {
-      textareaRef.current.focus();
+  // Handle keyboard shortcuts (Enter to send, Shift+Enter for new line)
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey && !isLoading) {
+      e.preventDefault();
+      handleSubmit(e);
     }
-  }, [isLoading]);
+  };
+
+  // Reset textarea height when message is sent
+  useEffect(() => {
+    if (message === '' && textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+    }
+  }, [message]);
+
+  // Toggle voice recording (placeholder for future implementation)
+  const toggleRecording = () => {
+    setIsRecording(!isRecording);
+    // Voice recording functionality would be implemented here
+  };
+
+  // Handle suggested action click
+  const handleActionClick = (action: string) => {
+    if (onSuggestedActionClick) {
+      onSuggestedActionClick(action);
+    } else {
+      setMessage(action);
+      if (textareaRef.current) {
+        textareaRef.current.focus();
+      }
+    }
+  };
 
   return (
-    <div className={`p-4 mt-4 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-white'}`}>
-      <div className="max-w-4xl mx-auto">
-        <div className={`flex items-center border ${isDarkMode ? 'border-gray-700 bg-[#1e293b]' : 'border-gray-300 bg-gray-50'} rounded-2xl px-4 py-2`}>
-          <Textarea
-            ref={textareaRef}
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder="Type your message here..."
-            className={`min-h-[40px] max-h-[100px] py-0 px-0 w-full border-0 focus-visible:ring-0 resize-none ${
-              isDarkMode 
-                ? 'bg-transparent text-white placeholder-gray-400' 
-                : 'bg-transparent text-gray-900 placeholder-gray-500'
-            }`}
-            rows={1}
-            disabled={isLoading}
-          />
-          <Button 
-            onClick={handleSendMessage}
-            disabled={!inputValue.trim() || isLoading}
-            className={`ml-2 ${
-              isDarkMode
-                ? 'text-gray-300 hover:text-indigo-400 bg-transparent hover:bg-transparent'
-                : 'text-gray-600 hover:text-indigo-500 bg-transparent hover:bg-transparent'
-            } transition p-0 h-auto`}
-            variant="ghost"
-            size="sm"
-          >
-            <ArrowRight className="h-5 w-5" />
-            <span className="sr-only">Send message</span>
-          </Button>
+    <div className={`border-t ${isDarkMode ? 'border-gray-700 bg-[#1A1F2C]' : 'border-gray-200 bg-white'} px-4 pt-2 pb-3`}>
+      {/* Suggested actions */}
+      {suggestedActions.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-2">
+          {suggestedActions.map((action, index) => (
+            <Button
+              key={index}
+              variant="outline"
+              size="sm"
+              className={`${isDarkMode ? 'text-gray-300 hover:bg-gray-800' : 'text-gray-600 hover:bg-gray-100'} text-xs rounded-full`}
+              onClick={() => handleActionClick(action)}
+            >
+              <Plus className="w-3 h-3 mr-1" />
+              {action}
+            </Button>
+          ))}
         </div>
-        <p className={`text-center text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'} mt-2`}>
-          AI-powered brainstorming assistant. Press Enter to send.
-          {attachedNotesCount > 0 && (
-            <span> · {attachedNotesCount} note{attachedNotesCount !== 1 ? 's' : ''} attached for context</span>
+      )}
+      
+      {/* Note attachment status indicator */}
+      {attachedNotesCount > 0 && (
+        <div className={`mb-2 text-xs ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+          {attachedNotesCount} {attachedNotesCount === 1 ? 'item' : 'items'} attached to this chat
+        </div>
+      )}
+      
+      {/* Input form */}
+      <form onSubmit={handleSubmit} className="flex items-end gap-2">
+        <div className={`relative flex-1 rounded-lg ${isDarkMode ? 'bg-gray-800' : 'bg-gray-100'} transition-all`}>
+          <textarea
+            ref={textareaRef}
+            value={message}
+            onChange={handleInputChange}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message..."
+            disabled={isLoading}
+            className={`w-full p-3 pr-10 max-h-[150px] ${
+              isDarkMode ? 'bg-gray-800 text-white placeholder-gray-400' : 'bg-gray-100 text-gray-900 placeholder-gray-500'
+            } rounded-lg resize-none overflow-auto focus:outline-none focus:ring-1 focus:ring-primary transition-all`}
+            rows={1}
+          />
+        </div>
+
+        {/* Action buttons */}
+        <div className="flex items-center">
+          {/* Voice recording button */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={toggleRecording}
+            className={`rounded-full ${isDarkMode ? 'hover:bg-gray-800' : 'hover:bg-gray-200'}`}
+            disabled={isLoading}
+          >
+            {isRecording ? (
+              <MicOff className={isDarkMode ? 'text-red-400' : 'text-red-500'} />
+            ) : (
+              <Mic className={isDarkMode ? 'text-gray-300' : 'text-gray-600'} />
+            )}
+          </Button>
+
+          {/* Cancel streaming button or Send button */}
+          {isStreaming && onCancelStreaming ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onCancelStreaming}
+              className={`rounded-full ${isDarkMode ? 'text-red-400 hover:bg-gray-800' : 'text-red-500 hover:bg-gray-200'}`}
+            >
+              <StopCircle className="mr-1" />
+              Stop
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              variant={message.trim() ? "default" : "ghost"}
+              size="icon"
+              className="rounded-full"
+              disabled={!message.trim() || isLoading}
+            >
+              <Send />
+            </Button>
           )}
-          <span className="block mt-1 text-xs opacity-70">
-            Supports markdown: **bold**, - lists, ### headings, and more.
-          </span>
-        </p>
-      </div>
+        </div>
+      </form>
     </div>
   );
 };
