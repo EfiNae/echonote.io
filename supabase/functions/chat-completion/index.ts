@@ -29,11 +29,12 @@ serve(async (req) => {
       name: error.name
     });
     
+    // Return a more user-friendly error message
     return new Response(
       JSON.stringify({
         error: "Failed to process chat completion request",
         details: error.message,
-        stack: error.stack
+        message: "We encountered an issue processing your message. Please try again with a simpler request."
       }),
       {
         status: 500,
@@ -43,7 +44,11 @@ serve(async (req) => {
   }
 });
 
-// Add a listener for unhandled rejections to prevent crashes
+// Add listeners for unhandled exceptions to prevent crashes
 addEventListener("unhandledrejection", (event) => {
   console.error("Unhandled Promise Rejection:", event.reason);
+});
+
+addEventListener("error", (event) => {
+  console.error("Unhandled Error:", event.error);
 });

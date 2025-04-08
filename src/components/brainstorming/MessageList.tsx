@@ -75,6 +75,25 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     }
   };
 
+  // Function to render retry button for error messages
+  const renderRetryButton = (message: Message) => {
+    if (!message.isError) return null;
+    
+    return (
+      <div className="mt-3 flex items-center">
+        <span className="text-sm text-red-500 dark:text-red-400 mr-2">
+          The response was interrupted.
+        </span>
+        <button 
+          className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+          onClick={() => scrollToBottom()}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div 
       ref={scrollAreaRef}
@@ -105,7 +124,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       : `bg-white text-gray-800 border ${message.isError ? 'border-red-500' : 'border-gray-200'}`
                 }`}
               >
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                <p className="whitespace-pre-wrap">{message.content || ' '}</p>
                 
                 {/* Typing indicator for streaming messages */}
                 {message.isStreaming && (
@@ -119,13 +138,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                 )}
                 
                 {/* Retry button for error messages */}
-                {message.isError && (
-                  <div className="mt-2 text-sm">
-                    <span className="text-red-500 dark:text-red-400">
-                      The response was interrupted. Please try again.
-                    </span>
-                  </div>
-                )}
+                {renderRetryButton(message)}
               </div>
             </div>
           );
@@ -146,6 +159,17 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
             </div>
           </div>
         )}
+        
+        {/* If there are no messages at all, show a welcome message */}
+        {messages.length === 0 && !isLoading && (
+          <div className="flex justify-center items-center h-full my-10">
+            <div className="text-center text-gray-500 dark:text-gray-400">
+              <p className="mb-2">Send a message to start brainstorming.</p>
+              <p className="text-sm">Your AI assistant is ready to help organize your thoughts and ideas.</p>
+            </div>
+          </div>
+        )}
+        
         <div ref={messagesEndRef} />
       </div>
     </div>

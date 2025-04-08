@@ -29,22 +29,55 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
 
 // Prepare messages with context for chat completion
 async function prepareMessagesWithContext(
-  messages: any[],
+  inputMessages: any,
   chatId?: string,
   contextAlreadySent = false
 ) {
-  // Validate messages array
-  if (!Array.isArray(messages)) {
-    console.error('Invalid messages format in prepareMessagesWithContext, got:', typeof messages);
-    // Convert message to array if it's not already (recovery attempt)
-    if (messages && typeof messages === 'object') {
-      console.log('Attempting to convert non-array messages object to array');
-      messages = [messages];
-    } else {
-      console.log('Cannot convert messages to array, using empty array');
-      messages = [];
-    }
+  // Ensure messages is an array to prevent "not iterable" errors
+  let messages: any[] = [];
+  
+  // Validate and normalize the messages input
+  if (Array.isArray(inputMessages)) {
+    messages = [...inputMessages];
+    console.log(`Successfully validated input as an array with ${messages.length} messages`);
+  } else if (inputMessages && typeof inputMessages === 'object') {
+    // Try to convert a single message object to an array
+    console.log('Input is not an array but is an object, converting to array');
+    messages = [inputMessages];
+  } else {
+    // Invalid input, log and use empty array
+    console.error('Invalid messages format in prepareMessagesWithContext:', 
+      typeof inputMessages, inputMessages);
+    messages = [];
+    // Return early with just a system message to avoid further errors
+    return [{ 
+      role: "system", 
+      content: "You are a helpful assistant. There was an error processing the previous messages."
+    }];
   }
+  
+  // Validate each message in the array has proper role and content
+  messages = messages.map(msg => {
+    // Ensure message is an object
+    if (!msg || typeof msg !== 'object') {
+      console.warn('Invalid message format, replacing with default message');
+      return { role: 'user', content: 'Hello' };
+    }
+    
+    // Ensure role is valid
+    if (!['system', 'user', 'assistant'].includes(msg.role)) {
+      console.warn(`Invalid role "${msg.role}", defaulting to "user"`);
+      msg.role = 'user';
+    }
+    
+    // Ensure content exists
+    if (msg.content === undefined || msg.content === null) {
+      console.warn('Message has no content, setting to empty string');
+      msg.content = '';
+    }
+    
+    return msg;
+  });
   
   let chatNotes = [];
   let chatMetaSummaries = [];
@@ -144,6 +177,16 @@ When the user asks about this content or when it's relevant to the conversation:
     ];
   }
   
+  // Final validation check before returning
+  if (!Array.isArray(finalMessages) || finalMessages.length === 0) {
+    console.error("Final messages validation failed, using fallback message");
+    return [{ 
+      role: "system", 
+      content: "You are a helpful assistant. There was an error processing the previous messages."
+    }];
+  }
+  
+  console.log(`Final message array contains ${finalMessages.length} messages`);
   return finalMessages;
 }
 
@@ -173,7 +216,7 @@ export async function handleChatCompletion({
     throw new Error('Messages cannot be null or undefined');
   }
   
-  // Convert messages to array if it's not already (recovery attempt)
+  // Ensure messages is an array
   if (!Array.isArray(messages)) {
     console.error('Invalid messages format in handleChatCompletion, got:', typeof messages);
     if (typeof messages === 'object') {
@@ -212,21 +255,7 @@ export async function handleChatCompletion({
 // Stream chat completion (new function)
 export async function streamChatCompletion(
   req: Request,
-  { 
-    messages, 
-    chatId, 
-    noteIds = [],
-    metaSummaryIds = [], 
-    isFirstMessage = false,
-    contextAlreadySent = false
-  }: {
-    messages: any[],
-    chatId?: string,
-    noteIds?: string[],
-    metaSummaryIds?: string[],
-    isFirstMessage?: boolean,
-    contextAlreadySent?: boolean
-  }
+  body: any
 ) {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -235,6 +264,16 @@ export async function streamChatCompletion(
     'Cache-Control': 'no-cache',
     'Connection': 'keep-alive',
   };
+  
+  // Destructure and validate the request body with default values
+  const { 
+    messages = [], 
+    chatId, 
+    noteIds = [],
+    metaSummaryIds = [], 
+    isFirstMessage = false,
+    contextAlreadySent = false
+  } = body || {};
   
   console.log(`Handling streaming chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
@@ -254,11 +293,12 @@ export async function streamChatCompletion(
   }
   
   // Convert messages to array if it's not already (recovery attempt)
+  let processedMessages = messages;
   if (!Array.isArray(messages)) {
     console.error('Invalid messages format in streamChatCompletion, got:', typeof messages);
     if (typeof messages === 'object') {
       console.log('Attempting to convert non-array messages object to array');
-      messages = [messages];
+      processedMessages = [messages];
     } else {
       console.error('Cannot handle non-array, non-object messages');
       return new Response(
@@ -305,12 +345,18 @@ export async function streamChatCompletion(
     try {
       // Prepare messages with all the relevant context
       const finalMessages = await prepareMessagesWithContext(
-        messages,
+        processedMessages,
         chatId,
         contextAlreadySent
       );
       
       console.log(`Streaming ${finalMessages.length} messages to OpenAI`);
+      
+      // Log the first few messages for debugging
+      console.log("Message sample for streaming:");
+      finalMessages.slice(0, 3).forEach((msg, i) => {
+        console.log(`[${i}] role: ${msg.role}, content: ${msg.content?.substring(0, 50)}...`);
+      });
       
       // Use the streaming function from OpenAI service
       await streamChatCompletion(
@@ -390,7 +436,16 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       );
     }
     
-    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent, stream } = body;
+    // Extract parameters, providing defaults for missing fields
+    const { 
+      messages = [], 
+      chatId = null, 
+      noteIds = [], 
+      metaSummaryIds = [], 
+      isFirstMessage = false, 
+      contextAlreadySent = false, 
+      stream = false 
+    } = body;
     
     console.log("Chat request received with params:", {
       messageCount: Array.isArray(messages) ? messages.length : 'not an array',
@@ -404,14 +459,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
     
     // Check if streaming is requested
     if (stream) {
-      return streamChatCompletion(req, {
-        messages,
-        chatId,
-        noteIds,
-        metaSummaryIds,
-        isFirstMessage,
-        contextAlreadySent
-      });
+      return streamChatCompletion(req, body);
     }
     
     // Process the chat completion (non-streaming)

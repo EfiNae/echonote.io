@@ -2,6 +2,43 @@
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
+// Validate OpenAI messages format
+function validateMessages(messages: any[]) {
+  if (!Array.isArray(messages)) {
+    throw new Error('Invalid messages format: messages must be an array');
+  }
+  
+  if (messages.length === 0) {
+    throw new Error('Empty messages array: at least one message is required');
+  }
+  
+  // Validate each message
+  return messages.map(msg => {
+    // Ensure message is an object
+    if (!msg || typeof msg !== 'object') {
+      console.warn('Invalid message, defaulting to system message');
+      return { role: 'system', content: 'You are a helpful assistant.' };
+    }
+    
+    // Ensure role is valid
+    if (!['system', 'user', 'assistant'].includes(msg.role)) {
+      console.warn(`Invalid role "${msg.role}", defaulting to "user"`);
+      msg.role = 'user';
+    }
+    
+    // Ensure content exists and is a string
+    if (typeof msg.content !== 'string') {
+      console.warn('Message content is not a string, converting to string');
+      msg.content = String(msg.content || '');
+    }
+    
+    return {
+      role: msg.role,
+      content: msg.content
+    };
+  });
+}
+
 // Standard (non-streaming) chat completion
 export const getChatCompletion = async (messages: any[]): Promise<string> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
@@ -11,17 +48,13 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     throw new Error('Missing OpenAI API key in environment');
   }
 
-  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
+  // Validate messages
+  const validatedMessages = validateMessages(messages);
+  console.log(`Sending ${validatedMessages.length} validated messages to OpenAI API using GPT-4o model`);
   
   try {
-    // Validate messages array before sending to OpenAI
-    if (!Array.isArray(messages)) {
-      console.error('Invalid messages format, expecting array but got:', typeof messages);
-      throw new Error('Invalid messages format: messages must be an array');
-    }
-    
     // Log the first few messages for debugging (redacting content for privacy)
-    const logMessages = messages.slice(0, 3).map(msg => ({
+    const logMessages = validatedMessages.slice(0, 3).map(msg => ({
       role: msg.role,
       contentLength: msg.content ? msg.content.length : 0,
       contentPreview: msg.content ? `${msg.content.substring(0, 30)}...` : 'empty'
@@ -36,7 +69,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       },
       body: JSON.stringify({
         model: 'gpt-4o',
-        messages: messages,
+        messages: validatedMessages,
         stream: false,
       }),
     });
@@ -96,42 +129,20 @@ export const streamChatCompletion = async (
     return;
   }
   
-  // Validate messages array
-  if (!Array.isArray(messages)) {
-    console.error('Invalid messages format for streaming, expecting array but got:', typeof messages);
-    onError(new Error('Invalid messages format: messages must be an array'));
+  // Validate messages
+  let validatedMessages;
+  try {
+    validatedMessages = validateMessages(messages);
+    console.log(`Streaming ${validatedMessages.length} validated messages to OpenAI API using GPT-4o model`);
+  } catch (validationError) {
+    console.error('Message validation error:', validationError.message);
+    onError(validationError);
     return;
   }
   
-  // Ensure all messages have valid role and content
-  for (let i = 0; i < messages.length; i++) {
-    const msg = messages[i];
-    if (!msg || typeof msg !== 'object') {
-      console.error(`Invalid message at index ${i}, expected object but got:`, typeof msg);
-      onError(new Error(`Invalid message format at index ${i}`));
-      return;
-    }
-    
-    if (!['system', 'user', 'assistant'].includes(msg.role)) {
-      console.error(`Invalid role at index ${i}:`, msg.role);
-      // Fix the role if possible
-      if (!msg.role) {
-        console.log(`Missing role at index ${i}, defaulting to 'user'`);
-        msg.role = 'user';
-      }
-    }
-    
-    if (msg.content === undefined || msg.content === null) {
-      console.warn(`Empty content at index ${i}, setting to empty string`);
-      msg.content = '';
-    }
-  }
-  
-  console.log(`Streaming ${messages.length} messages to OpenAI API using GPT-4o model`);
-  
   try {
     // Log the first few messages for debugging (redacting content for privacy)
-    const logMessages = messages.slice(0, 3).map(msg => ({
+    const logMessages = validatedMessages.slice(0, 3).map(msg => ({
       role: msg.role,
       contentLength: msg.content ? msg.content.length : 0,
       contentPreview: msg.content ? `${msg.content.substring(0, 30)}...` : 'empty'
@@ -160,7 +171,7 @@ export const streamChatCompletion = async (
           },
           body: JSON.stringify({
             model: 'gpt-4o',
-            messages: messages,
+            messages: validatedMessages,
             stream: true,
           }),
         });
@@ -193,6 +204,7 @@ export const streamChatCompletion = async (
           const { done, value } = await reader.read();
           
           if (done) {
+            console.log('Reader indicated stream is done');
             success = true;
             break;
           }
@@ -211,7 +223,7 @@ export const streamChatCompletion = async (
               
               // Check for [DONE] message
               if (data === '[DONE]') {
-                console.log('Stream complete');
+                console.log('Received [DONE] from OpenAI stream');
                 success = true;
                 break;
               }
