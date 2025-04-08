@@ -57,8 +57,81 @@ export const useChatMessages = (
       }
     }
     
+    // Placeholder for streaming response
+    let streamingPlaceholder: ChatMessage | null = null;
+    
+    // Function to update the UI with streaming chunks
+    const handlePartialResponse = (partialResponse: string) => {
+      if (!streamingPlaceholder) {
+        // Create a new placeholder message for streaming
+        streamingPlaceholder = {
+          role: 'assistant',
+          content: partialResponse,
+          timestamp: new Date().toISOString(),
+        };
+        
+        // Add placeholder to UI
+        setMessages(prev => [...prev, streamingPlaceholder!]);
+      } else {
+        // Update existing placeholder with new content
+        setMessages(prev => 
+          prev.map(msg => 
+            msg === streamingPlaceholder 
+              ? { ...msg, content: partialResponse }
+              : msg
+          )
+        );
+      }
+    };
+    
     try {
-      return await fetchAIResponse(userMessage, messages, isFirstMessage);
+      // Use streaming response
+      const fullResponse = await fetchAIResponse(
+        userMessage, 
+        messages, 
+        isFirstMessage,
+        handlePartialResponse
+      );
+      
+      // If streaming was used, streamingPlaceholder contains our message
+      if (streamingPlaceholder) {
+        const finalMessage = {
+          ...streamingPlaceholder,
+          content: fullResponse, // Ensure we have the complete response
+        };
+        
+        // Update UI with final message
+        setMessages(prev => 
+          prev.map(msg => 
+            msg === streamingPlaceholder 
+              ? finalMessage
+              : msg
+          )
+        );
+        
+        // Save final message to database
+        if (chatId) {
+          await saveMessage(finalMessage);
+        }
+        
+        return fullResponse;
+      } else {
+        // No streaming was used (fallback)
+        const assistantMsg = {
+          role: 'assistant' as const,
+          content: fullResponse,
+          timestamp: new Date().toISOString()
+        };
+        
+        setMessages(prev => [...prev, assistantMsg]);
+        
+        // Save to database if chatId is provided
+        if (chatId) {
+          await saveMessage(assistantMsg);
+        }
+        
+        return fullResponse;
+      }
     } finally {
       setIsLoading(false);
     }
@@ -93,17 +166,7 @@ export const useChatMessages = (
             // Generate AI response immediately for the first message
             const aiResponse = await getAIResponse(initialMessage);
             
-            // Add AI response to local state
-            const assistantMsg = { 
-              role: 'assistant' as const, 
-              content: aiResponse, 
-              timestamp: new Date().toISOString() 
-            };
-            setMessages(prev => [...prev, assistantMsg]);
-            
-            // Save both messages to database
-            await saveMessage(userMsg);
-            await saveMessage(assistantMsg);
+            // Note: We don't need to add the assistant message here as getAIResponse does that for us now
           }
         } catch (error) {
           console.error('Error loading messages:', error);
@@ -150,11 +213,8 @@ export const useChatMessages = (
         await saveMessage(userMessage);
       }
       
-      // Generate AI response
-      const aiResponse = await getAIResponse(content);
-      
-      // Add AI response
-      addAssistantMessage(aiResponse);
+      // Generate AI response - this now handles adding the assistant message to the UI
+      await getAIResponse(content);
     } catch (error) {
       console.error('Error adding message:', error);
       toast({

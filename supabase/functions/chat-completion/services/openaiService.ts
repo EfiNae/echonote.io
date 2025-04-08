@@ -2,8 +2,8 @@
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
-// Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[]): Promise<string> => {
+// Call the OpenAI API to get a chat completion with streaming support
+export const getChatCompletion = async (messages: any[], options: { stream?: boolean } = {}): Promise<any> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
 
   if (!openAIKey) {
@@ -12,6 +12,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
+  console.log(`Stream mode: ${options.stream ? 'enabled' : 'disabled'}`);
   
   try {
     // Log the first few messages for debugging (redacting content for privacy)
@@ -31,7 +32,8 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       body: JSON.stringify({
         model: 'gpt-4o',
         messages: messages,
-        stream: false,
+        temperature: 0.7,
+        stream: options.stream || false,
       }),
     });
 
@@ -56,6 +58,13 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       throw new Error(`Failed to call OpenAI API: ${response.status} ${response.statusText}`);
     }
 
+    // If streaming is enabled, return the response object for streaming
+    if (options.stream) {
+      console.log('Returning stream response from OpenAI');
+      return response;
+    }
+
+    // Non-streaming mode - parse the response JSON as before
     const responseData = await response.json();
     
     if (!responseData.choices || !responseData.choices.length) {
@@ -74,3 +83,4 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     throw error; // Re-throw to allow for proper error handling upstream
   }
 };
+
