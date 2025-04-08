@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
@@ -37,7 +37,6 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
-  const [lastUserMessage, setLastUserMessage] = useState<string>('');
   
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
@@ -48,8 +47,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     isLoading, 
     addMessage, 
     addSystemMessage, 
-    addAssistantMessage,
-    getAIResponse
+    addAssistantMessage 
   } = useChatMessages(initialMessage, chatId);
 
   // Load attached notes when component mounts or chatId changes
@@ -74,7 +72,6 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Handle sending messages
   const handleSendMessage = async (message: string) => {
     try {
-      setLastUserMessage(message); // Store the message for retry purposes
       await addMessage(message);
     } catch (error) {
       console.error('Error sending message:', error);
@@ -85,34 +82,6 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       });
     }
   };
-  
-  // Handle retrying a failed message
-  const handleRetry = useCallback(async () => {
-    if (!lastUserMessage) {
-      toast({
-        title: "Cannot retry",
-        description: "No previous message found to retry.",
-        variant: "destructive",
-      });
-      return;
-    }
-    
-    try {
-      // Use the stored last message for retry
-      await addMessage(lastUserMessage);
-      toast({
-        title: "Retrying message",
-        description: "Sending your message again.",
-      });
-    } catch (error) {
-      console.error('Error retrying message:', error);
-      toast({
-        title: "Error",
-        description: "Failed to retry your message. Please try again later.",
-        variant: "destructive",
-      });
-    }
-  }, [lastUserMessage, addMessage]);
 
   const handleAttachNotes = async (selectedNoteIds: string[]) => {
     try {
@@ -326,8 +295,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       {/* Messages area component */}
       <MessageList 
         messages={messages} 
-        isLoading={isLoading}
-        onRetry={handleRetry}
+        isLoading={isLoading} 
       />
       
       {/* Input area component */}

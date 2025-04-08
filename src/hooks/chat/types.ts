@@ -6,8 +6,6 @@ export interface ChatMessage {
   content: string;
   timestamp?: string;
   isHidden?: boolean;
-  isStreaming?: boolean;
-  isError?: boolean;
 }
 
 // Message handling options
