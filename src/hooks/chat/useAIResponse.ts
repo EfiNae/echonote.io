@@ -84,6 +84,7 @@ export const useAIResponse = (chatId?: string) => {
       const startTime = Date.now();
       
       try {
+        // Fixed TS2445 error by removing direct url access
         const { data, error } = await supabase.functions.invoke('chat-completion', {
           body: { 
             messages: contextMessages,
