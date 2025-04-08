@@ -1,4 +1,3 @@
-
 import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
@@ -45,6 +44,14 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     // Update the last messages count
     setLastMessagesCount(messages.length);
   }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom]);
+
+  // Auto-scroll when content changes during streaming
+  useEffect(() => {
+    // If we're already at the bottom, keep scrolling as new content arrives
+    if (wasNearBottom && !userIsScrolling) {
+      scrollToBottom();
+    }
+  }, [messages[messages.length - 1]?.content]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

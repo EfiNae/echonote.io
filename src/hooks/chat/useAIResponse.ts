@@ -10,7 +10,8 @@ export const useAIResponse = (chatId?: string) => {
   const getAIResponse = async (
     userMessage: string, 
     messages: ChatMessage[],
-    isFirstMessage: boolean
+    isFirstMessage: boolean,
+    onStream?: (chunk: string) => void
   ): Promise<string> => {
     try {
       console.log(`Getting AI response for message with ${userMessage.length} characters`);
@@ -79,8 +80,82 @@ export const useAIResponse = (chatId?: string) => {
         `metaSummaryIds: ${metaSummaryIds.length}`
       );
       
-      // Call our edge function with chatId, noteIds, and metaSummaryIds
-      console.log('Invoking chat-completion edge function');
+      const isStreaming = !!onStream;
+      
+      // If streaming is enabled, use a different approach
+      if (isStreaming) {
+        try {
+          const startTime = Date.now();
+          console.log('Invoking chat-completion edge function with streaming enabled');
+          
+          const { data, error } = await supabase.functions.invoke('chat-completion', {
+            body: { 
+              messages: contextMessages,
+              chatId: chatId,
+              noteIds: noteIds,
+              metaSummaryIds: metaSummaryIds,
+              isFirstMessage: isFirstMessage,
+              contextAlreadySent: contextAlreadySent,
+              stream: true
+            },
+            responseType: 'arraybuffer'
+          });
+          
+          if (error) {
+            console.error('Error calling streaming chat-completion:', error);
+            throw error;
+          }
+          
+          // Convert ArrayBuffer to string
+          const uint8Array = new Uint8Array(data);
+          const decoder = new TextDecoder('utf-8');
+          const streamText = decoder.decode(uint8Array);
+          
+          // Process the SSE response
+          let fullResponse = '';
+          const lines = streamText.split('\n');
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+              try {
+                const jsonStr = line.substring(6); // Remove 'data: ' prefix
+                if (jsonStr.trim()) {
+                  const jsonData = JSON.parse(jsonStr);
+                  const delta = jsonData.choices[0]?.delta?.content || '';
+                  if (delta) {
+                    fullResponse += delta;
+                    onStream(delta);
+                  }
+                }
+              } catch (e) {
+                console.error('Error parsing JSON from stream:', e);
+              }
+            }
+          }
+          
+          const endTime = Date.now();
+          console.log(`Streaming response completed in ${endTime - startTime}ms`);
+          
+          // If this was the first successful message with notes or meta-summaries, mark context as sent
+          if (!contextAlreadySent && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
+            sessionStorage.setItem(sessionKey, 'true');
+            console.log(`Marked full context as sent for chat ${chatId}`);
+          }
+          
+          return fullResponse;
+        } catch (streamError) {
+          console.error('Error with streaming chat completion:', streamError);
+          toast({
+            title: 'Error',
+            description: 'Failed to stream AI response. Please try again.',
+            variant: 'destructive',
+          });
+          return "I'm sorry, I couldn't process your request right now. Let's continue our discussion.";
+        }
+      }
+      
+      // Non-streaming approach (fallback)
+      console.log('Invoking chat-completion edge function with standard request');
       const startTime = Date.now();
       
       try {

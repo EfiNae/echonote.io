@@ -3,7 +3,7 @@
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
 // Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[]): Promise<string> => {
+export const getChatCompletion = async (messages: any[]): Promise<string | ReadableStream<Uint8Array>> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
 
   if (!openAIKey) {
@@ -31,7 +31,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       body: JSON.stringify({
         model: 'gpt-4o',
         messages: messages,
-        stream: false,
+        stream: true, // Enable streaming
       }),
     });
 
@@ -56,18 +56,13 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
       throw new Error(`Failed to call OpenAI API: ${response.status} ${response.statusText}`);
     }
 
-    const responseData = await response.json();
-    
-    if (!responseData.choices || !responseData.choices.length) {
-      console.error('Invalid response format from OpenAI:', JSON.stringify(responseData));
-      throw new Error('Invalid response format from OpenAI');
+    // For streaming, return the response body as a stream
+    if (response.body) {
+      console.log('Successfully started streaming response');
+      return response.body;
+    } else {
+      throw new Error('Received empty response body from OpenAI');
     }
-    
-    const output = responseData.choices[0].message.content;
-    console.log('Successfully generated response with length:', output.length);
-    console.log('Response preview:', output.substring(0, 50) + '...');
-    
-    return output;
   } catch (error) {
     console.error('Error in getChatCompletion:', error.message);
     console.error('Stack trace:', error.stack);
