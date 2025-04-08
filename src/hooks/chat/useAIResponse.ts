@@ -86,10 +86,16 @@ export const useAIResponse = (chatId?: string) => {
       if (isStreaming) {
         try {
           const startTime = Date.now();
-          console.log('Invoking chat-completion edge function with streaming enabled');
+          console.log('Fetching streaming response directly from edge function');
           
-          const { data, error } = await supabase.functions.invoke('chat-completion', {
-            body: { 
+          // Use direct fetch to get streaming response from edge function
+          const response = await fetch(`${supabase.functions.url}/chat-completion`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${supabase.auth.getSession().then(({ data }) => data.session?.access_token || '')}`
+            },
+            body: JSON.stringify({
               messages: contextMessages,
               chatId: chatId,
               noteIds: noteIds,
@@ -97,62 +103,75 @@ export const useAIResponse = (chatId?: string) => {
               isFirstMessage: isFirstMessage,
               contextAlreadySent: contextAlreadySent,
               stream: true
-            }
+            })
           });
           
-          if (error) {
-            console.error('Error calling streaming chat-completion:', error);
-            throw error;
+          if (!response.ok) {
+            console.error('Error fetching streaming response:', response.status, response.statusText);
+            const errorText = await response.text();
+            console.error('Error details:', errorText);
+            throw new Error(`Failed to fetch streaming response: ${response.status} ${response.statusText}`);
           }
           
-          // Check if the response is an ArrayBuffer for streaming
-          if (data instanceof Uint8Array || data instanceof ArrayBuffer) {
-            // Convert ArrayBuffer to string
-            const uint8Array = data instanceof ArrayBuffer ? new Uint8Array(data) : data;
-            const decoder = new TextDecoder('utf-8');
-            const streamText = decoder.decode(uint8Array);
-            
-            // Process the SSE response
-            let fullResponse = '';
-            const lines = streamText.split('\n');
-            
-            for (const line of lines) {
-              if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-                try {
-                  const jsonStr = line.substring(6); // Remove 'data: ' prefix
-                  if (jsonStr.trim()) {
-                    const jsonData = JSON.parse(jsonStr);
-                    const delta = jsonData.choices[0]?.delta?.content || '';
-                    if (delta) {
-                      fullResponse += delta;
-                      onStream(delta);
+          if (!response.body) {
+            console.error('Response body is null, cannot stream');
+            throw new Error('Response body is null');
+          }
+          
+          // Process the SSE stream from the edge function
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let fullResponse = '';
+          
+          console.log('Starting to read stream');
+          
+          try {
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) {
+                console.log('Stream complete');
+                break;
+              }
+              
+              // Decode the chunk
+              const chunk = decoder.decode(value, { stream: true });
+              console.log(`Received chunk (${chunk.length} bytes)`);
+              
+              // Process the SSE lines
+              const lines = chunk.split('\n');
+              for (const line of lines) {
+                if (line.startsWith('data: ') && line !== 'data: [DONE]') {
+                  try {
+                    const jsonStr = line.substring(6); // Remove 'data: ' prefix
+                    if (jsonStr.trim()) {
+                      const jsonData = JSON.parse(jsonStr);
+                      const delta = jsonData.choices[0]?.delta?.content || '';
+                      if (delta) {
+                        fullResponse += delta;
+                        onStream(delta);
+                      }
                     }
+                  } catch (e) {
+                    console.error('Error parsing JSON from stream:', e);
                   }
-                } catch (e) {
-                  console.error('Error parsing JSON from stream:', e);
                 }
               }
             }
-            
-            const endTime = Date.now();
-            console.log(`Streaming response completed in ${endTime - startTime}ms`);
-            
-            // If this was the first successful message with notes or meta-summaries, mark context as sent
-            if (!contextAlreadySent && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
-              sessionStorage.setItem(sessionKey, 'true');
-              console.log(`Marked full context as sent for chat ${chatId}`);
-            }
-            
-            return fullResponse;
-          } else {
-            // Handle case where the response is not a streamed response
-            console.log('Received non-streaming response in streaming mode', data);
-            if (data && typeof data.response === 'string') {
-              // If we received a regular response, still return it
-              return data.response;
-            }
-            throw new Error('Unexpected response format when streaming was requested');
+          } catch (readError) {
+            console.error('Error reading stream:', readError);
+            throw readError;
           }
+          
+          const endTime = Date.now();
+          console.log(`Streaming response completed in ${endTime - startTime}ms`);
+          
+          // If this was the first successful message with notes or meta-summaries, mark context as sent
+          if (!contextAlreadySent && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
+            sessionStorage.setItem(sessionKey, 'true');
+            console.log(`Marked full context as sent for chat ${chatId}`);
+          }
+          
+          return fullResponse;
         } catch (streamError) {
           console.error('Error with streaming chat completion:', streamError);
           toast({

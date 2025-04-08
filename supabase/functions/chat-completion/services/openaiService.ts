@@ -56,7 +56,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string | Reada
       throw new Error(`Failed to call OpenAI API: ${response.status} ${response.statusText}`);
     }
 
-    // For streaming, return the response body as a stream
+    // Return the response body directly as a stream
     if (response.body) {
       console.log('Successfully started streaming response');
       return response.body;

@@ -48,7 +48,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   // Auto-scroll when content changes during streaming
   useEffect(() => {
     // If we're already at the bottom, keep scrolling as new content arrives
-    if (wasNearBottom && !userIsScrolling) {
+    if (wasNearBottom && !userIsScrolling && messages.length > 0) {
       scrollToBottom();
     }
   }, [messages[messages.length - 1]?.content]);
@@ -105,9 +105,11 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       ? 'prose-invert' 
                       : 'prose'
                 } max-w-none`}>
-                  <ReactMarkdown>
-                    {message.content}
-                  </ReactMarkdown>
+                  {message.content && (
+                    <ReactMarkdown>
+                      {message.content}
+                    </ReactMarkdown>
+                  )}
                 </div>
               </div>
             </div>

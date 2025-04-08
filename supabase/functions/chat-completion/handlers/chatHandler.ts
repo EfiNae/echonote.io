@@ -196,12 +196,14 @@ When the user asks about this content or when it's relevant to the conversation:
     // Handle the response based on whether it's streaming or not
     if (stream && response instanceof ReadableStream) {
       // Return the raw stream for streaming response
+      console.log("Returning stream directly to client");
       return {
         stream: response,
         messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
       };
     } else if (response instanceof ReadableStream) {
       // Parse the stream if streaming wasn't requested but we got a stream anyway
+      console.log("Got stream but streaming not requested, parsing stream");
       const parsedResponse = await parseOpenAIStream(response);
       return {
         response: parsedResponse,
@@ -209,6 +211,7 @@ When the user asks about this content or when it's relevant to the conversation:
       };
     } else {
       // Return the regular response
+      console.log("Returning regular text response");
       return {
         response,
         messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
@@ -255,6 +258,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
     
     // If streaming was requested, return a streaming response
     if (stream && result.stream instanceof ReadableStream) {
+      console.log("Returning streaming response to client");
       // Return the streamed response
       return new Response(result.stream, { 
         headers: { 
