@@ -24,6 +24,7 @@ export const useChatMessages = (
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
   const [streamingResponseId, setStreamingResponseId] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<boolean>(false);
   
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
@@ -40,6 +41,18 @@ export const useChatMessages = (
       }
     }
   }, [chatId]);
+  
+  // Connection recovery mechanism
+  useEffect(() => {
+    if (connectionError) {
+      const reconnectTimeout = setTimeout(() => {
+        console.log('Attempting to recover from connection error...');
+        setConnectionError(false);
+      }, 5000); // Wait 5 seconds before allowing new requests
+      
+      return () => clearTimeout(reconnectTimeout);
+    }
+  }, [connectionError]);
   
   // Function to generate a unique message ID
   const generateMessageId = () => {
@@ -130,6 +143,9 @@ export const useChatMessages = (
       return response;
     } catch (error) {
       console.error('Error getting AI response:', error);
+      
+      // Set connection error state to prevent rapid retries
+      setConnectionError(true);
       
       // Update the streaming message to indicate error
       setMessages(prev => {
@@ -225,6 +241,16 @@ export const useChatMessages = (
 
   const addMessage = async (content: string): Promise<void> => {
     if (!content.trim()) return;
+    
+    // Check if we're currently in error recovery mode
+    if (connectionError) {
+      toast({
+        title: 'Wait a moment',
+        description: 'Please wait a few seconds before trying again.',
+        variant: 'default',
+      });
+      return;
+    }
     
     const userMessage: ChatMessage = {
       role: 'user',

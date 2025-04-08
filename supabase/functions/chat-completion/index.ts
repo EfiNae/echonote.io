@@ -32,7 +32,8 @@ serve(async (req) => {
     return new Response(
       JSON.stringify({
         error: "Failed to process chat completion request",
-        details: error.message
+        details: error.message,
+        stack: error.stack
       }),
       {
         status: 500,

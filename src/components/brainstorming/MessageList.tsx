@@ -86,6 +86,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
           
+          // If message is empty or only whitespace, don't render it
+          if (!message.content?.trim() && !message.isStreaming) return null;
+          
           return (
             <div
               key={index}
@@ -112,6 +115,15 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '150ms' }}></div>
                       <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '300ms' }}></div>
                     </div>
+                  </div>
+                )}
+                
+                {/* Retry button for error messages */}
+                {message.isError && (
+                  <div className="mt-2 text-sm">
+                    <span className="text-red-500 dark:text-red-400">
+                      The response was interrupted. Please try again.
+                    </span>
                   </div>
                 )}
               </div>

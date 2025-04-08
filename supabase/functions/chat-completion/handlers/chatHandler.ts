@@ -33,6 +33,19 @@ async function prepareMessagesWithContext(
   chatId?: string,
   contextAlreadySent = false
 ) {
+  // Validate messages array
+  if (!Array.isArray(messages)) {
+    console.error('Invalid messages format in prepareMessagesWithContext, got:', typeof messages);
+    // Convert message to array if it's not already (recovery attempt)
+    if (messages && typeof messages === 'object') {
+      console.log('Attempting to convert non-array messages object to array');
+      messages = [messages];
+    } else {
+      console.log('Cannot convert messages to array, using empty array');
+      messages = [];
+    }
+  }
+  
   let chatNotes = [];
   let chatMetaSummaries = [];
   let finalMessages = [...messages];
@@ -153,6 +166,24 @@ export async function handleChatCompletion({
   console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
+  
+  // Validate messages
+  if (!messages) {
+    console.error('Messages is undefined or null in handleChatCompletion');
+    throw new Error('Messages cannot be null or undefined');
+  }
+  
+  // Convert messages to array if it's not already (recovery attempt)
+  if (!Array.isArray(messages)) {
+    console.error('Invalid messages format in handleChatCompletion, got:', typeof messages);
+    if (typeof messages === 'object') {
+      console.log('Attempting to convert non-array messages object to array');
+      messages = [messages];
+    } else {
+      console.error('Cannot handle non-array, non-object messages');
+      throw new Error('Invalid messages format: messages must be an array or object');
+    }
+  }
 
   try {
     // Prepare messages with all the relevant context
@@ -207,6 +238,40 @@ export async function streamChatCompletion(
   
   console.log(`Handling streaming chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
+  
+  // Validate messages
+  if (!messages) {
+    console.error('Messages is undefined or null in streamChatCompletion');
+    return new Response(
+      JSON.stringify({
+        error: "Messages cannot be null or undefined"
+      }),
+      { 
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      }
+    );
+  }
+  
+  // Convert messages to array if it's not already (recovery attempt)
+  if (!Array.isArray(messages)) {
+    console.error('Invalid messages format in streamChatCompletion, got:', typeof messages);
+    if (typeof messages === 'object') {
+      console.log('Attempting to convert non-array messages object to array');
+      messages = [messages];
+    } else {
+      console.error('Cannot handle non-array, non-object messages');
+      return new Response(
+        JSON.stringify({
+          error: "Invalid messages format: messages must be an array or object"
+        }),
+        { 
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        }
+      );
+    }
+  }
   
   let controller: ReadableStreamController<Uint8Array> | null = null;
   const encoder = new TextEncoder();
@@ -292,10 +357,43 @@ export async function handleChatRequest(req: Request): Promise<Response> {
   
   // Parse the request body
   try {
-    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent, stream } = await req.json();
+    // Validate request body
+    const text = await req.text();
+    if (!text || text.trim() === '') {
+      console.error('Empty request body received');
+      return new Response(
+        JSON.stringify({
+          error: "Empty request body"
+        }),
+        { 
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        }
+      );
+    }
+    
+    let body;
+    try {
+      body = JSON.parse(text);
+    } catch (jsonError) {
+      console.error('Error parsing JSON request body:', jsonError);
+      console.error('Raw request body:', text);
+      return new Response(
+        JSON.stringify({
+          error: "Invalid JSON in request body",
+          details: jsonError.message
+        }),
+        { 
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" }
+        }
+      );
+    }
+    
+    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent, stream } = body;
     
     console.log("Chat request received with params:", {
-      messageCount: messages.length,
+      messageCount: Array.isArray(messages) ? messages.length : 'not an array',
       chatId: chatId || 'not provided',
       noteIdsCount: noteIds?.length || 0,
       metaSummaryIdsCount: metaSummaryIds?.length || 0,
@@ -336,11 +434,13 @@ export async function handleChatRequest(req: Request): Promise<Response> {
     );
   } catch (error) {
     console.error("Error handling chat request:", error);
+    console.error("Error stack:", error.stack);
     
     return new Response(
       JSON.stringify({
         error: "Failed to process chat request",
-        details: error.message
+        details: error.message,
+        stack: error.stack
       }),
       {
         status: 500,

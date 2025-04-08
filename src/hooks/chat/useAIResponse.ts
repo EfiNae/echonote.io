@@ -223,7 +223,7 @@ export const useAIResponse = (chatId?: string) => {
         
         // Call our edge function with streaming enabled
         const response = await supabase.functions.invoke('chat-completion', {
-          body: { 
+          body: JSON.stringify({ 
             messages,
             chatId,
             noteIds,
@@ -231,7 +231,7 @@ export const useAIResponse = (chatId?: string) => {
             isFirstMessage,
             contextAlreadySent,
             stream: true
-          }
+          })
         });
         
         // Convert the response to a ReadableStream

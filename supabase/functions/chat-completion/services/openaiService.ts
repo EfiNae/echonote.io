@@ -14,6 +14,12 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
   
   try {
+    // Validate messages array before sending to OpenAI
+    if (!Array.isArray(messages)) {
+      console.error('Invalid messages format, expecting array but got:', typeof messages);
+      throw new Error('Invalid messages format: messages must be an array');
+    }
+    
     // Log the first few messages for debugging (redacting content for privacy)
     const logMessages = messages.slice(0, 3).map(msg => ({
       role: msg.role,
@@ -90,6 +96,37 @@ export const streamChatCompletion = async (
     return;
   }
   
+  // Validate messages array
+  if (!Array.isArray(messages)) {
+    console.error('Invalid messages format for streaming, expecting array but got:', typeof messages);
+    onError(new Error('Invalid messages format: messages must be an array'));
+    return;
+  }
+  
+  // Ensure all messages have valid role and content
+  for (let i = 0; i < messages.length; i++) {
+    const msg = messages[i];
+    if (!msg || typeof msg !== 'object') {
+      console.error(`Invalid message at index ${i}, expected object but got:`, typeof msg);
+      onError(new Error(`Invalid message format at index ${i}`));
+      return;
+    }
+    
+    if (!['system', 'user', 'assistant'].includes(msg.role)) {
+      console.error(`Invalid role at index ${i}:`, msg.role);
+      // Fix the role if possible
+      if (!msg.role) {
+        console.log(`Missing role at index ${i}, defaulting to 'user'`);
+        msg.role = 'user';
+      }
+    }
+    
+    if (msg.content === undefined || msg.content === null) {
+      console.warn(`Empty content at index ${i}, setting to empty string`);
+      msg.content = '';
+    }
+  }
+  
   console.log(`Streaming ${messages.length} messages to OpenAI API using GPT-4o model`);
   
   try {
@@ -110,6 +147,9 @@ export const streamChatCompletion = async (
       try {
         if (retryCount > 0) {
           console.log(`Retry attempt ${retryCount} of ${MAX_RETRIES}...`);
+          
+          // Notify the client that we're retrying
+          onChunk('\n\n[Reconnecting to AI service...]');
         }
         
         const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -245,4 +285,3 @@ export const streamChatCompletion = async (
     onError(error);
   }
 };
-
