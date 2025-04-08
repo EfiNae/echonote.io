@@ -26,7 +26,7 @@ export const useStreamingResponse = (chatId?: string) => {
   // Function to get streaming AI response
   const getStreamingResponse = async (
     userMessage: string,
-    messages: Array<{ role: string; content: string }>,
+    messages: Array<{ role: string; content: string; isHidden?: boolean }>,
     isFirstMessage: boolean
   ): Promise<string> => {
     setIsStreaming(true);
@@ -76,8 +76,8 @@ export const useStreamingResponse = (chatId?: string) => {
       
       // Initiate the streaming request
       const { data, error } = await supabase.functions.invoke('chat-completion', {
-        body: params,
-        signal: signal
+        body: params
+        // Remove the signal option as it's not supported in FunctionInvokeOptions
       });
       
       if (error) {
@@ -97,6 +97,12 @@ export const useStreamingResponse = (chatId?: string) => {
       
       try {
         while (true) {
+          // Use AbortController signal to check if aborted
+          if (abortControllerRef.current === null) {
+            console.log('Streaming aborted');
+            break;
+          }
+          
           const { done, value } = await reader.read();
           if (done) break;
           

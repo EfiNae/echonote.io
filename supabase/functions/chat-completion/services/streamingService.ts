@@ -10,12 +10,11 @@ interface Message {
 /**
  * Streams a chat completion from OpenAI
  * @param messages Array of message objects with role and content
- * @param signal Optional AbortSignal for cancellation
+ * @param signal Optional AbortSignal for cancellation (handled on the client side)
  * @returns ReadableStream of text chunks
  */
 export async function streamChatCompletion(
-  messages: Message[],
-  signal?: AbortSignal
+  messages: Message[]
 ): Promise<ReadableStream<Uint8Array>> {
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
@@ -34,8 +33,8 @@ export async function streamChatCompletion(
       messages,
       stream: true,
       temperature: 0.3,
-    }),
-    signal
+    })
+    // Note: we removed the signal parameter here as it's handled on the client side
   });
 
   if (!response.ok) {

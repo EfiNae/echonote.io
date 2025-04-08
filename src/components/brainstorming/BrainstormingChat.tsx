@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -41,7 +40,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
   
-  // Use the custom hook for handling chat messages, passing the chatId
+  // Use the custom hook for chat messages, passing the chatId
   const { 
     messages, 
     isLoading, 
@@ -284,6 +283,9 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     }
   };
 
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
+
   return (
     <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}>
       {/* Chat header component */}
@@ -301,7 +303,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         maxMetaSummaries={3}
       />
       
-      {/* Messages area component */}
+      {/* Messages area component - fixed props to match the interface */}
       <MessageList 
         messages={messages} 
         isLoading={isLoading}
