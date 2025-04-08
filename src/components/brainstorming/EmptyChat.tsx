@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
+import ReactMarkdown from 'react-markdown';
 
 interface EmptyChatProps {
   onSendMessage: (message: string) => void;
@@ -48,8 +49,10 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
         </div>
 
         <div className="w-full max-w-xl">
-          <div className={`${isDarkMode ? 'bg-gray-800 text-gray-100' : 'bg-gray-100 text-gray-800'} p-4 rounded-xl shadow text-left`}>
-            👋 Hi there! What can I help you brainstorm today?
+          <div className={`${isDarkMode ? 'bg-gray-800 text-gray-100' : 'bg-gray-100 text-gray-800'} p-4 rounded-xl shadow text-left prose ${isDarkMode ? 'prose-invert' : ''} max-w-none`}>
+            <ReactMarkdown>
+              👋 Hi there! What can I help you brainstorm today?
+            </ReactMarkdown>
           </div>
         </div>
       </div>

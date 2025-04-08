@@ -1,6 +1,7 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
+import ReactMarkdown from 'react-markdown';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -90,7 +91,17 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       : 'bg-white text-gray-800 border border-gray-200'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                <div className={`prose ${
+                  message.role === 'user' 
+                    ? 'prose-invert' 
+                    : isDarkMode 
+                      ? 'prose-invert' 
+                      : 'prose'
+                } max-w-none`}>
+                  <ReactMarkdown>
+                    {message.content}
+                  </ReactMarkdown>
+                </div>
               </div>
             </div>
           );

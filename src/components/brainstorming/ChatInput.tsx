@@ -92,6 +92,9 @@ const ChatInput: React.FC<ChatInputProps> = ({
           {attachedNotesCount > 0 && (
             <span> · {attachedNotesCount} note{attachedNotesCount !== 1 ? 's' : ''} attached for context</span>
           )}
+          <span className="block mt-1 text-xs opacity-70">
+            Supports markdown: **bold**, - lists, ### headings, and more.
+          </span>
         </p>
       </div>
     </div>

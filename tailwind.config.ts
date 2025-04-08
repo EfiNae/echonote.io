@@ -1,4 +1,3 @@
-
 import type { Config } from "tailwindcss";
 
 export default {
@@ -88,7 +87,84 @@ export default {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
       },
+      typography: (theme) => ({
+        DEFAULT: {
+          css: {
+            maxWidth: 'none',
+            color: theme('colors.foreground'),
+            a: {
+              color: theme('colors.indigo.500'),
+              '&:hover': {
+                color: theme('colors.indigo.600'),
+              },
+            },
+            h1: {
+              color: theme('colors.foreground'),
+            },
+            h2: {
+              color: theme('colors.foreground'),
+            },
+            h3: {
+              color: theme('colors.foreground'),
+            },
+            h4: {
+              color: theme('colors.foreground'),
+            },
+            strong: {
+              color: theme('colors.foreground'),
+            },
+            code: {
+              color: theme('colors.foreground'),
+              backgroundColor: theme('colors.muted.DEFAULT'),
+              borderRadius: theme('borderRadius.md'),
+              padding: theme('spacing.1'),
+            },
+            pre: {
+              backgroundColor: theme('colors.muted.DEFAULT'),
+              color: theme('colors.foreground'),
+              overflowX: 'auto',
+              fontSize: '0.875rem',
+            },
+            blockquote: {
+              color: theme('colors.foreground'),
+              borderLeftColor: theme('colors.muted.DEFAULT'),
+            },
+            ul: {
+              listStyleType: 'disc',
+            },
+            ol: {
+              listStyleType: 'decimal',
+            },
+          },
+        },
+        invert: {
+          css: {
+            color: theme('colors.foreground'),
+            a: {
+              color: theme('colors.indigo.400'),
+              '&:hover': {
+                color: theme('colors.indigo.300'),
+              },
+            },
+            strong: {
+              color: theme('colors.foreground'),
+            },
+            code: {
+              color: theme('colors.foreground'),
+              backgroundColor: theme('colors.secondary.DEFAULT'),
+            },
+            pre: {
+              backgroundColor: theme('colors.secondary.DEFAULT'),
+              color: theme('colors.foreground'),
+            },
+            blockquote: {
+              color: theme('colors.foreground'),
+              borderLeftColor: theme('colors.secondary.DEFAULT'),
+            },
+          },
+        },
+      }),
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [require("tailwindcss-animate"), require("@tailwindcss/typography")],
 } satisfies Config;
