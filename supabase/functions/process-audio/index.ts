@@ -12,8 +12,8 @@ const corsHeaders = {
 // Max chunk size for processing (in bytes)
 const MAX_CHUNK_SIZE = 5 * 1024 * 1024; // 5MB
 
-// Maximum total payload size (40MB)
-const MAX_TOTAL_SIZE = 40 * 1024 * 1024;
+// Maximum total payload size (60MB)
+const MAX_TOTAL_SIZE = 60 * 1024 * 1024; // CHANGE: Increased from 40MB to 60MB
 
 // Function to split base64 into chunks
 function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE) {
