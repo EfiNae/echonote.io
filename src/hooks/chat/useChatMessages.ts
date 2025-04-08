@@ -23,6 +23,7 @@ export const useChatMessages = (
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
+  const [streamingResponseId, setStreamingResponseId] = useState<string | null>(null);
   
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
@@ -39,6 +40,11 @@ export const useChatMessages = (
       }
     }
   }, [chatId]);
+  
+  // Function to generate a unique message ID
+  const generateMessageId = () => {
+    return `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  };
   
   // Get AI response wrapper
   const getAIResponse = async (userMessage: string): Promise<string> => {
@@ -57,10 +63,96 @@ export const useChatMessages = (
       }
     }
     
+    // Create a placeholder for the streaming response
+    const streamingId = generateMessageId();
+    setStreamingResponseId(streamingId);
+    
+    // Add an initial empty assistant message that will be updated during streaming
+    const initialAssistantMsg: ChatMessage = {
+      id: streamingId,
+      role: 'assistant',
+      content: '',
+      timestamp: new Date().toISOString(),
+      isStreaming: true
+    };
+    
+    // Add the initial empty message
+    setMessages(prev => [...prev, initialAssistantMsg]);
+    
     try {
-      return await fetchAIResponse(userMessage, messages, isFirstMessage);
+      // Start streaming the response, updating the message as chunks arrive
+      const response = await fetchAIResponse(
+        userMessage, 
+        messages, 
+        isFirstMessage,
+        (chunk) => {
+          // Update the streaming message with each new chunk
+          setMessages(prev => {
+            const updatedMessages = [...prev];
+            const streamingMessageIndex = updatedMessages.findIndex(msg => msg.id === streamingId);
+            
+            if (streamingMessageIndex !== -1) {
+              updatedMessages[streamingMessageIndex] = {
+                ...updatedMessages[streamingMessageIndex],
+                content: updatedMessages[streamingMessageIndex].content + chunk
+              };
+            }
+            
+            return updatedMessages;
+          });
+        }
+      );
+      
+      // Stream is complete, mark the message as no longer streaming
+      setMessages(prev => {
+        const updatedMessages = [...prev];
+        const streamingMessageIndex = updatedMessages.findIndex(msg => msg.id === streamingId);
+        
+        if (streamingMessageIndex !== -1) {
+          updatedMessages[streamingMessageIndex] = {
+            ...updatedMessages[streamingMessageIndex],
+            isStreaming: false
+          };
+        }
+        
+        return updatedMessages;
+      });
+      
+      // Save the complete message to the database
+      if (chatId) {
+        await saveMessage({
+          role: 'assistant',
+          content: response,
+          timestamp: new Date().toISOString()
+        });
+      }
+      
+      return response;
+    } catch (error) {
+      console.error('Error getting AI response:', error);
+      
+      // Update the streaming message to indicate error
+      setMessages(prev => {
+        const updatedMessages = [...prev];
+        const streamingMessageIndex = updatedMessages.findIndex(msg => msg.id === streamingId);
+        
+        if (streamingMessageIndex !== -1) {
+          updatedMessages[streamingMessageIndex] = {
+            ...updatedMessages[streamingMessageIndex],
+            content: updatedMessages[streamingMessageIndex].content + 
+                    "\n\n[Error: Failed to complete the response. Please try again.]",
+            isStreaming: false,
+            isError: true
+          };
+        }
+        
+        return updatedMessages;
+      });
+      
+      throw error;
     } finally {
       setIsLoading(false);
+      setStreamingResponseId(null);
     }
   };
   
@@ -150,11 +242,8 @@ export const useChatMessages = (
         await saveMessage(userMessage);
       }
       
-      // Generate AI response
-      const aiResponse = await getAIResponse(content);
-      
-      // Add AI response
-      addAssistantMessage(aiResponse);
+      // Generate AI response with streaming
+      await getAIResponse(content);
     } catch (error) {
       console.error('Error adding message:', error);
       toast({

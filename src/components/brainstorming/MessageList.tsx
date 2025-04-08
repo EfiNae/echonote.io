@@ -5,6 +5,8 @@ import { useTheme } from "@/contexts/ThemeContext";
 interface Message {
   role: 'user' | 'assistant' | 'system';
   content: string;
+  isStreaming?: boolean;
+  isError?: boolean;
 }
 
 interface MessageListProps {
@@ -34,10 +36,18 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     }
   }, [messages]);
 
-  // Scroll to bottom only on new messages or initial load and if previously at bottom
+  // Scroll to bottom on new messages, content updates during streaming, or initial load
   useEffect(() => {
-    // If there are new messages and user was at the bottom before
-    if (messages.length > lastMessagesCount && wasNearBottom && !userIsScrolling) {
+    // Check if there are streaming messages
+    const hasStreamingMessage = messages.some(msg => msg.isStreaming);
+    
+    // Scroll if:
+    // 1. There are new messages and user was at the bottom before, or
+    // 2. There is active streaming, or
+    // 3. User is not manually scrolling
+    if ((messages.length > lastMessagesCount && wasNearBottom) || 
+        hasStreamingMessage || 
+        !userIsScrolling) {
       scrollToBottom();
     }
     
@@ -88,17 +98,28 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                       ? 'bg-indigo-600 text-white'
                       : 'bg-indigo-500 text-white'
                     : isDarkMode
-                      ? 'bg-[#242C3D] text-gray-100'
-                      : 'bg-white text-gray-800 border border-gray-200'
+                      ? `bg-[#242C3D] text-gray-100 ${message.isError ? 'border border-red-500' : ''}`
+                      : `bg-white text-gray-800 border ${message.isError ? 'border-red-500' : 'border-gray-200'}`
                 }`}
               >
                 <p className="whitespace-pre-wrap">{message.content}</p>
+                
+                {/* Typing indicator for streaming messages */}
+                {message.isStreaming && (
+                  <div className="h-4 pt-2">
+                    <div className="flex space-x-1">
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '0ms' }}></div>
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '150ms' }}></div>
+                      <div className="w-1.5 h-1.5 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '300ms' }}></div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
         
-        {isLoading && (
+        {isLoading && !messages.some(msg => msg.isStreaming) && (
           <div className="flex justify-start mb-6">
             <div className={`rounded-lg p-4 ${
               isDarkMode
