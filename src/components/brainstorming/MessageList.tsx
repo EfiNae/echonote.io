@@ -1,6 +1,8 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
+import { Button } from '@/components/ui/button';
+import { AlertOctagon } from 'lucide-react';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -12,9 +14,10 @@ interface Message {
 interface MessageListProps {
   messages: Message[];
   isLoading: boolean;
+  onRetry?: () => void;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
+const MessageList: React.FC<MessageListProps> = ({ messages, isLoading, onRetry }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
@@ -81,15 +84,18 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     
     return (
       <div className="mt-3 flex items-center">
+        <AlertOctagon className="h-4 w-4 text-red-500 dark:text-red-400 mr-1" />
         <span className="text-sm text-red-500 dark:text-red-400 mr-2">
           The response was interrupted.
         </span>
-        <button 
-          className="text-xs bg-gray-200 dark:bg-gray-700 px-2 py-1 rounded hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
-          onClick={() => scrollToBottom()}
+        <Button 
+          size="sm"
+          variant="outline"
+          className="text-xs px-2 py-1 h-auto rounded hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          onClick={onRetry}
         >
           Try again
-        </button>
+        </Button>
       </div>
     );
   };

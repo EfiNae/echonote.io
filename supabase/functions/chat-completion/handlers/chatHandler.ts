@@ -33,11 +33,28 @@ async function prepareMessagesWithContext(
   chatId?: string,
   contextAlreadySent = false
 ) {
+  // Guard clause - if inputMessages is null or undefined, return a default message array
+  if (!inputMessages) {
+    console.warn('Input messages is null or undefined, using default message');
+    return [{ 
+      role: "system", 
+      content: "You are a helpful assistant. The previous messages could not be processed."
+    }];
+  }
+
   // Ensure messages is an array to prevent "not iterable" errors
   let messages: any[] = [];
   
   // Validate and normalize the messages input
   if (Array.isArray(inputMessages)) {
+    // Check if array is empty
+    if (inputMessages.length === 0) {
+      console.log('Received empty messages array, using default system message');
+      return [{ 
+        role: "system", 
+        content: "You are a helpful assistant. Ready to help with your brainstorming."
+      }];
+    }
     messages = [...inputMessages];
     console.log(`Successfully validated input as an array with ${messages.length} messages`);
   } else if (inputMessages && typeof inputMessages === 'object') {
@@ -48,7 +65,7 @@ async function prepareMessagesWithContext(
     // Invalid input, log and use empty array
     console.error('Invalid messages format in prepareMessagesWithContext:', 
       typeof inputMessages, inputMessages);
-    messages = [];
+    
     // Return early with just a system message to avoid further errors
     return [{ 
       role: "system", 
@@ -210,10 +227,13 @@ export async function handleChatCompletion({
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
   
-  // Validate messages
+  // Create a fallback in case messages is null or undefined
   if (!messages) {
     console.error('Messages is undefined or null in handleChatCompletion');
-    throw new Error('Messages cannot be null or undefined');
+    return {
+      response: "I'm sorry, there was an error processing your message. Please try again with a simpler request.",
+      messages: []
+    };
   }
   
   // Ensure messages is an array
@@ -224,11 +244,24 @@ export async function handleChatCompletion({
       messages = [messages];
     } else {
       console.error('Cannot handle non-array, non-object messages');
-      throw new Error('Invalid messages format: messages must be an array or object');
+      return {
+        response: "I'm sorry, there was an error processing your message format. Please try again.",
+        messages: []
+      };
     }
   }
 
   try {
+    // Add basic message validation - ensure there's at least one message
+    if (messages.length === 0) {
+      console.warn('Received empty messages array in handleChatCompletion');
+      // Return a friendly response instead of throwing an error
+      return {
+        response: "Hello! How can I help with your brainstorming today?",
+        messages: []
+      };
+    }
+
     // Prepare messages with all the relevant context
     const finalMessages = await prepareMessagesWithContext(
       messages,
@@ -248,11 +281,17 @@ export async function handleChatCompletion({
   } catch (error) {
     console.error("Error in handleChatCompletion:", error);
     console.error("Error details:", error.stack);
-    throw error; // Rethrow to be handled at the edge function level
+    
+    // Return a friendly error message rather than throwing
+    return {
+      response: "I apologize, but I encountered an issue processing your request. Please try again with a simpler message or try refreshing the page.",
+      error: error.message,
+      messages: messages.filter(msg => msg.role !== 'system')
+    };
   }
 }
 
-// Stream chat completion (new function)
+// Stream chat completion
 export async function streamChatCompletion(
   req: Request,
   body: any
@@ -278,15 +317,31 @@ export async function streamChatCompletion(
   console.log(`Handling streaming chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   
-  // Validate messages
+  // Validate messages more thoroughly
   if (!messages) {
     console.error('Messages is undefined or null in streamChatCompletion');
     return new Response(
       JSON.stringify({
-        error: "Messages cannot be null or undefined"
+        error: "Messages cannot be null or undefined",
+        type: 'error',
+        message: "I'm sorry, there was an error processing your message. Please try again."
       }),
       { 
         status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" }
+      }
+    );
+  }
+  
+  // Handle empty messages array gracefully
+  if (Array.isArray(messages) && messages.length === 0) {
+    console.log('Empty messages array received in streamChatCompletion');
+    return new Response(
+      JSON.stringify({
+        type: 'chunk',
+        content: "Hello! How can I help with your brainstorming today?"
+      }),
+      {
         headers: { ...corsHeaders, "Content-Type": "application/json" }
       }
     );
@@ -303,7 +358,9 @@ export async function streamChatCompletion(
       console.error('Cannot handle non-array, non-object messages');
       return new Response(
         JSON.stringify({
-          error: "Invalid messages format: messages must be an array or object"
+          error: "Invalid messages format: messages must be an array or object",
+          type: 'error',
+          message: "I'm sorry, there was an error with the message format. Please try again."
         }),
         { 
           status: 400,
@@ -340,10 +397,15 @@ export async function streamChatCompletion(
     }
   };
   
-  // Start processing in the background
+  // Start processing in the background with CPU usage monitoring
   (async () => {
+    const startTime = Date.now();
+    // Set a reasonable timeout to avoid CPU exceeded errors (9 seconds is safe)
+    const timeoutMs = 9000; 
+    
     try {
       // Prepare messages with all the relevant context
+      console.log('Starting message preparation...');
       const finalMessages = await prepareMessagesWithContext(
         processedMessages,
         chatId,
@@ -357,6 +419,17 @@ export async function streamChatCompletion(
       finalMessages.slice(0, 3).forEach((msg, i) => {
         console.log(`[${i}] role: ${msg.role}, content: ${msg.content?.substring(0, 50)}...`);
       });
+      
+      // Check if we still have enough time for the API call (avoid timing out during API call)
+      if (Date.now() - startTime > timeoutMs * 0.7) {
+        console.warn('Processing took too long, returning early to avoid CPU timeout');
+        send(JSON.stringify({ 
+          type: 'error', 
+          message: 'Processing took too long. Please try a simpler request or refresh the page.'
+        }));
+        end();
+        return;
+      }
       
       // Use the streaming function from OpenAI service
       await streamChatCompletion(
@@ -488,7 +561,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       JSON.stringify({
         error: "Failed to process chat request",
         details: error.message,
-        stack: error.stack
+        message: "I'm sorry, I couldn't process your request right now. Please try again with a simpler message."
       }),
       {
         status: 500,
