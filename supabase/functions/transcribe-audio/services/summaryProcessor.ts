@@ -27,7 +27,7 @@ export async function processSingleChunk(
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages);
+  return await callOpenAIChatCompletion("gpt-4o", messages, 0.3, 5000); // Increased token limit from default to 5000
 }
 
 // Combine multiple chunk summaries into one cohesive summary
@@ -52,7 +52,7 @@ export async function combineChunkSummaries(
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages);
+  return await callOpenAIChatCompletion("gpt-4o", messages, 0.3, 5000); // Increased token limit from default to 5000
 }
 
 // Retry summarization with a more focused prompt if the initial summary is incomplete
@@ -73,9 +73,9 @@ export async function retrySummarization(
     },
     {
       role: "user",
-      content: `The previous summary attempt was incomplete. Create a more concise but COMPLETE summary of the following content. Focus on the key points only, but make sure to cover ALL main topics and end each section properly. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nContent to summarize:\n${transcription.substring(0, 8000)}`
+      content: `The previous summary attempt was incomplete. Create a more concise but COMPLETE summary of the following content. Focus on the key points only, but make sure to cover ALL main topics and end each section properly. IMPORTANT: Your entire response MUST be in ${language} language only.\n\nContent to summarize:\n${transcription.substring(0, 15000)}` // Increased from 8000 to 15000 chars
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages, 0.2, 3000);
+  return await callOpenAIChatCompletion("gpt-4o", messages, 0.2, 5000); // Increased from 3000 to 5000 tokens
 }

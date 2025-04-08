@@ -1,4 +1,3 @@
-
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { transcribeWithWhisper } from "./whisperService.ts";
 import { createSummaryWithTitle } from "./summaryService.ts";
@@ -31,21 +30,20 @@ function splitBase64IntoChunks(base64Data: string, maxChunkSize = MAX_CHUNK_SIZE
 }
 
 // Function to extract a representative sample from a long transcription
-// UPDATED: Increased sample size from 1500 to 5000 characters and improved sampling
-function extractRepresentativeSample(transcription: string, maxLength = 5000): string {
+// UPDATED: Increased sample size from 5000 to 20000 characters and improved sampling strategy
+function extractRepresentativeSample(transcription: string, maxLength = 20000): string {
   if (transcription.length <= maxLength) {
     return transcription;
   }
   
   // For very long transcriptions, take more strategic samples
   // to better represent the full content
-  const numSections = 5; // Get 5 sections from throughout the recording
+  const numSections = 8; // Increased from 5 to 8 sections for more comprehensive sampling
   const sectionLength = Math.floor(maxLength / numSections);
   
   let sample = '';
   
-  // Calculate positions for our samples 
-  // (beginning, 25%, 50%, 75%, and end of the transcript)
+  // Calculate positions for our samples throughout the recording
   for (let i = 0; i < numSections; i++) {
     const position = Math.floor((transcription.length - sectionLength) * (i / (numSections - 1)));
     

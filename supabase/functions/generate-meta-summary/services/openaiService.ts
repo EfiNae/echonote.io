@@ -20,7 +20,7 @@ export async function getChatCompletion(messages: any[]): Promise<string> {
         model: 'gpt-4o',  // Using GPT-4o for better summarization
         messages: messages,
         temperature: 0.3,  // Lower temperature for more focused responses
-        max_tokens: 2000
+        max_tokens: 5000  // Increased from 2000 to 5000 tokens
       }),
     });
 

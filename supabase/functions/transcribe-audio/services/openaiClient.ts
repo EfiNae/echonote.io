@@ -18,7 +18,7 @@ export async function callOpenAIChatCompletion(
   model: string,
   messages: Array<{ role: string; content: string }>,
   temperature: number = 0.3,
-  maxTokens: number = 4000
+  maxTokens: number = 5000  // Increased default from 4000 to 5000
 ): Promise<string> {
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
