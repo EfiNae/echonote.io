@@ -27,48 +27,6 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
   }
 }
 
-// Parse the SSE stream from OpenAI
-async function parseOpenAIStream(stream: ReadableStream<Uint8Array>): Promise<string> {
-  const reader = stream.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let content = '';
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      const chunk = decoder.decode(value);
-      const lines = chunk.split('\n');
-      
-      for (const line of lines) {
-        if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-          try {
-            const jsonStr = line.substring(6); // Remove 'data: ' prefix
-            if (jsonStr.trim()) {
-              const jsonData = JSON.parse(jsonStr);
-              const delta = jsonData.choices[0]?.delta?.content || '';
-              if (delta) {
-                content += delta;
-              }
-            }
-          } catch (e) {
-            console.error('Error parsing JSON from stream:', e);
-          }
-        }
-      }
-    }
-    
-    console.log('Stream processing completed');
-    return content;
-  } catch (error) {
-    console.error('Error processing stream:', error);
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
-}
-
 // Handle chat completion requests
 export async function handleChatCompletion({ 
   messages, 
@@ -76,19 +34,17 @@ export async function handleChatCompletion({
   noteIds = [],
   metaSummaryIds = [], 
   isFirstMessage = false,
-  contextAlreadySent = false,
-  stream = false
+  contextAlreadySent = false
 }: {
   messages: any[],
   chatId?: string,
   noteIds?: string[],
   metaSummaryIds?: string[],
   isFirstMessage?: boolean,
-  contextAlreadySent?: boolean,
-  stream?: boolean
+  contextAlreadySent?: boolean
 }) {
   console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
-  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}, stream: ${stream}`);
+  console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
 
   try {
@@ -193,30 +149,11 @@ When the user asks about this content or when it's relevant to the conversation:
     console.log(`Sending ${messages.length} messages to OpenAI for completion`);
     const response = await getChatCompletion(messages);
 
-    // Handle the response based on whether it's streaming or not
-    if (stream && response instanceof ReadableStream) {
-      // Return the raw stream for streaming response
-      console.log("Returning stream directly to client");
-      return {
-        stream: response,
-        messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
-      };
-    } else if (response instanceof ReadableStream) {
-      // Parse the stream if streaming wasn't requested but we got a stream anyway
-      console.log("Got stream but streaming not requested, parsing stream");
-      const parsedResponse = await parseOpenAIStream(response);
-      return {
-        response: parsedResponse,
-        messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
-      };
-    } else {
-      // Return the regular response
-      console.log("Returning regular text response");
-      return {
-        response,
-        messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
-      };
-    }
+    // Return the response
+    return {
+      response,
+      messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
+    };
   } catch (error) {
     console.error("Error in handleChatCompletion:", error);
     console.error("Error details:", error.stack);
@@ -233,7 +170,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
   
   // Parse the request body
   try {
-    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent, stream = false } = await req.json();
+    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent } = await req.json();
     
     console.log("Chat request received with params:", {
       messageCount: messages.length,
@@ -241,8 +178,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       noteIdsCount: noteIds?.length || 0,
       metaSummaryIdsCount: metaSummaryIds?.length || 0,
       isFirstMessage: isFirstMessage || false,
-      contextAlreadySent: contextAlreadySent || false,
-      stream: stream || false
+      contextAlreadySent: contextAlreadySent || false
     });
     
     // Process the chat completion
@@ -252,25 +188,10 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       noteIds,
       metaSummaryIds,
       isFirstMessage,
-      contextAlreadySent,
-      stream
+      contextAlreadySent
     });
     
-    // If streaming was requested, return a streaming response
-    if (stream && result.stream instanceof ReadableStream) {
-      console.log("Returning streaming response to client");
-      // Return the streamed response
-      return new Response(result.stream, { 
-        headers: { 
-          ...corsHeaders, 
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
-          "Connection": "keep-alive" 
-        }
-      });
-    }
-    
-    // Return the regular chat completion result
+    // Return the chat completion result
     return new Response(
       JSON.stringify(result),
       { 

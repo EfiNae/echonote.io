@@ -23,7 +23,6 @@ export const useChatMessages = (
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
   const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
-  const [streamingMessage, setStreamingMessage] = useState<ChatMessage | null>(null);
   
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
@@ -58,50 +57,10 @@ export const useChatMessages = (
       }
     }
     
-    // Create a placeholder message for streaming
-    const placeholderMessage: ChatMessage = {
-      role: 'assistant',
-      content: '',
-      timestamp: new Date().toISOString(),
-    };
-    
-    setStreamingMessage(placeholderMessage);
-    
     try {
-      // Create a streaming handler
-      const handleStreamChunk = (chunk: string) => {
-        setStreamingMessage(prev => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            content: prev.content + chunk
-          };
-        });
-      };
-      
-      // Get the response with streaming
-      const response = await fetchAIResponse(userMessage, messages, isFirstMessage, handleStreamChunk);
-      
-      // Store the final message once streaming is complete
-      if (streamingMessage) {
-        const finalMessage: ChatMessage = {
-          ...streamingMessage,
-          content: response // Use the complete response
-        };
-        
-        // Add the final message to the list
-        setMessages(prev => [...prev, finalMessage]);
-        
-        // Save to database if chatId is provided
-        if (chatId) {
-          await saveMessage(finalMessage);
-        }
-      }
-      
-      return response;
+      return await fetchAIResponse(userMessage, messages, isFirstMessage);
     } finally {
       setIsLoading(false);
-      setStreamingMessage(null);
     }
   };
   
@@ -192,7 +151,10 @@ export const useChatMessages = (
       }
       
       // Generate AI response
-      await getAIResponse(content);
+      const aiResponse = await getAIResponse(content);
+      
+      // Add AI response
+      addAssistantMessage(aiResponse);
     } catch (error) {
       console.error('Error adding message:', error);
       toast({
@@ -236,13 +198,8 @@ export const useChatMessages = (
     }
   };
   
-  // Get all messages including the currently streaming one if present
-  const allMessages = streamingMessage 
-    ? [...messages, streamingMessage]
-    : messages;
-  
   return {
-    messages: allMessages.filter(msg => !msg.isHidden), // Filter out hidden messages for UI
+    messages: messages.filter(msg => !msg.isHidden), // Filter out hidden messages for UI
     isLoading,
     addMessage,
     addSystemMessage,
