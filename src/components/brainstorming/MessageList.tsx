@@ -68,10 +68,10 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   return (
     <div 
       ref={scrollAreaRef}
-      className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`}
+      className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
       onScroll={handleScroll}
     >
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto space-y-4">
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
@@ -79,16 +79,14 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
           return (
             <div
               key={index}
-              className={`mb-6 ${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
+              className={`${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
             >
               <div 
-                className={`max-w-[85%] rounded-lg p-4 ${
+                className={`max-w-[80%] px-4 py-3 rounded-2xl shadow ${
                   message.role === 'user' 
-                    ? isDarkMode
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-indigo-500 text-white'
+                    ? 'bg-indigo-500 text-white'
                     : isDarkMode
-                      ? 'bg-[#242C3D] text-gray-100'
+                      ? 'bg-gray-800 text-gray-100'
                       : 'bg-white text-gray-800 border border-gray-200'
                 }`}
               >
@@ -99,10 +97,10 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         })}
         
         {isLoading && (
-          <div className="flex justify-start mb-6">
-            <div className={`rounded-lg p-4 ${
+          <div className="flex justify-start">
+            <div className={`px-4 py-3 rounded-2xl shadow ${
               isDarkMode
-                ? 'bg-[#242C3D] text-gray-100'
+                ? 'bg-gray-800 text-gray-100'
                 : 'bg-white text-gray-800 border border-gray-200'
             }`}>
               <div className="flex space-x-2">
