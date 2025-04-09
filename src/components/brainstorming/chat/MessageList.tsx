@@ -14,7 +14,7 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollAreaViewportRef = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
@@ -43,7 +43,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   
   // Function to scroll to the bottom of messages
   const scrollToBottom = () => {
-    if (messagesEndRef.current && scrollAreaViewportRef.current) {
+    if (messagesEndRef.current && viewportRef.current) {
       messagesEndRef.current.scrollIntoView({ 
         behavior: 'smooth',
         block: 'end'
@@ -53,8 +53,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   
   // Check the scroll position when scrolling
   const handleScroll = () => {
-    if (scrollAreaViewportRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollAreaViewportRef.current;
+    if (viewportRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = viewportRef.current;
       
       // Consider "near bottom" if within 100px of the bottom
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
@@ -87,7 +87,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       <ScrollArea 
         className={`flex-1 p-4 md:p-6 brainstorming-scroll-area`}
         onScroll={handleScroll}
-        scrollAreaViewportRef={scrollAreaViewportRef}
+        ref={viewportRef}
       >
         <motion.div
           variants={containerVariants}

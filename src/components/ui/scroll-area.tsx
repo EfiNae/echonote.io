@@ -7,15 +7,19 @@ import { cn } from "@/lib/utils"
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-    type?: 'auto' | 'always' | 'scroll' | 'hover'
+    type?: 'auto' | 'always' | 'scroll' | 'hover',
+    onScroll?: React.UIEventHandler<HTMLDivElement>
   }
->(({ className, children, type = 'auto', ...props }, ref) => (
+>(({ className, children, type = 'auto', onScroll, ...props }, ref) => (
   <ScrollAreaPrimitive.Root
     ref={ref}
     className={cn("relative overflow-hidden", className)}
     {...props}
   >
-    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] dark:bg-gray-900">
+    <ScrollAreaPrimitive.Viewport 
+      className="h-full w-full rounded-[inherit] dark:bg-gray-900"
+      onScroll={onScroll}
+    >
       {children}
     </ScrollAreaPrimitive.Viewport>
     <ScrollBar />

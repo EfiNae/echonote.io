@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Button } from "@/components/ui/button";
@@ -52,26 +51,22 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
-  const { getBrainstormingChat } = useBrainstormingChats();
+  const { chats, getBrainstormingChat } = useBrainstormingChats();
   const [title, setTitle] = useState<string>('');
   const [showMenu, setShowMenu] = useState(false);
 
   useEffect(() => {
-    const loadChatTitle = async () => {
+    const loadChatTitle = () => {
       if (chatId) {
-        try {
-          const chat = await getBrainstormingChat(chatId);
-          if (chat) {
-            setTitle(chat.title);
-          }
-        } catch (error) {
-          console.error("Error loading chat title:", error);
+        const chat = getBrainstormingChat(chatId);
+        if (chat) {
+          setTitle(chat.title);
         }
       }
     };
     
     loadChatTitle();
-  }, [chatId, getBrainstormingChat]);
+  }, [chatId, getBrainstormingChat, chats]);
 
   const totalAttached = attachedNotes.length + attachedMetaSummaries.length;
   const canAttachMoreNotes = attachedNotes.length < maxNotes;
