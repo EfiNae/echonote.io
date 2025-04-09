@@ -62,13 +62,18 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     }
   };
 
+  // Prevent unnecessary re-renders by memoizing the message bubbles
+  const visibleMessages = React.useMemo(() => {
+    return messages.filter(msg => msg.role !== 'system');
+  }, [messages]);
+
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: { 
       opacity: 1,
       transition: { 
-        staggerChildren: 0.1,
-        delayChildren: 0.3
+        staggerChildren: 0.05,
+        delayChildren: 0.1
       }
     }
   };
@@ -95,12 +100,12 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
           animate="visible"
           className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}
         >
-          {messages.filter(msg => msg.role !== 'system').map((message, index) => (
+          {visibleMessages.map((message, index) => (
             <MessageBubble 
               key={message.id || index}
               content={message.content}
               role={message.role}
-              isLast={index === messages.length - 1}
+              isLast={index === visibleMessages.length - 1}
             />
           ))}
           

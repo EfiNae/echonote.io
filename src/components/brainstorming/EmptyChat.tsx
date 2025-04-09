@@ -125,14 +125,14 @@ const EmptyChat = ({
             isDarkMode 
               ? 'bg-gray-800 border-gray-700' 
               : 'bg-white border-gray-300'
-          } px-4 py-3 shadow-sm`}>
+          } px-4 py-3 shadow-sm focus-within:ring-0 focus-within:ring-offset-0`}>
             <Textarea
               ref={textareaRef}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="What would you like to brainstorm about?"
-              className={`min-h-[60px] border-0 focus-visible:ring-0 resize-none w-full ${
+              className={`min-h-[60px] border-0 focus-visible:ring-0 focus-visible:ring-offset-0 resize-none w-full ${
                 isDarkMode 
                   ? 'bg-transparent text-white placeholder-gray-400' 
                   : 'bg-transparent text-gray-900 placeholder-gray-500'
@@ -177,24 +177,25 @@ const EmptyChat = ({
             }`}>
               Try an example:
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2 overflow-hidden">
               {suggestions.map((suggestion, index) => (
                 <motion.div
                   initial={{ y: 10, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   transition={{ delay: 0.6 + (index * 0.1), duration: 0.3 }}
                   key={index}
+                  className="w-full"
                 >
                   <Button
                     variant="outline"
-                    className={`w-full justify-start text-left h-auto py-2 px-3 text-sm normal-case font-normal ${
+                    className={`w-full justify-start text-left h-auto py-2 px-3 text-sm normal-case font-normal truncate ${
                       isDarkMode 
                         ? 'bg-gray-800 border-gray-700 hover:bg-gray-700 text-gray-200' 
                         : 'bg-white hover:bg-gray-50 text-gray-700'
                     }`}
                     onClick={() => handleSuggestionClick(suggestion)}
                   >
-                    {suggestion}
+                    <span className="truncate">{suggestion}</span>
                   </Button>
                 </motion.div>
               ))}

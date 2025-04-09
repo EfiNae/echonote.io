@@ -1,5 +1,5 @@
 
-import React from 'react';
+import React, { memo } from 'react';
 import { motion } from 'framer-motion';
 import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
@@ -10,7 +10,7 @@ interface MessageBubbleProps {
   isLast?: boolean;
 }
 
-const MessageBubble: React.FC<MessageBubbleProps> = ({ content, role, isLast = false }) => {
+const MessageBubble: React.FC<MessageBubbleProps> = memo(({ content, role, isLast = false }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
 
@@ -48,6 +48,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ content, role, isLast = f
             ? 'mr-auto bg-gray-800 text-gray-100'
             : 'mr-auto bg-white text-gray-800 border border-gray-200'
       }`}
+      layout
     >
       <div className={`prose ${
         role === 'user' 
@@ -62,6 +63,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ content, role, isLast = f
       </div>
     </motion.div>
   );
-};
+});
+
+MessageBubble.displayName = 'MessageBubble';
 
 export default MessageBubble;
