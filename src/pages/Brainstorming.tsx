@@ -41,6 +41,7 @@ const Brainstorming = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecking, setAuthChecking] = useState(true);
   const [selectedGroup, setSelectedGroup] = useState('all');
+  const [showSidebar, setShowSidebar] = useState(!isMobile);
 
   // We'll check if we're on the main brainstorming page
   const isMainBrainstormingPage = location.pathname === '/brainstorming';
@@ -74,6 +75,18 @@ const Brainstorming = () => {
     handleSelectChat
   } = useBrainstormingState(chats, projects, createChat);
 
+  // Toggle sidebar visibility on mobile
+  const toggleSidebar = () => {
+    setShowSidebar(prev => !prev);
+  };
+
+  // On mobile, hide sidebar when a chat is selected
+  useEffect(() => {
+    if (isMobile && selectedChat) {
+      setShowSidebar(false);
+    }
+  }, [selectedChat, isMobile]);
+
   useEffect(() => {
     const checkAuth = async () => {
       const { data } = await supabase.auth.getSession();
@@ -87,6 +100,11 @@ const Brainstorming = () => {
     
     checkAuth();
   }, [navigate]);
+
+  // Set showSidebar based on mobile state
+  useEffect(() => {
+    setShowSidebar(!isMobile);
+  }, [isMobile]);
 
   const handleCreateProject = async () => {
     try {
@@ -168,9 +186,9 @@ const Brainstorming = () => {
   if (isMobile) {
     return (
       <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
-        {/* Only show brainstorming sidebar on mobile for the main page */}
-        <div className={`flex-1 flex overflow-hidden ${isMainBrainstormingPage ? 'flex-col' : ''}`}>
-          {isMainBrainstormingPage && (
+        {/* Mobile view - conditionally show sidebar or content */}
+        {showSidebar && isMainBrainstormingPage ? (
+          <div className="flex-1 overflow-hidden">
             <BrainstormingSidebar
               projects={projects}
               chats={chats}
@@ -182,7 +200,10 @@ const Brainstorming = () => {
               toggleProjectExpanded={toggleProjectExpanded}
               handleCreateChat={handleCreateChat}
               handleCreateProject={handleCreateProject}
-              handleSelectChat={handleSelectChat}
+              handleSelectChat={(chat) => {
+                handleSelectChat(chat);
+                setShowSidebar(false); // Hide sidebar after selecting a chat
+              }}
               handleRenameProject={handleRenameProject}
               handleDeleteProject={handleDeleteProject}
               handleRenameChat={handleRenameChat}
@@ -190,19 +211,37 @@ const Brainstorming = () => {
               handleMoveChat={handleMoveChat}
               isCreating={isCreating}
             />
-          )}
-          
-          {isMainBrainstormingPage && (
-            <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900 pb-16" ref={chatContentRef}>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900 pb-16" ref={chatContentRef}>
+            {isMainBrainstormingPage && (
               <EmptyChat
                 onSendMessage={handleSendNewMessage}
                 isLoading={isCreating}
                 setInputValue={setNewChatInput}
                 inputValue={newChatInput}
               />
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
+
+        {/* Floating action button to toggle sidebar on mobile */}
+        {isMainBrainstormingPage && (
+          <button 
+            onClick={toggleSidebar} 
+            className="fixed bottom-20 right-4 z-20 bg-indigo-600 text-white p-3 rounded-full shadow-lg"
+          >
+            {showSidebar ? (
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            ) : (
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            )}
+          </button>
+        )}
 
         {/* All dialogs */}
         <BrainstormingDialogs

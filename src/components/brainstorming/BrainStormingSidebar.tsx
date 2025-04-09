@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Button } from "@/components/ui/button";
 import { Plus, Search, FolderPlus } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -114,7 +114,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
             {/* Projects first */}
             {projects.length > 0 && (
               <div>
-                <div className="chat-group-title dark:text-gray-300">Projects</div>
+                <div className="chat-group-title dark:text-gray-300 mt-2">Projects</div>
                 {projects.map(project => (
                   <ProjectFolder 
                     key={project.id}
@@ -148,18 +148,16 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
               projects={projects}
             />
 
-            {/* Only show project button if there are no projects yet */}
-            {projects.length === 0 && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
-                onClick={handleCreateProject}
-              >
-                <FolderPlus className="h-4 w-4 mr-2" />
-                New Project
-              </Button>
-            )}
+            {/* Button to create a new project */}
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
+              onClick={handleCreateProject}
+            >
+              <FolderPlus className="h-4 w-4 mr-2" />
+              New Project
+            </Button>
           </div>
         )}
       </div>
