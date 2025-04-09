@@ -1,212 +1,104 @@
 
-import { useEffect, useState } from 'react';
-import { toast } from '@/hooks/use-toast';
-import { ChatMessage, ChatMessagesOptions } from './types';
-import { useChatStorage } from './useChatStorage';
-import { useAIResponse } from './useAIResponse';
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 
-// Define the hook props
-export interface UseChatMessagesReturn {
-  messages: ChatMessage[];
-  isLoading: boolean;
-  addMessage: (message: string) => Promise<void>;
-  addSystemMessage: (message: string) => void;
-  addAssistantMessage: (message: string) => void;
-  getAIResponse: (userMessage: string) => Promise<string>;
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
 }
 
-export const useChatMessages = (
-  initialMessage?: string,
-  chatId?: string
-): UseChatMessagesReturn => {
+export const useChatMessages = (chatId: string | undefined) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [initialMessageProcessed, setInitialMessageProcessed] = useState<boolean>(false);
-  const [hasFirstMessageBeenSent, setHasFirstMessageBeenSent] = useState<boolean>(false);
-  
-  const { saveMessage, loadMessages } = useChatStorage(chatId);
-  const { getAIResponse: fetchAIResponse } = useAIResponse(chatId);
-  
-  // On component mount, check if we've already marked this chat as having sent messages
-  useEffect(() => {
-    if (chatId) {
-      const sessionKey = `chat-${chatId}-has-messages`;
-      const hasMessages = sessionStorage.getItem(sessionKey) === 'true';
-      
-      if (hasMessages) {
-        console.log(`Chat ${chatId} already has messages according to session storage`);
-        setHasFirstMessageBeenSent(true);
-      }
-    }
-  }, [chatId]);
-  
-  // Get AI response wrapper
-  const getAIResponse = async (userMessage: string): Promise<string> => {
-    setIsLoading(true);
-    
-    // Determine if this is the first message in the conversation
-    const isFirstMessage = !hasFirstMessageBeenSent;
-    if (!hasFirstMessageBeenSent) {
-      setHasFirstMessageBeenSent(true);
-      
-      // Mark in session storage that this chat has messages
-      if (chatId) {
-        const sessionKey = `chat-${chatId}-has-messages`;
-        sessionStorage.setItem(sessionKey, 'true');
-        console.log(`Marked chat ${chatId} as having messages`);
-      }
-    }
-    
-    try {
-      return await fetchAIResponse(userMessage, messages, isFirstMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-  
-  // Load existing messages if chatId is provided
-  useEffect(() => {
-    if (chatId) {
-      const fetchMessages = async () => {
-        setIsLoading(true);
-        try {
-          const loadedMessages = await loadMessages();
-          
-          if (loadedMessages.length > 0) {
-            console.log(`Loaded ${loadedMessages.length} messages from database for chat ${chatId}`);
-            setMessages(loadedMessages);
-            setInitialMessageProcessed(true);
-            
-            // Mark that this chat has messages
-            setHasFirstMessageBeenSent(true);
-            const sessionKey = `chat-${chatId}-has-messages`;
-            sessionStorage.setItem(sessionKey, 'true');
-            
-          } else if (initialMessage && !initialMessageProcessed) {
-            console.log("No messages in DB but initialMessage exists:", initialMessage);
-            
-            // Add the user message to local state
-            const userMsg = { role: 'user' as const, content: initialMessage };
-            setMessages([userMsg]);
-            setInitialMessageProcessed(true);
-            
-            // Generate AI response immediately for the first message
-            const aiResponse = await getAIResponse(initialMessage);
-            
-            // Add AI response to local state
-            const assistantMsg = { 
-              role: 'assistant' as const, 
-              content: aiResponse, 
-              timestamp: new Date().toISOString() 
-            };
-            setMessages(prev => [...prev, assistantMsg]);
-            
-            // Save both messages to database
-            await saveMessage(userMsg);
-            await saveMessage(assistantMsg);
-          }
-        } catch (error) {
-          console.error('Error loading messages:', error);
-          toast({
-            title: 'Error',
-            description: 'Failed to load chat messages. Please try again.',
-            variant: 'destructive',
-          });
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      
-      fetchMessages();
-    } else if (initialMessage && !initialMessageProcessed) {
-      // If no chatId but we have an initial message, just add it to the local state
-      setMessages([{ role: 'user', content: initialMessage }]);
-      
-      // Add initial AI response
-      setTimeout(() => {
-        addAssistantMessage("Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?");
-      }, 1000);
-      
-      setInitialMessageProcessed(true);
-    }
-  }, [chatId, initialMessage, initialMessageProcessed]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isError, setIsError] = useState(false);
 
-  const addMessage = async (content: string): Promise<void> => {
-    if (!content.trim()) return;
-    
-    const userMessage: ChatMessage = {
-      role: 'user',
-      content,
-      timestamp: new Date().toISOString(),
-    };
-    
-    // Add the user message to the UI immediately
-    setMessages(prev => [...prev, userMessage]);
-    setIsLoading(true);
-    
-    try {
-      // Save message to database if chatId is provided
-      if (chatId) {
-        await saveMessage(userMessage);
+  useEffect(() => {
+    if (!chatId) {
+      setMessages([]);
+      setIsLoading(false);
+      return;
+    }
+
+    const fetchMessages = async () => {
+      try {
+        setIsLoading(true);
+        setIsError(false);
+
+        const { data, error } = await supabase
+          .from('brainstorming_chat_messages')
+          .select('*')
+          .eq('chat_id', chatId)
+          .order('created_at', { ascending: true });
+
+        if (error) {
+          throw error;
+        }
+
+        setMessages(data as ChatMessage[]);
+      } catch (error) {
+        console.error('Error fetching messages:', error);
+        setIsError(true);
+      } finally {
+        setIsLoading(false);
       }
-      
-      // Generate AI response
-      const aiResponse = await getAIResponse(content);
-      
-      // Add AI response
-      addAssistantMessage(aiResponse);
+    };
+
+    fetchMessages();
+
+    // Set up realtime subscription
+    const channel = supabase
+      .channel(`brainstorming_chat_${chatId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'brainstorming_chat_messages',
+          filter: `chat_id=eq.${chatId}`,
+        },
+        (payload) => {
+          const newMessage = payload.new as ChatMessage;
+          setMessages((current) => [...current, newMessage]);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [chatId]);
+
+  const addMessage = async (role: 'user' | 'assistant', content: string) => {
+    if (!chatId) return null;
+
+    try {
+      const { data, error } = await supabase
+        .from('brainstorming_chat_messages')
+        .insert({
+          chat_id: chatId,
+          role,
+          content,
+        })
+        .select()
+        .single();
+
+      if (error) {
+        throw error;
+      }
+
+      return data as ChatMessage;
     } catch (error) {
       console.error('Error adding message:', error);
-      toast({
-        title: 'Error',
-        description: 'Failed to process your message. Please try again.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
+      return null;
     }
   };
-  
-  const addSystemMessage = (content: string): void => {
-    const systemMessage: ChatMessage = {
-      role: 'system',
-      content,
-      timestamp: new Date().toISOString(),
-      isHidden: true, // Hide system messages from UI
-    };
-    
-    setMessages(prev => [...prev, systemMessage]);
-    
-    // Save to database if chatId is provided
-    if (chatId) {
-      saveMessage(systemMessage);
-    }
-  };
-  
-  const addAssistantMessage = (content: string): void => {
-    const assistantMessage: ChatMessage = {
-      role: 'assistant',
-      content,
-      timestamp: new Date().toISOString(),
-    };
-    
-    setMessages(prev => [...prev, assistantMessage]);
-    
-    // Save to database if chatId is provided
-    if (chatId) {
-      saveMessage(assistantMessage);
-    }
-  };
-  
+
   return {
-    messages: messages.filter(msg => !msg.isHidden), // Filter out hidden messages for UI
+    messages,
     isLoading,
+    isError,
     addMessage,
-    addSystemMessage,
-    addAssistantMessage,
-    getAIResponse
   };
 };
-
-// Re-export types for easier imports
-export type { ChatMessage } from './types';
