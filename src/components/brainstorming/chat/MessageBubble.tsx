@@ -1,0 +1,67 @@
+
+import React from 'react';
+import { motion } from 'framer-motion';
+import { useTheme } from "@/contexts/ThemeContext";
+import ReactMarkdown from 'react-markdown';
+
+interface MessageBubbleProps {
+  content: string;
+  role: 'user' | 'assistant' | 'system';
+  isLast?: boolean;
+}
+
+const MessageBubble: React.FC<MessageBubbleProps> = ({ content, role, isLast = false }) => {
+  const { theme } = useTheme();
+  const isDarkMode = theme === 'dark';
+
+  // Skip system messages in the UI (they're for context only)
+  if (role === 'system') return null;
+
+  const bubbleVariants = {
+    hidden: { 
+      opacity: 0, 
+      y: 20,
+      scale: 0.95,
+    },
+    visible: { 
+      opacity: 1, 
+      y: 0,
+      scale: 1,
+      transition: { 
+        type: "spring", 
+        stiffness: 500, 
+        damping: 30,
+        mass: 1
+      }
+    }
+  };
+
+  return (
+    <motion.div
+      initial="hidden"
+      animate="visible"
+      variants={bubbleVariants}
+      className={`max-w-[85%] px-4 py-3 rounded-2xl shadow-sm ${
+        role === 'user' 
+          ? 'ml-auto bg-indigo-600 text-white dark:bg-indigo-700'
+          : isDarkMode
+            ? 'mr-auto bg-gray-800 text-gray-100'
+            : 'mr-auto bg-white text-gray-800 border border-gray-200'
+      }`}
+    >
+      <div className={`prose ${
+        role === 'user' 
+          ? 'prose-invert' 
+          : isDarkMode 
+            ? 'prose-invert' 
+            : 'prose-gray'
+      } max-w-none`}>
+        <ReactMarkdown>
+          {content}
+        </ReactMarkdown>
+      </div>
+    </motion.div>
+  );
+};
+
+export default MessageBubble;
