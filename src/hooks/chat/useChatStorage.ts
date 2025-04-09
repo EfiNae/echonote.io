@@ -42,7 +42,11 @@ export const useChatStorage = (chatId?: string) => {
           role: msg.role as 'user' | 'assistant' | 'system',
           content: msg.content,
           timestamp: msg.created_at,
-          isHidden: msg.is_hidden || msg.role === 'system' // Hide system messages from UI
+          // Check if is_hidden exists in the database response
+          // If not, make system messages hidden by default
+          isHidden: typeof msg.is_hidden !== 'undefined' 
+            ? msg.is_hidden 
+            : msg.role === 'system'
         }));
       }
       
