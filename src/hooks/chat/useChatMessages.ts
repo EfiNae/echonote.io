@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
@@ -21,6 +22,9 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   
   // Track if component is mounted
   const isMounted = useRef(true);
+
+  // Track active subscriptions by chat ID
+  const activeSubscriptionId = useRef<string | null>(null);
   
   // Cleanup function to prevent memory leaks
   useEffect(() => {
@@ -37,11 +41,21 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
+    // Create a unique subscription identifier
+    const subscriptionId = `brainstorming_chat_${chatId}`;
+    
+    // Only setup new subscription if this chat ID is different from the current one
+    if (activeSubscriptionId.current === subscriptionId) {
+      console.log(`Subscription for ${subscriptionId} already exists, skipping setup`);
+      return;
+    }
+
     // Clean up previous subscription if it exists
     if (subscriptionRef.current) {
       console.log(`Cleaning up previous subscription for chat`);
       subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
+      activeSubscriptionId.current = null;
     }
 
     const fetchMessages = async () => {
@@ -68,11 +82,10 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     fetchMessages();
 
     // Set up realtime subscription with proper cleanup
-    const channelId = `brainstorming_chat_${chatId}`;
-    console.log(`Setting up subscription for chat: ${channelId}`);
+    console.log(`Setting up subscription for chat: ${subscriptionId}`);
     
     const channel = supabase
-      .channel(channelId)
+      .channel(subscriptionId)
       .on(
         'postgres_changes',
         {
@@ -92,23 +105,32 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
               console.log('Duplicate message detected, ignoring');
               return current;
             }
-            return [...current, newMessage];
+            return [...current, {
+              id: newMessage.id,
+              role: newMessage.role,
+              content: newMessage.content,
+              timestamp: newMessage.created_at,
+              isHidden: newMessage.is_hidden
+            } as ChatMessage];
           });
         }
       )
       .subscribe((status) => {
-        console.log(`Subscription status for ${channelId}: ${status}`);
+        console.log(`Subscription status for ${subscriptionId}: ${status}`);
       });
 
     // Store the subscription in the ref for cleanup
     subscriptionRef.current = channel;
+    activeSubscriptionId.current = subscriptionId;
 
     // Clean up subscription when component unmounts or chatId changes
     return () => {
-      console.log(`Cleaning up subscription for chat: ${channelId}`);
-      if (subscriptionRef.current) {
+      console.log(`Cleanup function called for ${subscriptionId}`);
+      if (subscriptionRef.current && activeSubscriptionId.current === subscriptionId) {
+        console.log(`Cleaning up subscription for chat: ${subscriptionId}`);
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
+        activeSubscriptionId.current = null;
       }
     };
   }, [chatId, loadMessages]);
