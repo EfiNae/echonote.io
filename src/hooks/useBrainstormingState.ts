@@ -1,10 +1,10 @@
-
 import { useState, useEffect, useRef } from 'react';
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import { useNavigate } from 'react-router-dom';
 import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
+import { aiChatService } from '@/services/aiChatService';
 
 export function useBrainstormingState(
   chats: BrainstormingChat[],
@@ -45,21 +45,7 @@ export function useBrainstormingState(
 
   // Helper function to call the OpenAI API and get a response for the first message
   const getInitialAIResponse = async (message: string): Promise<string> => {
-    try {
-      const { data, error } = await supabase.functions.invoke('chat-completion', {
-        body: { messages: [{ role: 'user', content: message }] }
-      });
-      
-      if (error) {
-        console.error('Error calling AI assistant for initial response:', error);
-        return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
-      }
-      
-      return data.response;
-    } catch (error) {
-      console.error('Error getting initial AI response:', error);
-      return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
-    }
+    return aiChatService.getInitialResponse(message);
   };
 
   const handleCreateChat = async (initialMessage?: string) => {
