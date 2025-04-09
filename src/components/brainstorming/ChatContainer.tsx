@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback, memo } from 'react';
+
+import React, { useEffect, useState, useCallback, memo, useMemo } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
 import { useChatMessages } from '@/hooks/useChatMessages';
@@ -35,6 +36,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   
   // Use the custom hook for handling chat messages
   const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(undefined, chatId);
+
+  // Memoize messages to prevent unnecessary re-renders
+  const memoizedMessages = useMemo(() => messages, [messages]);
 
   // Load attached notes when component mounts or chatId changes
   useEffect(() => {
@@ -285,7 +289,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       {/* Messages area - using flex-grow to take available space */}
       <div className="flex-grow overflow-hidden">
         <MessageList 
-          messages={messages} 
+          messages={memoizedMessages} 
           isLoading={isLoading} 
         />
       </div>

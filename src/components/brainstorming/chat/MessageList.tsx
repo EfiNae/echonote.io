@@ -1,5 +1,5 @@
 
-import React, { useRef, useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import { motion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -14,7 +14,6 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
@@ -25,15 +24,15 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const [lastMessagesCount, setLastMessagesCount] = useState(0);
   
   // Memoize visible messages to prevent unnecessary re-renders
-  const visibleMessages = React.useMemo(() => {
+  const visibleMessages = useMemo(() => {
     return messages.filter(msg => msg.role !== 'system');
   }, [messages]);
   
   // Memoize the scroll handler to prevent recreating on every render
   const handleScroll = useCallback(() => {
-    if (scrollAreaRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
-      
+    const scrollAreaViewport = document.querySelector('.brainstorming-scroll-area [data-radix-scroll-area-viewport]');
+    if (scrollAreaViewport) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollAreaViewport as HTMLElement;
       // Consider "near bottom" if within 100px of the bottom
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
       setWasNearBottom(isNearBottom);
@@ -62,7 +61,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       // On initial load, scroll to bottom
       if (lastMessagesCount === 0 && messages.length > 0) {
         // Use a slight delay to ensure DOM is updated
-        scrollToBottom();
+        setTimeout(scrollToBottom, 100);
       }
       
       // Update the message count
@@ -95,15 +94,15 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       }}
     >
       <ScrollArea 
-        className={`flex-1 p-4 md:p-6 brainstorming-scroll-area`}
-        onScrollCapture={handleScroll}
-        ref={scrollAreaRef}
+        className="flex-1 p-4 md:p-6 brainstorming-scroll-area"
+        onScroll={handleScroll}
       >
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
           className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}
+          layout={false}
         >
           {visibleMessages.map((message, index) => (
             <MessageBubble 

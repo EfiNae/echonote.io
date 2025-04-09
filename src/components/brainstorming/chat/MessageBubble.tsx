@@ -48,7 +48,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ content, role, isLas
             ? 'mr-auto bg-gray-800 text-gray-100'
             : 'mr-auto bg-white text-gray-800 border border-gray-200'
       }`}
-      layout
+      layout={false}
+      key={content.substring(0, 20)} // Add a stable key based on content
     >
       <div className={`prose ${
         role === 'user' 
