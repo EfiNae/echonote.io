@@ -67,17 +67,19 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   return (
     <div 
       ref={containerRef}
-      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'} overflow-y-auto`}
+      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
       onScroll={handleScroll}
       style={{ 
-        overflowY: 'auto', 
+        overflow: 'auto', 
         WebkitOverflowScrolling: 'touch',
         height: '100%',
-        maxHeight: '100%',
+        minHeight: '100%', 
+        display: 'flex',
+        flexDirection: 'column',
         overscrollBehavior: 'contain'
       }}
     >
-      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} pb-16`}>
+      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}>
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;

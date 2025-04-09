@@ -83,7 +83,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   }
 
   return (
-    <div className="flex-1 flex flex-col h-full animate-fade-in dark:bg-gray-900">
+    <div className="flex-1 flex flex-col h-full animate-fade-in dark:bg-gray-900" style={{ height: '100vh' }}>
       {chatSwitching ? (
         <div className="flex items-center justify-center h-full">
           <div className="animate-pulse flex space-x-2">
