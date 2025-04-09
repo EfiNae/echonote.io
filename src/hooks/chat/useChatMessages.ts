@@ -10,7 +10,7 @@ export { type ChatMessage } from './types';
 
 export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
   
   // Get database functions
@@ -23,8 +23,8 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   // Track if component is mounted
   const isMounted = useRef(true);
 
-  // Track active subscriptions by chat ID to avoid duplicates
-  const activeSubscriptionId = useRef<string | null>(null);
+  // Store the current active channel topic to prevent duplicate subscriptions
+  const activeChannelTopic = useRef<string | null>(null);
   
   // Track if initial load has completed
   const initialLoadCompleted = useRef(false);
@@ -39,7 +39,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         console.log('Component unmounting, cleaning up subscription');
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
-        activeSubscriptionId.current = null;
+        activeChannelTopic.current = null;
       }
     };
   }, []);
@@ -52,29 +52,22 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
-    // Create a unique subscription identifier
-    const subscriptionId = `brainstorming_chat_${chatId}`;
+    const channelTopic = `brainstorming_chat_${chatId}`;
     
-    // Only setup new subscription if this chat ID is different from the current one
-    if (activeSubscriptionId.current === subscriptionId && subscriptionRef.current) {
-      console.log(`Subscription for ${subscriptionId} already exists, skipping setup`);
+    // Skip if we already have an active subscription for this chat
+    if (activeChannelTopic.current === channelTopic && subscriptionRef.current) {
+      console.log(`Already subscribed to ${channelTopic}, skipping setup`);
       return;
     }
 
-    // Clean up previous subscription if it exists
-    if (subscriptionRef.current) {
-      console.log(`Cleaning up previous subscription for chat`);
-      subscriptionRef.current.unsubscribe();
-      subscriptionRef.current = null;
-      activeSubscriptionId.current = null;
-      initialLoadCompleted.current = false;
+    // Set loading state for initial data fetch only
+    if (!initialLoadCompleted.current) {
+      setIsLoading(true);
     }
 
+    // Fetch messages - this is independent of the subscription
     const fetchMessages = async () => {
       try {
-        setIsLoading(true);
-        setIsError(false);
-
         // Load messages from the database
         const loadedMessages = await loadMessages();
         
@@ -93,17 +86,20 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     };
 
     fetchMessages();
-
-    // Don't set up a new subscription if one already exists
-    if (subscriptionRef.current || activeSubscriptionId.current === subscriptionId) {
-      return;
-    }
     
-    // Set up realtime subscription with proper cleanup
-    console.log(`Setting up subscription for chat: ${subscriptionId}`);
+    // Clean up previous subscription if it exists
+    if (subscriptionRef.current) {
+      console.log(`Cleaning up existing subscription before creating new one`);
+      subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+      activeChannelTopic.current = null;
+    }
+
+    // Set up a new subscription
+    console.log(`Setting up new subscription for ${channelTopic}`);
     
     const channel = supabase
-      .channel(subscriptionId)
+      .channel(channelTopic)
       .on(
         'postgres_changes',
         {
@@ -134,21 +130,22 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         }
       )
       .subscribe((status) => {
-        console.log(`Subscription status for ${subscriptionId}: ${status}`);
+        console.log(`Subscription status for ${channelTopic}: ${status}`);
       });
 
-    // Store the subscription in the ref for cleanup
+    // Store the subscription and channel topic
     subscriptionRef.current = channel;
-    activeSubscriptionId.current = subscriptionId;
+    activeChannelTopic.current = channelTopic;
 
-    // Clean up subscription when component unmounts or chatId changes
+    // Cleanup function
     return () => {
-      console.log(`Cleanup function called for ${subscriptionId}`);
-      if (subscriptionRef.current && activeSubscriptionId.current === subscriptionId) {
-        console.log(`Cleaning up subscription for chat: ${subscriptionId}`);
+      console.log(`Cleanup function called for ${channelTopic}`);
+      // Only clean up if this is still the active subscription
+      if (subscriptionRef.current && activeChannelTopic.current === channelTopic) {
+        console.log(`Cleaning up subscription for chat: ${channelTopic}`);
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
-        activeSubscriptionId.current = null;
+        activeChannelTopic.current = null;
       }
     };
   }, [chatId, loadMessages]);
@@ -160,6 +157,8 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     }
 
     try {
+      setIsLoading(true);
+      
       // Create the user message
       const userMessageData: ChatMessage = {
         role: 'user',
@@ -170,8 +169,6 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       
       // Save to database
       await saveMessage(userMessageData);
-      
-      setIsLoading(true);
       
       // Get AI response
       const aiResponse = await getAIResponse(content, messages);
