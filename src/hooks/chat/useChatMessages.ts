@@ -1,18 +1,20 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { ChatMessage, ChatMessagesOptions } from './types';
+import { useChatStorage } from './useChatStorage';
+import { useAIResponse } from './useAIResponse';
 
-export interface ChatMessage {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  created_at: string;
-}
+export { ChatMessage } from './types';
 
-export const useChatMessages = (chatId: string | undefined) => {
+export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
+  
+  // Get database functions
+  const { saveMessage, loadMessages } = useChatStorage(chatId);
+  const { getAIResponse } = useAIResponse();
 
   useEffect(() => {
     if (!chatId) {
@@ -26,17 +28,9 @@ export const useChatMessages = (chatId: string | undefined) => {
         setIsLoading(true);
         setIsError(false);
 
-        const { data, error } = await supabase
-          .from('brainstorming_chat_messages')
-          .select('*')
-          .eq('chat_id', chatId)
-          .order('created_at', { ascending: true });
-
-        if (error) {
-          throw error;
-        }
-
-        setMessages(data as ChatMessage[]);
+        // Load messages from the database
+        const loadedMessages = await loadMessages();
+        setMessages(loadedMessages);
       } catch (error) {
         console.error('Error fetching messages:', error);
         setIsError(true);
@@ -68,29 +62,73 @@ export const useChatMessages = (chatId: string | undefined) => {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [chatId]);
+  }, [chatId, loadMessages]);
 
-  const addMessage = async (role: 'user' | 'assistant', content: string) => {
-    if (!chatId) return null;
+  // Add a message of any role (user, assistant, or system)
+  const addMessage = async (content: string): Promise<ChatMessage | null> => {
+    if (!chatId || !content.trim()) return null;
 
     try {
-      const { data, error } = await supabase
-        .from('brainstorming_chat_messages')
-        .insert({
-          chat_id: chatId,
-          role,
-          content,
-        })
-        .select()
-        .single();
-
-      if (error) {
-        throw error;
-      }
-
-      return data as ChatMessage;
+      // Save the user message to the database
+      const message = await saveMessage({
+        role: 'user',
+        content: content.trim()
+      });
+      
+      setIsLoading(true);
+      
+      // Get AI response
+      const aiResponse = await getAIResponse(content, messages);
+      
+      // Save AI response to the database
+      await saveMessage({
+        role: 'assistant',
+        content: aiResponse
+      });
+      
+      setIsLoading(false);
+      
+      return message;
     } catch (error) {
       console.error('Error adding message:', error);
+      setIsError(true);
+      setIsLoading(false);
+      return null;
+    }
+  };
+
+  // Add a system message (context for AI, not shown to user)
+  const addSystemMessage = async (content: string): Promise<ChatMessage | null> => {
+    if (!chatId || !content.trim()) return null;
+    
+    try {
+      // Save the system message to the database
+      const message = await saveMessage({
+        role: 'system',
+        content: content.trim()
+      });
+      
+      return message;
+    } catch (error) {
+      console.error('Error adding system message:', error);
+      return null;
+    }
+  };
+
+  // Add an assistant message directly without user input
+  const addAssistantMessage = async (content: string): Promise<ChatMessage | null> => {
+    if (!chatId || !content.trim()) return null;
+    
+    try {
+      // Save the assistant message to the database
+      const message = await saveMessage({
+        role: 'assistant',
+        content: content.trim()
+      });
+      
+      return message;
+    } catch (error) {
+      console.error('Error adding assistant message:', error);
       return null;
     }
   };
@@ -100,5 +138,7 @@ export const useChatMessages = (chatId: string | undefined) => {
     isLoading,
     isError,
     addMessage,
+    addSystemMessage,
+    addAssistantMessage
   };
 };
