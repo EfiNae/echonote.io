@@ -17,19 +17,30 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse } = useAIResponse();
   
-  // Use a ref to track active subscription
+  // Use a ref to track active subscription channel
   const subscriptionRef = useRef<RealtimeChannel | null>(null);
   
   // Track if component is mounted
   const isMounted = useRef(true);
 
-  // Track active subscriptions by chat ID
+  // Track active subscriptions by chat ID to avoid duplicates
   const activeSubscriptionId = useRef<string | null>(null);
+  
+  // Track if initial load has completed
+  const initialLoadCompleted = useRef(false);
   
   // Cleanup function to prevent memory leaks
   useEffect(() => {
     return () => {
       isMounted.current = false;
+      
+      // Clean up any active subscription when component unmounts
+      if (subscriptionRef.current) {
+        console.log('Component unmounting, cleaning up subscription');
+        subscriptionRef.current.unsubscribe();
+        subscriptionRef.current = null;
+        activeSubscriptionId.current = null;
+      }
     };
   }, []);
 
@@ -45,7 +56,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     const subscriptionId = `brainstorming_chat_${chatId}`;
     
     // Only setup new subscription if this chat ID is different from the current one
-    if (activeSubscriptionId.current === subscriptionId) {
+    if (activeSubscriptionId.current === subscriptionId && subscriptionRef.current) {
       console.log(`Subscription for ${subscriptionId} already exists, skipping setup`);
       return;
     }
@@ -56,6 +67,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
       activeSubscriptionId.current = null;
+      initialLoadCompleted.current = false;
     }
 
     const fetchMessages = async () => {
@@ -69,6 +81,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         if (isMounted.current) {
           setMessages(loadedMessages);
           setIsLoading(false);
+          initialLoadCompleted.current = true;
         }
       } catch (error) {
         console.error('Error fetching messages:', error);
@@ -81,6 +94,11 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     fetchMessages();
 
+    // Don't set up a new subscription if one already exists
+    if (subscriptionRef.current || activeSubscriptionId.current === subscriptionId) {
+      return;
+    }
+    
     // Set up realtime subscription with proper cleanup
     console.log(`Setting up subscription for chat: ${subscriptionId}`);
     
