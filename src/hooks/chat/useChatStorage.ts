@@ -2,6 +2,16 @@
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
 
+// Define the database response type to match what we actually receive
+interface ChatMessageRow {
+  id: string;
+  chat_id: string;
+  role: string;
+  content: string;
+  created_at: string;
+  is_hidden?: boolean; // Make this optional since it might not exist in all records
+}
+
 export const useChatStorage = (chatId?: string) => {
   // Save a message to the database
   const saveMessage = async (message: ChatMessage): Promise<void> => {
@@ -37,16 +47,16 @@ export const useChatStorage = (chatId?: string) => {
       }
       
       if (data && data.length > 0) {
-        return data.map(msg => ({
+        // Cast the data to our defined row type
+        const typedData = data as ChatMessageRow[];
+        
+        return typedData.map(msg => ({
           id: msg.id,
           role: msg.role as 'user' | 'assistant' | 'system',
           content: msg.content,
           timestamp: msg.created_at,
-          // Check if is_hidden exists in the database response
-          // If not, make system messages hidden by default
-          isHidden: typeof msg.is_hidden !== 'undefined' 
-            ? msg.is_hidden 
-            : msg.role === 'system'
+          // Default to system messages being hidden if is_hidden is not defined
+          isHidden: msg.is_hidden === undefined ? msg.role === 'system' : msg.is_hidden
         }));
       }
       
