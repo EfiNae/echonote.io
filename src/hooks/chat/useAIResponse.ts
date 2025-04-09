@@ -17,8 +17,15 @@ export const useAIResponse = () => {
           content: msg.content
         }));
       
+      // Add the new user message to the history
+      const allMessages = [
+        ...messageHistory,
+        { role: 'user', content: message }
+      ];
+      
       // Use the aiChatService to get a response
-      return await aiChatService.getResponse(message, messageHistory);
+      const response = await aiChatService.getChatCompletion(allMessages, {});
+      return response.response;
     } catch (error) {
       console.error('Error getting AI response:', error);
       return "I'm sorry, I couldn't process your request at the moment. Please try again.";

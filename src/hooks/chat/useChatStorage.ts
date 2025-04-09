@@ -13,7 +13,8 @@ export const useChatStorage = (chatId?: string) => {
         .insert({
           chat_id: chatId,
           role: message.role,
-          content: message.content
+          content: message.content,
+          is_hidden: message.isHidden
         });
     } catch (error) {
       console.error(`Error saving ${message.role} message to database:`, error);
@@ -41,7 +42,7 @@ export const useChatStorage = (chatId?: string) => {
           role: msg.role as 'user' | 'assistant' | 'system',
           content: msg.content,
           timestamp: msg.created_at,
-          isHidden: msg.role === 'system' // Hide system messages from UI
+          isHidden: msg.is_hidden || msg.role === 'system' // Hide system messages from UI
         }));
       }
       

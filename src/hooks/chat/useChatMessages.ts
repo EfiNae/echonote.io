@@ -1,11 +1,11 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { ChatMessage, ChatMessagesOptions } from './types';
+import { ChatMessage } from './types';
 import { useChatStorage } from './useChatStorage';
 import { useAIResponse } from './useAIResponse';
 
-export { ChatMessage } from './types';
+export { type ChatMessage } from './types';
 
 export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -70,10 +70,19 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     try {
       // Save the user message to the database
-      const message = await saveMessage({
-        role: 'user',
-        content: content.trim()
-      });
+      const userMessageData = {
+        role: 'user' as const,
+        content: content.trim(),
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString()
+      };
+      
+      await saveMessage(userMessageData);
+      
+      // Construct the ChatMessage object locally
+      const userMessage: ChatMessage = {
+        ...userMessageData
+      };
       
       setIsLoading(true);
       
@@ -81,14 +90,18 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       const aiResponse = await getAIResponse(content, messages);
       
       // Save AI response to the database
-      await saveMessage({
-        role: 'assistant',
-        content: aiResponse
-      });
+      const assistantMessageData = {
+        role: 'assistant' as const,
+        content: aiResponse,
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString()
+      };
+      
+      await saveMessage(assistantMessageData);
       
       setIsLoading(false);
       
-      return message;
+      return userMessage;
     } catch (error) {
       console.error('Error adding message:', error);
       setIsError(true);
@@ -103,12 +116,22 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     
     try {
       // Save the system message to the database
-      const message = await saveMessage({
-        role: 'system',
-        content: content.trim()
-      });
+      const systemMessageData = {
+        role: 'system' as const,
+        content: content.trim(),
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString(),
+        isHidden: true
+      };
       
-      return message;
+      await saveMessage(systemMessageData);
+      
+      // Construct the ChatMessage object locally
+      const systemMessage: ChatMessage = {
+        ...systemMessageData
+      };
+      
+      return systemMessage;
     } catch (error) {
       console.error('Error adding system message:', error);
       return null;
@@ -121,12 +144,21 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     
     try {
       // Save the assistant message to the database
-      const message = await saveMessage({
-        role: 'assistant',
-        content: content.trim()
-      });
+      const assistantMessageData = {
+        role: 'assistant' as const,
+        content: content.trim(),
+        id: crypto.randomUUID(),
+        timestamp: new Date().toISOString()
+      };
       
-      return message;
+      await saveMessage(assistantMessageData);
+      
+      // Construct the ChatMessage object locally
+      const assistantMessage: ChatMessage = {
+        ...assistantMessageData
+      };
+      
+      return assistantMessage;
     } catch (error) {
       console.error('Error adding assistant message:', error);
       return null;
