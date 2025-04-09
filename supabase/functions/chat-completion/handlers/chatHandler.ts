@@ -27,6 +27,21 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
   }
 }
 
+// Detect if the message is likely requesting web search
+function detectSearchIntent(message: string): boolean {
+  const searchPhrases = [
+    'search for', 'search the web', 'search the internet', 'look up', 'find information',
+    'search online', 'google', 'search google', 'find on the web', 'look online',
+    'web search', 'internet search', 'find out', 'research', 'check online',
+    'what is the latest', 'recent news', 'current information', 'updated info',
+    'tell me about', 'what happened', 'can you find'
+  ];
+  
+  const messageLower = message.toLowerCase();
+  
+  return searchPhrases.some(phrase => messageLower.includes(phrase.toLowerCase()));
+}
+
 // Handle chat completion requests
 export async function handleChatCompletion({ 
   messages, 
@@ -34,23 +49,35 @@ export async function handleChatCompletion({
   noteIds = [],
   metaSummaryIds = [], 
   isFirstMessage = false,
-  contextAlreadySent = false
+  contextAlreadySent = false,
+  enableWebSearch = false
 }: {
   messages: any[],
   chatId?: string,
   noteIds?: string[],
   metaSummaryIds?: string[],
   isFirstMessage?: boolean,
-  contextAlreadySent?: boolean
+  contextAlreadySent?: boolean,
+  enableWebSearch?: boolean
 }) {
   console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
+  console.log(`Web search enabled: ${enableWebSearch}`);
 
   try {
     // Process chat if chatId is provided
     let chatNotes = [];
     let chatMetaSummaries = [];
+    
+    // Check the latest user message for search intent if not explicitly enabled
+    if (!enableWebSearch && messages.length > 0) {
+      const lastUserMessage = messages.filter(msg => msg.role === 'user').pop();
+      if (lastUserMessage && detectSearchIntent(lastUserMessage.content)) {
+        console.log('Search intent detected in the message');
+        enableWebSearch = true;
+      }
+    }
     
     if (chatId) {
       // Only attempt to fetch additional context for the first message or if context hasn't been sent
@@ -85,6 +112,11 @@ export async function handleChatCompletion({
       } catch (promptError) {
         console.error("Error retrieving system prompt:", promptError);
         // Continue with default prompt if there's an error
+      }
+      
+      // If web search is enabled, add to the system prompt
+      if (enableWebSearch) {
+        systemPrompt += '\n\nYou can search the web to find current information when the user asks for it.';
       }
       
       // Add the system prompt message
@@ -139,20 +171,28 @@ When the user asks about this content or when it's relevant to the conversation:
       }
     } else {
       // Basic system prompt for chats without a chatId
+      let systemPrompt = "You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas.";
+      
+      // If web search is enabled, add to the system prompt
+      if (enableWebSearch) {
+        systemPrompt += '\n\nYou can search the web to find current information when the user asks for it.';
+      }
+      
       messages = [
-        { role: "system", content: "You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas." },
+        { role: "system", content: systemPrompt },
         ...messages
       ];
     }
 
-    // Get the chat completion from OpenAI
-    console.log(`Sending ${messages.length} messages to OpenAI for completion`);
-    const response = await getChatCompletion(messages);
+    // Get the chat completion from OpenAI with web search if enabled
+    console.log(`Sending ${messages.length} messages to OpenAI for completion with webSearch=${enableWebSearch}`);
+    const response = await getChatCompletion(messages, enableWebSearch);
 
     // Return the response
     return {
       response,
-      messages: messages.filter(msg => msg.role !== 'system') // Remove system messages from response
+      messages: messages.filter(msg => msg.role !== 'system'), // Remove system messages from response
+      webSearchUsed: enableWebSearch
     };
   } catch (error) {
     console.error("Error in handleChatCompletion:", error);
@@ -170,7 +210,7 @@ export async function handleChatRequest(req: Request): Promise<Response> {
   
   // Parse the request body
   try {
-    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent } = await req.json();
+    const { messages, chatId, noteIds, metaSummaryIds, isFirstMessage, contextAlreadySent, enableWebSearch } = await req.json();
     
     console.log("Chat request received with params:", {
       messageCount: messages.length,
@@ -178,7 +218,8 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       noteIdsCount: noteIds?.length || 0,
       metaSummaryIdsCount: metaSummaryIds?.length || 0,
       isFirstMessage: isFirstMessage || false,
-      contextAlreadySent: contextAlreadySent || false
+      contextAlreadySent: contextAlreadySent || false,
+      enableWebSearch: enableWebSearch || false
     });
     
     // Process the chat completion
@@ -188,7 +229,8 @@ export async function handleChatRequest(req: Request): Promise<Response> {
       noteIds,
       metaSummaryIds,
       isFirstMessage,
-      contextAlreadySent
+      contextAlreadySent,
+      enableWebSearch
     });
     
     // Return the chat completion result

@@ -16,6 +16,12 @@ export const useAIResponse = (chatId?: string) => {
       console.log(`Getting AI response for message with ${userMessage.length} characters`);
       console.log(`Chat ID: ${chatId || 'none'}, isFirstMessage: ${isFirstMessage}`);
       
+      // Detect if this message might be a search request
+      const isLikelySearchRequest = detectSearchIntent(userMessage);
+      if (isLikelySearchRequest) {
+        console.log('Message appears to be a search request, enabling web search');
+      }
+      
       // Collect all previous messages to provide context (excluding hidden system messages)
       const contextMessages = messages
         .filter(msg => !msg.isHidden)
@@ -92,7 +98,8 @@ export const useAIResponse = (chatId?: string) => {
             noteIds: noteIds,
             metaSummaryIds: metaSummaryIds,
             isFirstMessage: isFirstMessage,
-            contextAlreadySent: contextAlreadySent
+            contextAlreadySent: contextAlreadySent,
+            enableWebSearch: isLikelySearchRequest // Pass the search flag
           }
         });
         
@@ -164,3 +171,18 @@ export const useAIResponse = (chatId?: string) => {
   
   return { getAIResponse };
 };
+
+// Helper function to detect search intent in user messages
+function detectSearchIntent(message: string): boolean {
+  const searchPhrases = [
+    'search for', 'search the web', 'search the internet', 'look up', 'find information',
+    'search online', 'google', 'search google', 'find on the web', 'look online',
+    'web search', 'internet search', 'find out', 'research', 'check online',
+    'what is the latest', 'recent news', 'current information', 'updated info',
+    'tell me about', 'what happened', 'can you find'
+  ];
+  
+  const messageLower = message.toLowerCase();
+  
+  return searchPhrases.some(phrase => messageLower.includes(phrase.toLowerCase()));
+}

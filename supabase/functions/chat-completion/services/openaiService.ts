@@ -3,7 +3,7 @@
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
 // Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[]): Promise<string> => {
+export const getChatCompletion = async (messages: any[], enableWebSearch = false): Promise<string> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
 
   if (!openAIKey) {
@@ -12,6 +12,7 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
+  console.log(`Web search enabled: ${enableWebSearch}`);
   
   try {
     // Log the first few messages for debugging (redacting content for privacy)
@@ -22,17 +23,33 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     }));
     console.log('Message sample:', JSON.stringify(logMessages));
     
+    // Prepare the request body
+    const requestBody: any = {
+      model: 'gpt-4o',
+      messages: messages,
+      stream: false,
+    };
+    
+    // Add web search tools if enabled
+    if (enableWebSearch) {
+      requestBody.tools = [
+        {
+          type: "web_search",
+          config: { 
+            provider: "google" 
+          }
+        }
+      ];
+      requestBody.tool_choice = "auto";
+    }
+    
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${openAIKey}`,
       },
-      body: JSON.stringify({
-        model: 'gpt-4o',
-        messages: messages,
-        stream: false,
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     if (!response.ok) {
@@ -66,6 +83,11 @@ export const getChatCompletion = async (messages: any[]): Promise<string> => {
     const output = responseData.choices[0].message.content;
     console.log('Successfully generated response with length:', output.length);
     console.log('Response preview:', output.substring(0, 50) + '...');
+    
+    // Log if web search was used
+    if (responseData.choices[0].message.tool_calls) {
+      console.log('Web search was used in the response');
+    }
     
     return output;
   } catch (error) {
