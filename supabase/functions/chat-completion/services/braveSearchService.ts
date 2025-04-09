@@ -13,10 +13,26 @@ export const fetchBraveSearchResults = async (query: string, limit: number = 5):
   try {
     console.log(`Fetching search results for query: "${query}" (limit: ${limit})`);
     
+    // Check if this is likely a non-English query
+    const nonLatinChars = /[^\x00-\x7F]/g;
+    const hasNonLatinChars = nonLatinChars.test(query);
+    
+    if (hasNonLatinChars) {
+      console.log(`Query contains non-Latin characters, likely a non-English search request`);
+    }
+    
     // Build the URL with query parameters
     const url = new URL('https://api.search.brave.com/res/v1/web/search');
     url.searchParams.append('q', query);
     url.searchParams.append('count', limit.toString());
+    
+    // For non-English queries, don't limit results to a specific country
+    if (hasNonLatinChars) {
+      console.log(`Using universal search settings for non-Latin query`);
+    } else {
+      // Default parameters for English queries
+      // could add country or language parameters here if needed
+    }
     
     console.log(`Making request to: ${url.toString()} (redacted API key)`);
     
@@ -72,6 +88,15 @@ export const formatSearchResultsForPrompt = (searchData: any): string => {
   
   const results = searchData.web.results;
   
+  // Detect if results might be in a RTL language like Hebrew or Arabic
+  const firstResultTitle = results[0]?.title || '';
+  const firstResultDescription = results[0]?.description || '';
+  const rtlRegex = /[\u0590-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
+  const isRTLContent = rtlRegex.test(firstResultTitle) || rtlRegex.test(firstResultDescription);
+  
+  // Add RTL marker if content is in RTL language
+  const rtlMarker = isRTLContent ? ' dir="rtl"' : '';
+  
   // Format the results into a readable prompt with clear citation instructions
   let formattedResults = "Here are the search results from the web:\n\n";
   
@@ -82,11 +107,21 @@ export const formatSearchResultsForPrompt = (searchData: any): string => {
   });
   
   // Add clearer instructions for using search results
-  formattedResults += "IMPORTANT: When answering the user's question, please:\n";
-  formattedResults += "1. Use relevant information from these search results\n";
-  formattedResults += "2. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
-  formattedResults += "3. Include URLs when appropriate so the user can visit the sources\n";
-  formattedResults += "4. If the search results don't contain relevant information, state that clearly\n";
+  // If RTL content, add specific RTL instruction
+  if (isRTLContent) {
+    formattedResults += "IMPORTANT: These search results appear to be in a right-to-left language. When answering:\n";
+    formattedResults += "1. Respond in the same language as the search results\n";
+    formattedResults += "2. Use relevant information from these search results\n";
+    formattedResults += "3. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
+    formattedResults += "4. Include URLs when appropriate so the user can visit the sources\n";
+    formattedResults += "5. If the search results don't contain relevant information, state that clearly\n";
+  } else {
+    formattedResults += "IMPORTANT: When answering the user's question, please:\n";
+    formattedResults += "1. Use relevant information from these search results\n";
+    formattedResults += "2. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
+    formattedResults += "3. Include URLs when appropriate so the user can visit the sources\n";
+    formattedResults += "4. If the search results don't contain relevant information, state that clearly\n";
+  }
   
   return formattedResults;
 }

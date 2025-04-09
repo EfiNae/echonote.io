@@ -1,4 +1,3 @@
-
 import { getChatCompletion } from '../services/openaiService.ts';
 import { getNotesForChat } from '../services/noteService.ts';
 import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
@@ -30,6 +29,62 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
 
 // Enhanced search intent detection with more patterns
 function detectSearchIntent(message: string): boolean {
+  // Check if the message is in Hebrew first
+  const hebrewDetector = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
+  const isHebrewMessage = hebrewDetector.test(message);
+  
+  // Log detection attempt
+  console.log(`Checking search intent in message: "${message.substring(0, 100)}${message.length > 100 ? '...' : ''}"`);
+  console.log(`Is Hebrew detected: ${isHebrewMessage}`);
+  
+  if (isHebrewMessage) {
+    // Hebrew search phrases
+    const hebrewSearchPhrases = [
+      'חפש', 'תחפש', 'חיפוש', 'תמצא', 'למצוא', 'לחפש',
+      'חפש באינטרנט', 'חפש ברשת', 'מצא מידע', 'מצא לי',
+      'חפש לי', 'תבדוק', 'בדוק', 'מידע על', 'מה זה',
+      'תמצא לי', 'אני רוצה לדעת על', 'אני מחפש', 'חפשי',
+      'תמצאי', 'ספר לי על', 'מה ידוע על'
+    ];
+    
+    // Hebrew question patterns as strings (since regex is complex for Hebrew)
+    const hebrewQuestionPhrases = [
+      'מה', 'איך', 'למה', 'מדוע', 'מתי', 'איפה', 'היכן',
+      'האם', 'כמה', 'איזה', 'מי', 'איזו', 'באיזה'
+    ];
+    
+    // Check for Hebrew search phrases
+    for (const phrase of hebrewSearchPhrases) {
+      if (message.includes(phrase)) {
+        console.log(`Hebrew search intent detected with phrase: "${phrase}"`);
+        return true;
+      }
+    }
+    
+    // Check for Hebrew question phrases
+    for (const phrase of hebrewQuestionPhrases) {
+      // Add word boundary check by ensuring the phrase is followed by a space or punctuation
+      const wordBoundaryPattern = new RegExp(`\\b${phrase}\\b`);
+      if (wordBoundaryPattern.test(message)) {
+        console.log(`Hebrew search intent detected with question phrase: "${phrase}"`);
+        return true;
+      }
+    }
+    
+    // If Hebrew text contains a question mark, it's likely a search
+    if (message.includes('?')) {
+      console.log(`Hebrew search intent detected with question mark`);
+      return true;
+    }
+    
+    // For short Hebrew messages (likely direct questions)
+    if (message.length < 50 && hebrewQuestionPhrases.some(phrase => message.startsWith(phrase))) {
+      console.log(`Hebrew search intent detected in short question`);
+      return true;
+    }
+  }
+  
+  // English search phrases
   const searchPhrases = [
     'search for', 'search the web', 'search the internet', 'look up', 'find information',
     'search online', 'google', 'search google', 'find on the web', 'look online',
@@ -43,9 +98,6 @@ function detectSearchIntent(message: string): boolean {
   ];
   
   const messageLower = message.toLowerCase();
-  
-  // Log the message being checked
-  console.log(`Checking search intent in message: "${message.substring(0, 100)}${message.length > 100 ? '...' : ''}"`);
   
   // First check for direct search requests
   for (const phrase of searchPhrases) {
@@ -78,10 +130,52 @@ function detectSearchIntent(message: string): boolean {
 
 // Improved extraction of search query from user message
 function extractSearchQuery(message: string): string {
+  // Check if the message is in Hebrew first
+  const hebrewDetector = /[\u0590-\u05FF\uFB1D-\uFB4F]/;
+  const isHebrewMessage = hebrewDetector.test(message);
+  
   // Log the incoming message for extraction
   console.log(`Extracting search query from: "${message.substring(0, 100)}${message.length > 100 ? '...' : ''}"`);
+  console.log(`Is Hebrew detected for query extraction: ${isHebrewMessage}`);
   
-  // Common search prefixes to remove
+  if (isHebrewMessage) {
+    // Hebrew search prefixes to potentially remove
+    const hebrewPrefixes = [
+      'חפש', 'תחפש', 'חיפוש', 'תמצא', 'למצוא', 'לחפש',
+      'חפש באינטרנט', 'חפש ברשת', 'מצא מידע', 'מצא לי',
+      'חפש לי', 'תבדוק', 'בדוק', 'מידע על', 'מה זה',
+      'ספר לי על', 'מה ידוע על'
+    ];
+    
+    let query = message;
+    
+    // Try to extract the query by removing Hebrew prefixes
+    for (const prefix of hebrewPrefixes) {
+      if (message.includes(prefix)) {
+        const start = message.indexOf(prefix) + prefix.length;
+        query = message.substring(start).trim();
+        console.log(`Extracted Hebrew query after removing prefix "${prefix}": "${query}"`);
+        break;
+      }
+    }
+    
+    // For Hebrew question phrases, keep the whole message as the query
+    // This works better for Hebrew where the structure is different
+    if (query === message) {
+      console.log(`Using the entire Hebrew message as query: "${query}"`);
+    }
+    
+    // If query is too long, trim it to a reasonable length
+    if (query.length > 150) {
+      console.log(`Hebrew query too long (${query.length} chars), trimming to 150 chars`);
+      query = query.substring(0, 150);
+    }
+    
+    console.log(`Final Hebrew search query: "${query}"`);
+    return query;
+  }
+  
+  // English search prefixes
   const prefixes = [
     'search for', 'search the web for', 'search the internet for', 'look up', 
     'find information on', 'search online for', 'google', 'search google for', 
