@@ -20,7 +20,7 @@ export const aiChatService = {
       contextAlreadySent?: boolean;
       enableWebSearch?: boolean;
     }
-  ): Promise<{ response: string; webSearchUsed?: boolean }> {
+  ) => {
     try {
       console.log(`Calling AI with ${messages.length} context messages`);
       console.log(
