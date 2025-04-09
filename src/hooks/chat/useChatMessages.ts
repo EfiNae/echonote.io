@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
 import { useChatStorage } from './useChatStorage';
@@ -12,6 +12,12 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isError, setIsError] = useState(false);
   
+  // Use ref to track subscription to prevent multiple subscriptions
+  const subscriptionRef = useRef<{ channel: any; initialized: boolean }>({
+    channel: null,
+    initialized: false
+  });
+  
   // Get database functions
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse } = useAIResponse();
@@ -23,6 +29,8 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
+    let isMounted = true;
+    
     const fetchMessages = async () => {
       try {
         setIsLoading(true);
@@ -30,37 +38,66 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
         // Load messages from the database
         const loadedMessages = await loadMessages();
-        setMessages(loadedMessages);
+        
+        if (isMounted) {
+          setMessages(loadedMessages);
+          setIsLoading(false);
+        }
       } catch (error) {
         console.error('Error fetching messages:', error);
-        setIsError(true);
-      } finally {
-        setIsLoading(false);
+        if (isMounted) {
+          setIsError(true);
+          setIsLoading(false);
+        }
       }
     };
 
     fetchMessages();
-
-    // Set up realtime subscription
-    const channel = supabase
-      .channel(`brainstorming_chat_${chatId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'brainstorming_chat_messages',
-          filter: `chat_id=eq.${chatId}`,
-        },
-        (payload) => {
-          const newMessage = payload.new as any;
-          setMessages((current) => [...current, newMessage]);
-        }
-      )
-      .subscribe();
+    
+    // Set up realtime subscription only if not already initialized
+    if (!subscriptionRef.current.initialized && chatId) {
+      const channelName = `brainstorming_chat_${chatId}`;
+      
+      const channel = supabase
+        .channel(channelName)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'brainstorming_chat_messages',
+            filter: `chat_id=eq.${chatId}`,
+          },
+          (payload) => {
+            const newMessage = payload.new as any;
+            setMessages((current) => {
+              // Avoid duplicates by checking if the message already exists
+              if (current.some(msg => msg.id === newMessage.id)) {
+                return current;
+              }
+              return [...current, newMessage];
+            });
+          }
+        )
+        .subscribe();
+      
+      subscriptionRef.current = {
+        channel,
+        initialized: true
+      };
+    }
 
     return () => {
-      supabase.removeChannel(channel);
+      isMounted = false;
+      
+      // Only clean up if we're switching chats or unmounting completely
+      if (subscriptionRef.current.channel && chatId) {
+        supabase.removeChannel(subscriptionRef.current.channel);
+        subscriptionRef.current = {
+          channel: null,
+          initialized: false
+        };
+      }
     };
   }, [chatId, loadMessages]);
 
