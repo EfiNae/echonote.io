@@ -1,8 +1,8 @@
 
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useProjectManagement } from '@/hooks/useProjectManagement';
-import { useChatManagement } from '@/hooks/useChatManagement';
+import { useProjectManagement } from '@/hooks/brainstorming/useProjectManagement';
+import { useChatManagement } from '@/hooks/brainstorming/useChatManagement';
 
 export const useBrainstormingChatPage = () => {
   const { chatId } = useParams<{ chatId: string }>();
