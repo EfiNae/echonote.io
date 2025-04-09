@@ -1,9 +1,9 @@
-
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
 import { useChatStorage } from './useChatStorage';
 import { useAIResponse } from './useAIResponse';
+import { RealtimeChannel } from '@supabase/supabase-js';
 
 export { type ChatMessage } from './types';
 
@@ -17,7 +17,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const { getAIResponse } = useAIResponse();
   
   // Use a ref to track active subscription
-  const subscriptionRef = useRef<{ id: string; unsubscribe: () => void } | null>(null);
+  const subscriptionRef = useRef<RealtimeChannel | null>(null);
   
   // Track if component is mounted
   const isMounted = useRef(true);
@@ -39,7 +39,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     // Clean up previous subscription if it exists
     if (subscriptionRef.current) {
-      console.log(`Cleaning up previous subscription for chat: ${subscriptionRef.current.id}`);
+      console.log(`Cleaning up previous subscription for chat`);
       subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
     }

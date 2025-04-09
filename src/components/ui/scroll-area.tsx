@@ -14,8 +14,13 @@ const ScrollArea = React.forwardRef<
   // Debounce the scroll handler to prevent excessive callbacks
   const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
     if (onScroll) {
+      // Store the last scroll position as a number in the dataset
+      const lastScrollTop = e.currentTarget.dataset.lastScrollTop 
+        ? parseFloat(e.currentTarget.dataset.lastScrollTop) 
+        : 0;
+        
       // Only trigger the scroll handler if we've actually scrolled
-      if (e.currentTarget.scrollTop !== e.currentTarget.dataset.lastScrollTop) {
+      if (e.currentTarget.scrollTop !== lastScrollTop) {
         e.currentTarget.dataset.lastScrollTop = e.currentTarget.scrollTop.toString();
         onScroll(e);
       }
