@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -299,11 +298,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         isMobile={isMobile}
       />
       
-      {/* Messages area component */}
-      <MessageList 
-        messages={messages} 
-        isLoading={isLoading} 
-      />
+      {/* Messages area component - this is the scrollable area that needs fixing */}
+      <div className="flex-1 overflow-hidden relative">
+        <MessageList 
+          messages={messages} 
+          isLoading={isLoading} 
+        />
+      </div>
       
       {/* Input area component - add bottom padding on mobile for navigation bar */}
       <div className={isMobile ? 'pb-16' : ''}>
@@ -334,4 +335,3 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     </div>
   );
 };
-

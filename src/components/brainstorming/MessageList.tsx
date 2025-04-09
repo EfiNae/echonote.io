@@ -3,7 +3,6 @@ import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -17,7 +16,7 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
@@ -55,23 +54,30 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   };
   
   // Check the scroll position when scrolling
-  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const target = event.target as HTMLDivElement;
-    const { scrollTop, scrollHeight, clientHeight } = target;
-    
-    // Consider "near bottom" if within 100px of the bottom
-    const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-    setWasNearBottom(isNearBottom);
+  const handleScroll = () => {
+    if (containerRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+      
+      // Consider "near bottom" if within 100px of the bottom
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      setWasNearBottom(isNearBottom);
+    }
   };
 
   return (
-    <ScrollArea 
+    <div 
+      ref={containerRef}
       className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'} overflow-y-auto`}
       onScroll={handleScroll}
-      type="always"
-      ref={scrollAreaRef}
+      style={{ 
+        overflowY: 'auto', 
+        WebkitOverflowScrolling: 'touch',
+        height: '100%',
+        maxHeight: '100%',
+        overscrollBehavior: 'contain'
+      }}
     >
-      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} pb-4`}>
+      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} pb-16`}>
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
@@ -123,7 +129,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         )}
         <div ref={messagesEndRef} />
       </div>
-    </ScrollArea>
+    </div>
   );
 };
 
