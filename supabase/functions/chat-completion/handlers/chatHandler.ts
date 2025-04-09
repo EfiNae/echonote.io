@@ -1,3 +1,4 @@
+
 import { getChatCompletion } from '../services/openaiService.ts';
 import { getNotesForChat } from '../services/noteService.ts';
 import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
@@ -27,61 +28,133 @@ async function getBrainstormingSystemPrompt(): Promise<string> {
   }
 }
 
-// Detect if the message is likely requesting web search
+// Enhanced search intent detection with more patterns
 function detectSearchIntent(message: string): boolean {
   const searchPhrases = [
     'search for', 'search the web', 'search the internet', 'look up', 'find information',
     'search online', 'google', 'search google', 'find on the web', 'look online',
     'web search', 'internet search', 'find out', 'research', 'check online',
     'what is the latest', 'recent news', 'current information', 'updated info',
-    'tell me about', 'what happened', 'can you find'
+    'tell me about', 'what happened', 'can you find', 'search about', 'look for',
+    'find me', 'get me information', 'search more about', 'find articles about',
+    'find research on', 'get data on', 'retrieve information about', 'browse for',
+    'can you search', 'please search', 'find news about', 'find resources about',
+    'find studies on', 'find papers on', 'search the latest about'
   ];
   
   const messageLower = message.toLowerCase();
   
-  return searchPhrases.some(phrase => messageLower.includes(phrase.toLowerCase()));
+  // Log the message being checked
+  console.log(`Checking search intent in message: "${message.substring(0, 100)}${message.length > 100 ? '...' : ''}"`);
+  
+  // First check for direct search requests
+  for (const phrase of searchPhrases) {
+    if (messageLower.includes(phrase.toLowerCase())) {
+      console.log(`Search intent detected with phrase: "${phrase}"`);
+      return true;
+    }
+  }
+  
+  // Check for question patterns that likely need web search
+  const questionPatterns = [
+    /what (is|are|was|were) the latest/i,
+    /when (did|was|will)/i,
+    /where (is|are|can i)/i,
+    /who (is|are|was|were)/i,
+    /how (to|can|do|does)/i,
+    /can you (tell|find) (me|out) (about|what|when|where|why|how)/i
+  ];
+  
+  for (const pattern of questionPatterns) {
+    if (pattern.test(messageLower)) {
+      console.log(`Search intent detected with question pattern: ${pattern}`);
+      return true;
+    }
+  }
+  
+  console.log('No search intent detected');
+  return false;
 }
 
-// Extract the search query from a message
+// Improved extraction of search query from user message
 function extractSearchQuery(message: string): string {
-  // Remove common search prefixes to get the actual query
+  // Log the incoming message for extraction
+  console.log(`Extracting search query from: "${message.substring(0, 100)}${message.length > 100 ? '...' : ''}"`);
+  
+  // Common search prefixes to remove
   const prefixes = [
     'search for', 'search the web for', 'search the internet for', 'look up', 
     'find information on', 'search online for', 'google', 'search google for', 
     'find on the web', 'look online for', 'web search', 'internet search for', 
     'find out about', 'research', 'check online for', 'what is the latest on',
     'recent news about', 'current information on', 'updated info on',
-    'tell me about', 'what happened with', 'can you find information on'
+    'tell me about', 'what happened with', 'can you find information on',
+    'search more about', 'search about', 'please search for', 'please search',
+    'find me information about', 'get me information on', 'can you search for'
   ];
   
   let query = message;
   
   // Try to extract the query by removing prefixes
   for (const prefix of prefixes) {
-    if (message.toLowerCase().includes(prefix)) {
-      const start = message.toLowerCase().indexOf(prefix) + prefix.length;
+    if (message.toLowerCase().includes(prefix.toLowerCase())) {
+      const start = message.toLowerCase().indexOf(prefix.toLowerCase()) + prefix.length;
       query = message.substring(start).trim();
+      console.log(`Extracted query after removing prefix "${prefix}": "${query}"`);
       break;
     }
   }
   
-  // If the query still looks like the whole message, use sentence analysis
-  // to try to extract just the core question
+  // If the query still looks like the whole message, use more advanced extraction
   if (query === message) {
-    // Very simple extraction - get the first sentence if it contains a question word
-    const questionWords = ['what', 'who', 'where', 'when', 'why', 'how'];
-    const sentences = message.split(/[.!?]+/).filter(s => s.trim().length > 0);
+    // Extract key question patterns
+    const questionPatterns = [
+      /what (is|are|was|were) (.*?)\??$/i,  // "What is visceral fat?"
+      /when (did|was|will) (.*?)\??$/i,     // "When was the first computer invented?"
+      /where (is|are|can i) (.*?)\??$/i,    // "Where is the Great Barrier Reef?"
+      /who (is|are|was|were) (.*?)\??$/i,   // "Who is Marie Curie?"
+      /how (to|can|do|does) (.*?)\??$/i,    // "How to reduce stress?"
+      /why (is|are|do|does) (.*?)\??$/i     // "Why is the sky blue?"
+    ];
     
-    for (const sentence of sentences) {
-      const lower = sentence.toLowerCase();
-      if (questionWords.some(word => lower.includes(word))) {
-        query = sentence.trim();
+    for (const pattern of questionPatterns) {
+      const match = message.match(pattern);
+      if (match && match[2]) {
+        query = match[0].trim();
+        console.log(`Extracted query using question pattern: "${query}"`);
         break;
+      }
+    }
+    
+    // If still no match, try to extract from sentences with question words
+    if (query === message) {
+      const questionWords = ['what', 'who', 'where', 'when', 'why', 'how'];
+      const sentences = message.split(/[.!?]+/).filter(s => s.trim().length > 0);
+      
+      for (const sentence of sentences) {
+        const lower = sentence.toLowerCase();
+        if (questionWords.some(word => lower.includes(word))) {
+          query = sentence.trim();
+          console.log(`Extracted query from sentence with question word: "${query}"`);
+          break;
+        }
       }
     }
   }
   
-  // If still nothing useful extracted, just use the whole message
+  // If query is too long, trim it to a reasonable length
+  if (query.length > 150) {
+    console.log(`Query too long (${query.length} chars), trimming to 150 chars`);
+    query = query.substring(0, 150);
+  }
+  
+  // If still nothing useful extracted, just use the whole message (up to 150 chars)
+  if (query === message && query.length > 150) {
+    query = message.substring(0, 150);
+    console.log(`Using trimmed message as query: "${query}"`);
+  }
+  
+  console.log(`Final search query: "${query}"`);
   return query;
 }
 
@@ -103,7 +176,8 @@ export async function handleChatCompletion({
   contextAlreadySent?: boolean,
   enableWebSearch?: boolean
 }) {
-  console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
+  console.log(`=== STARTING CHAT COMPLETION ===`);
+  console.log(`Chat ID: ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
   console.log(`Web search initially enabled: ${enableWebSearch}`);
@@ -115,13 +189,18 @@ export async function handleChatCompletion({
     
     // Check the latest user message for search intent if not explicitly enabled
     let searchQuery = null;
+    let webSearchUsed = false;
+    
     if (!enableWebSearch && messages.length > 0) {
       const lastUserMessage = messages.filter(msg => msg.role === 'user').pop();
-      if (lastUserMessage && detectSearchIntent(lastUserMessage.content)) {
-        console.log('Search intent detected in the message');
-        enableWebSearch = true;
-        searchQuery = extractSearchQuery(lastUserMessage.content);
-        console.log(`Extracted search query: "${searchQuery}"`);
+      if (lastUserMessage) {
+        console.log(`Checking search intent in last user message: "${lastUserMessage.content.substring(0, 100)}${lastUserMessage.content.length > 100 ? '...' : ''}"`);
+        if (detectSearchIntent(lastUserMessage.content)) {
+          console.log('Search intent detected in the message');
+          enableWebSearch = true;
+          searchQuery = extractSearchQuery(lastUserMessage.content);
+          console.log(`Extracted search query: "${searchQuery}"`);
+        }
       }
     } else if (enableWebSearch && messages.length > 0) {
       // If web search is already enabled, still extract the query
@@ -142,12 +221,9 @@ export async function handleChatCompletion({
         searchResults = await fetchBraveSearchResults(searchQuery);
         console.log(`Search completed with ${searchResults?.web?.results?.length || 0} results`);
         
-        // Additional detailed logging to debug search results
         if (searchResults?.web?.results?.length > 0) {
-          console.log('Search results summary:');
-          searchResults.web.results.forEach((result: any, index: number) => {
-            console.log(`- Result ${index + 1}: ${result.title} (${result.url})`);
-          });
+          console.log('Search results successfully retrieved');
+          webSearchUsed = true;
         } else {
           console.log('No search results returned from Brave Search API');
         }
@@ -193,9 +269,12 @@ export async function handleChatCompletion({
         // Continue with default prompt if there's an error
       }
       
-      // If web search is enabled, add to the system prompt
+      // Enhance system prompt with web search capabilities
       if (enableWebSearch) {
-        systemPrompt += '\n\nYou have access to web search results that will be provided as context when needed. When using information from search results, cite your sources using the format [1], [2], etc.';
+        systemPrompt += '\n\nYou have access to web search results that will be provided when needed. ' +
+          'IMPORTANT: When using information from search results, ALWAYS cite your sources using the format [1], [2], etc. ' +
+          'Include URLs when appropriate so the user can visit the sources directly. ' +
+          'If no search results are available for a query, inform the user clearly.';
       }
       
       // Add the system prompt message
@@ -252,9 +331,12 @@ When the user asks about this content or when it's relevant to the conversation:
       // Basic system prompt for chats without a chatId
       let systemPrompt = "You are a helpful assistant specializing in brainstorming. Help the user organize their thoughts and ideas.";
       
-      // If web search is enabled, add to the system prompt
+      // Enhance system prompt with web search capabilities
       if (enableWebSearch) {
-        systemPrompt += '\n\nYou have access to web search results that will be provided as context when needed. When using information from search results, cite your sources using the format [1], [2], etc.';
+        systemPrompt += '\n\nYou have access to web search results that will be provided when needed. ' +
+          'IMPORTANT: When using information from search results, ALWAYS cite your sources using the format [1], [2], etc. ' +
+          'Include URLs when appropriate so the user can visit the sources directly. ' +
+          'If no search results are available for a query, inform the user clearly.';
       }
       
       messages = [
@@ -277,27 +359,58 @@ When the user asks about this content or when it's relevant to the conversation:
           content: formattedSearchResults
         }
       ];
+      
+      // Add a specific instruction to ensure the model uses the search results
+      messages = [
+        ...messages,
+        {
+          role: "system",
+          content: "IMPORTANT: You now have access to web search results. Please use this information to provide an informed response to the user's query. ALWAYS cite your sources using the format [1], [2], etc."
+        }
+      ];
+      
+      webSearchUsed = true;
     } else if (enableWebSearch) {
       console.log("Web search was requested but no results were found or an error occurred");
       messages = [
         ...messages,
         {
           role: "system",
-          content: "Web search was requested, but no relevant results were found. Please answer based on your existing knowledge."
+          content: "Web search was requested, but no relevant results were found. Please inform the user that you attempted to search but couldn't find specific information, and answer based on your existing knowledge."
         }
       ];
     }
 
-    // Get the chat completion from OpenAI without using their built-in web search tool
-    // Instead, we've already added the search results to the context
+    // Get the chat completion from OpenAI
     console.log(`Sending ${messages.length} messages to OpenAI for completion`);
+    console.log("System messages content preview:");
+    messages.filter(msg => msg.role === 'system').forEach((msg, i) => {
+      console.log(`- System message ${i + 1}: ${msg.content.substring(0, 100)}...`);
+    });
+    
     const response = await getChatCompletion(messages, false);
+    console.log("Received response from OpenAI");
+    console.log(`Response length: ${response.length}`);
+    console.log(`Response preview: ${response.substring(0, 100)}...`);
+    
+    // Check if the response contains citations [1], [2], etc. as an indicator that search results were used
+    const citationPattern = /\[\d+\]/;
+    const containsCitations = citationPattern.test(response);
+    
+    if (webSearchUsed) {
+      console.log(`Response contains citations: ${containsCitations}`);
+      if (!containsCitations) {
+        console.log("WARNING: Web search was used but no citations were found in the response");
+      }
+    }
+    
+    console.log(`=== COMPLETED CHAT COMPLETION ===`);
 
     // Return the response
     return {
       response,
       messages: messages.filter(msg => msg.role !== 'system'), // Remove system messages from response
-      webSearchUsed: enableWebSearch && searchResults && searchResults.web && searchResults.web.results && searchResults.web.results.length > 0
+      webSearchUsed
     };
   } catch (error) {
     console.error("Error in handleChatCompletion:", error);
@@ -312,6 +425,8 @@ export async function handleChatRequest(req: Request): Promise<Response> {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   };
+  
+  console.log("=== HANDLING CHAT REQUEST ===");
   
   // Parse the request body
   try {
@@ -348,11 +463,13 @@ export async function handleChatRequest(req: Request): Promise<Response> {
     );
   } catch (error) {
     console.error("Error handling chat request:", error);
+    console.error("Error stack trace:", error.stack);
     
     return new Response(
       JSON.stringify({
         error: "Failed to process chat request",
-        details: error.message
+        details: error.message,
+        stack: error.stack
       }),
       {
         status: 500,

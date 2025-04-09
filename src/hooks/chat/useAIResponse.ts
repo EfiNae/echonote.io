@@ -4,8 +4,11 @@ import { toast } from '@/hooks/use-toast';
 import { fetchChatNotes } from '@/services/brainstormingService';
 import { fetchChatMetaSummaries } from '@/services/metaSummaryService';
 import { ChatMessage } from './types';
+import { useState } from 'react';
 
 export const useAIResponse = (chatId?: string) => {
+  const [isSearching, setIsSearching] = useState(false);
+  
   // Get AI response from our edge function
   const getAIResponse = async (
     userMessage: string, 
@@ -16,10 +19,18 @@ export const useAIResponse = (chatId?: string) => {
       console.log(`Getting AI response for message with ${userMessage.length} characters`);
       console.log(`Chat ID: ${chatId || 'none'}, isFirstMessage: ${isFirstMessage}`);
       
-      // Detect if this message might be a search request
+      // Enhanced search intent detection
       const isLikelySearchRequest = detectSearchIntent(userMessage);
       if (isLikelySearchRequest) {
         console.log('Message appears to be a search request, enabling web search');
+        setIsSearching(true);
+        
+        // Show user that search is being performed
+        toast({
+          title: 'Searching the web',
+          description: 'Looking for relevant information online...',
+          duration: 3000,
+        });
       }
       
       // Collect all previous messages to provide context (excluding hidden system messages)
@@ -107,8 +118,32 @@ export const useAIResponse = (chatId?: string) => {
         console.log(`Edge function call completed in ${endTime - startTime}ms`);
         console.log('Edge function response:', data); // Log the full response for debugging
         
+        // Always reset the searching state when we get a response
+        setIsSearching(false);
+        
         if (data && data.webSearchUsed) {
           console.log('Web search was used in the response');
+          
+          // Check if the response contains citations [1], [2], etc.
+          const citationPattern = /\[\d+\]/;
+          const containsCitations = citationPattern.test(data.response);
+          
+          // Notify the user that search results were found and used
+          toast({
+            title: 'Web search completed',
+            description: containsCitations 
+              ? 'Found relevant information online. Citations included in the response.' 
+              : 'Search completed, but limited relevant information was found.',
+            duration: 3000,
+          });
+        } else if (isLikelySearchRequest) {
+          // If we thought it was a search request but no search was performed
+          console.log('Search was requested but not used in the response');
+          toast({
+            title: 'Search attempted',
+            description: 'Could not find specific information online. Answering from existing knowledge.',
+            duration: 3000,
+          });
         }
         
         // If this was the first successful message with notes or meta-summaries, mark context as sent
@@ -143,6 +178,9 @@ export const useAIResponse = (chatId?: string) => {
         console.log(`Received AI response with ${data.response.length} characters`);
         return data.response;
       } catch (invokeError) {
+        // Reset searching state on error
+        setIsSearching(false);
+        
         console.error('Error invoking chat-completion function:', invokeError);
         console.error('Error details:', JSON.stringify(invokeError, null, 2));
         
@@ -162,6 +200,9 @@ export const useAIResponse = (chatId?: string) => {
         return errorMessage;
       }
     } catch (error) {
+      // Reset searching state on error
+      setIsSearching(false);
+      
       console.error('Error getting AI response:', error);
       console.error('Error details:', JSON.stringify(error, null, 2));
       toast({
@@ -173,20 +214,52 @@ export const useAIResponse = (chatId?: string) => {
     }
   };
   
-  return { getAIResponse };
+  return { 
+    getAIResponse,
+    isSearching // Expose this state so the UI can show a search indicator
+  };
 };
 
-// Helper function to detect search intent in user messages
+// Enhanced search intent detection with more patterns
 function detectSearchIntent(message: string): boolean {
   const searchPhrases = [
     'search for', 'search the web', 'search the internet', 'look up', 'find information',
     'search online', 'google', 'search google', 'find on the web', 'look online',
     'web search', 'internet search', 'find out', 'research', 'check online',
     'what is the latest', 'recent news', 'current information', 'updated info',
-    'tell me about', 'what happened', 'can you find'
+    'tell me about', 'what happened', 'can you find', 'search about', 'look for',
+    'find me', 'get me information', 'search more about', 'find articles about',
+    'find research on', 'get data on', 'retrieve information about', 'browse for',
+    'can you search', 'please search', 'find news about', 'find resources about',
+    'find studies on', 'find papers on', 'search the latest about'
   ];
   
   const messageLower = message.toLowerCase();
   
-  return searchPhrases.some(phrase => messageLower.includes(phrase.toLowerCase()));
+  // First check for direct search requests
+  for (const phrase of searchPhrases) {
+    if (messageLower.includes(phrase.toLowerCase())) {
+      console.log(`Search intent detected with phrase: "${phrase}" in message: "${message.substring(0, 50)}..."`);
+      return true;
+    }
+  }
+  
+  // Check for question patterns that likely need web search
+  const questionPatterns = [
+    /what (is|are|was|were) the latest/i,
+    /when (did|was|will)/i,
+    /where (is|are|can i)/i,
+    /who (is|are|was|were)/i,
+    /how (to|can|do|does)/i,
+    /can you (tell|find) (me|out) (about|what|when|where|why|how)/i
+  ];
+  
+  for (const pattern of questionPatterns) {
+    if (pattern.test(messageLower)) {
+      console.log(`Search intent detected with question pattern: ${pattern} in message: "${message.substring(0, 50)}..."`);
+      return true;
+    }
+  }
+  
+  return false;
 }

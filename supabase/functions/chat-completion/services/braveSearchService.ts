@@ -29,6 +29,9 @@ export const fetchBraveSearchResults = async (query: string, limit: number = 5):
       }
     });
     
+    // Log complete response information for debugging
+    console.log(`Brave Search API response status: ${response.status} ${response.statusText}`);
+    
     if (!response.ok) {
       const errorText = await response.text();
       console.error(`Brave Search API error: ${response.status} ${response.statusText}`);
@@ -39,24 +42,29 @@ export const fetchBraveSearchResults = async (query: string, limit: number = 5):
     const data = await response.json();
     console.log(`Received ${data.web?.results?.length || 0} search results from Brave Search API`);
     
-    // Log the first result for debugging (truncated to avoid excessive logs)
+    // Log the first two results for debugging (truncated to avoid excessive logs)
     if (data.web?.results?.length > 0) {
-      const firstResult = data.web.results[0];
-      console.log('First search result sample:', {
-        title: firstResult.title,
-        url: firstResult.url,
-        descriptionPreview: firstResult.description?.substring(0, 100) + '...'
+      console.log('Search results sample:');
+      data.web.results.slice(0, 2).forEach((result: any, index: number) => {
+        console.log(`Result ${index + 1}:`, {
+          title: result.title,
+          url: result.url,
+          descriptionPreview: result.description?.substring(0, 100) + '...'
+        });
       });
+    } else {
+      console.log('No results returned from Brave Search API');
     }
     
     return data;
   } catch (error) {
     console.error('Error in fetchBraveSearchResults:', error);
+    console.error('Error stack:', error.stack);
     throw error;
   }
 }
 
-// Format search results for use in chat prompt
+// Format search results for prompt with better citation format
 export const formatSearchResultsForPrompt = (searchData: any): string => {
   if (!searchData?.web?.results || searchData.web.results.length === 0) {
     return "No search results found.";
@@ -64,16 +72,21 @@ export const formatSearchResultsForPrompt = (searchData: any): string => {
   
   const results = searchData.web.results;
   
-  // Format the results into a readable prompt
+  // Format the results into a readable prompt with clear citation instructions
   let formattedResults = "Here are the search results from the web:\n\n";
   
   results.forEach((result: any, index: number) => {
     formattedResults += `[${index + 1}] "${result.title}"\n`;
     formattedResults += `URL: ${result.url}\n`;
-    formattedResults += `Description: ${result.description}\n\n`;
+    formattedResults += `Description: ${result.description || 'No description available'}\n\n`;
   });
   
-  formattedResults += "Please use these search results to answer the user's question. Include relevant information from these sources and cite them when appropriate using the source numbers [1], [2], etc.\n";
+  // Add clearer instructions for using search results
+  formattedResults += "IMPORTANT: When answering the user's question, please:\n";
+  formattedResults += "1. Use relevant information from these search results\n";
+  formattedResults += "2. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
+  formattedResults += "3. Include URLs when appropriate so the user can visit the sources\n";
+  formattedResults += "4. If the search results don't contain relevant information, state that clearly\n";
   
   return formattedResults;
 }

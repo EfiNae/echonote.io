@@ -41,6 +41,7 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
       model: 'gpt-4o',
       messages: messages,
       stream: false,
+      temperature: 0.7, // Slightly more creative responses
     };
     
     // Add web search tools if enabled (using OpenAI's built-in search)
@@ -57,6 +58,8 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
       ];
       requestBody.tool_choice = "auto";
     }
+    
+    console.log('Sending request to OpenAI API...');
     
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
@@ -103,6 +106,11 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
     if (responseData.choices[0].message.tool_calls) {
       console.log('Web search was used in the response');
     }
+    
+    // Check if the response contains citations [1], [2], etc.
+    const citationPattern = /\[\d+\]/;
+    const containsCitations = citationPattern.test(output);
+    console.log(`Response contains citations: ${containsCitations}`);
     
     return output;
   } catch (error) {
