@@ -1,9 +1,8 @@
-
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useBrainstormingChats } from "@/hooks/useBrainstormingChats";
 import { useProjects } from "@/hooks/useProjects";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from '@/integrations/supabase/client';
 import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import EmptyChat from '@/components/brainstorming/EmptyChat';
@@ -13,6 +12,7 @@ import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialog
 import MainSidebar from '@/components/dashboard/MainSidebar';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Menu, X } from 'lucide-react';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
@@ -80,12 +80,14 @@ const Brainstorming = () => {
     setShowSidebar(prev => !prev);
   };
 
-  // On mobile, hide sidebar when a chat is selected
+  // On mobile, default to not showing sidebar on initial load
   useEffect(() => {
-    if (isMobile && selectedChat) {
+    if (isMobile) {
       setShowSidebar(false);
+    } else {
+      setShowSidebar(true);
     }
-  }, [selectedChat, isMobile]);
+  }, [isMobile]);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -100,11 +102,6 @@ const Brainstorming = () => {
     
     checkAuth();
   }, [navigate]);
-
-  // Set showSidebar based on mobile state
-  useEffect(() => {
-    setShowSidebar(!isMobile);
-  }, [isMobile]);
 
   const handleCreateProject = async () => {
     try {
@@ -210,6 +207,7 @@ const Brainstorming = () => {
               handleDeleteChat={handleDeleteChat}
               handleMoveChat={handleMoveChat}
               isCreating={isCreating}
+              onClose={toggleSidebar}
             />
           </div>
         ) : (
@@ -220,26 +218,19 @@ const Brainstorming = () => {
                 isLoading={isCreating}
                 setInputValue={setNewChatInput}
                 inputValue={newChatInput}
+                onToggleSidebar={toggleSidebar}
               />
             )}
           </div>
         )}
 
-        {/* Floating action button to toggle sidebar on mobile */}
-        {isMainBrainstormingPage && (
+        {/* Floating action button for showing sidebar (only when hidden) */}
+        {isMainBrainstormingPage && !showSidebar && (
           <button 
             onClick={toggleSidebar} 
             className="fixed bottom-20 right-4 z-20 bg-indigo-600 text-white p-3 rounded-full shadow-lg"
           >
-            {showSidebar ? (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            ) : (
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            )}
+            <Menu className="h-6 w-6" />
           </button>
         )}
 

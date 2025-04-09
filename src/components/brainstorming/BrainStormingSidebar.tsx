@@ -1,13 +1,14 @@
 
 import React from 'react';
 import { Button } from "@/components/ui/button";
-import { Plus, Search, FolderPlus } from "lucide-react";
+import { Plus, Search, FolderPlus, ArrowLeft } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import ProjectFolder from './ProjectFolder';
 import ChatGroups from './ChatGroups';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface BrainstormingSidebarProps {
   projects: BrainstormingProject[];
@@ -27,6 +28,7 @@ interface BrainstormingSidebarProps {
   handleDeleteChat: (id: string) => void;
   handleMoveChat: (chatId: string, projectId: string | null) => void;
   isCreating: boolean;
+  onClose?: () => void; // Optional prop for mobile close button
 }
 
 const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
@@ -47,6 +49,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   handleDeleteChat,
   handleMoveChat,
   isCreating,
+  onClose,
 }) => {
   const isMobile = useIsMobile();
   
@@ -80,8 +83,18 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   const { today, yesterday, previousDays } = groupChatsByDate();
 
   return (
-    <div className={`border-r dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto flex flex-col animate-fade-in ${isMobile ? 'w-full' : 'w-64'}`}>
-      <div className="p-3 border-b dark:border-gray-700">
+    <div className={`border-r dark:border-gray-700 bg-white dark:bg-gray-800 flex flex-col animate-fade-in ${isMobile ? 'w-full h-full' : 'w-64'}`}>
+      <div className="p-3 border-b dark:border-gray-700 flex items-center gap-2">
+        {isMobile && onClose && (
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={onClose}
+            className="mr-1"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+        )}
         <Button 
           onClick={handleCreateChat} 
           disabled={isCreating}
@@ -90,9 +103,11 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
           <Plus className="h-4 w-4" />
           New Chat
         </Button>
-        
-        {/* Search input */}
-        <div className="mt-3 relative">
+      </div>
+      
+      {/* Search input */}
+      <div className="px-3 py-2">
+        <div className="relative">
           <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
           <Input
             type="text"
@@ -104,63 +119,71 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
         </div>
       </div>
       
-      <div className="flex-1 overflow-y-auto p-2">
-        {isLoading ? (
-          <div className="flex justify-center items-center h-32">
-            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {/* Projects first */}
-            {projects.length > 0 && (
-              <div>
-                <div className="chat-group-title dark:text-gray-300 mt-2">Projects</div>
-                {projects.map(project => (
-                  <ProjectFolder 
-                    key={project.id}
-                    project={project}
-                    chats={filteredChats.filter(chat => chat.project_id === project.id)}
-                    isExpanded={expandedProjects.has(project.id)}
-                    selectedChatId={selectedChat}
-                    onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
-                    onSelectChat={handleSelectChat}
-                    onRenameProject={() => handleRenameProject(project.id, project.title)}
-                    onDeleteProject={() => handleDeleteProject(project.id)}
-                    onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
-                    onDeleteChat={(chatId) => handleDeleteChat(chatId)}
-                    onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
-                    projects={projects}
-                  />
-                ))}
-              </div>
-            )}
+      <ScrollArea className="flex-1">
+        <div className="p-2">
+          {isLoading ? (
+            <div className="flex justify-center items-center h-32">
+              <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {/* Projects first */}
+              {projects.length > 0 && (
+                <div>
+                  <div className="chat-group-title dark:text-gray-300 mt-2">Projects</div>
+                  {projects.map(project => (
+                    <ProjectFolder 
+                      key={project.id}
+                      project={project}
+                      chats={filteredChats.filter(chat => chat.project_id === project.id)}
+                      isExpanded={expandedProjects.has(project.id)}
+                      selectedChatId={selectedChat}
+                      onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
+                      onSelectChat={(chat) => {
+                        handleSelectChat(chat);
+                        if (isMobile && onClose) onClose();
+                      }}
+                      onRenameProject={() => handleRenameProject(project.id, project.title)}
+                      onDeleteProject={() => handleDeleteProject(project.id)}
+                      onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
+                      onDeleteChat={(chatId) => handleDeleteChat(chatId)}
+                      onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
+                      projects={projects}
+                    />
+                  ))}
+                </div>
+              )}
 
-            {/* Grouped chats */}
-            <ChatGroups
-              today={today}
-              yesterday={yesterday}
-              previousDays={previousDays}
-              selectedChatId={selectedChat}
-              onSelectChat={handleSelectChat}
-              onRenameChat={handleRenameChat}
-              onDeleteChat={handleDeleteChat}
-              onMoveChat={handleMoveChat}
-              projects={projects}
-            />
+              {/* Grouped chats */}
+              <ChatGroups
+                today={today}
+                yesterday={yesterday}
+                previousDays={previousDays}
+                selectedChatId={selectedChat}
+                onSelectChat={(chat) => {
+                  handleSelectChat(chat);
+                  if (isMobile && onClose) onClose();
+                }}
+                onRenameChat={handleRenameChat}
+                onDeleteChat={handleDeleteChat}
+                onMoveChat={handleMoveChat}
+                projects={projects}
+              />
 
-            {/* Button to create a new project */}
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
-              onClick={handleCreateProject}
-            >
-              <FolderPlus className="h-4 w-4 mr-2" />
-              New Project
-            </Button>
-          </div>
-        )}
-      </div>
+              {/* Button to create a new project */}
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
+                onClick={handleCreateProject}
+              >
+                <FolderPlus className="h-4 w-4 mr-2" />
+                New Project
+              </Button>
+            </div>
+          )}
+        </div>
+      </ScrollArea>
     </div>
   );
 };

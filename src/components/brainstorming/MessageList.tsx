@@ -3,6 +3,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -16,64 +17,45 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
   
-  // Track if user is manually scrolling
-  const [userIsScrolling, setUserIsScrolling] = useState(false);
-  // Track the last messages count to know when new messages arrive
-  const [lastMessagesCount, setLastMessagesCount] = useState(0);
   // Track if scroll was near bottom before new messages
   const [wasNearBottom, setWasNearBottom] = useState(true);
-
-  // Check if scroll is near bottom before messages update
+  // Track the last messages count
+  const [lastMessagesCount, setLastMessagesCount] = useState(0);
+  
+  // Scroll to bottom when new messages arrive
   useEffect(() => {
-    if (scrollAreaRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
-      // Consider "near bottom" if within 100px of the bottom
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-      setWasNearBottom(isNearBottom);
-    }
-  }, [messages]);
-
-  // Scroll to bottom only on new messages or initial load and if previously at bottom
-  useEffect(() => {
-    // If there are new messages and user was at the bottom before
-    if (messages.length > lastMessagesCount && wasNearBottom && !userIsScrolling) {
+    // If there are new messages and we were previously at the bottom
+    if (messages.length > lastMessagesCount && wasNearBottom) {
       scrollToBottom();
     }
     
-    // Update the last messages count
+    // Update the message count
     setLastMessagesCount(messages.length);
-  }, [messages, lastMessagesCount, userIsScrolling, wasNearBottom]);
-
+  }, [messages, lastMessagesCount, wasNearBottom]);
+  
+  // Function to scroll to the bottom of messages
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
-
-  // Handle scroll events to detect user scrolling
-  const handleScroll = () => {
-    if (scrollAreaRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollAreaRef.current;
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-      
-      // If user scrolls away from bottom, mark as scrolling
-      if (!isNearBottom) {
-        setUserIsScrolling(true);
-      } else {
-        // If user scrolls back to bottom, they're not manually viewing history anymore
-        setUserIsScrolling(false);
-      }
-    }
+  
+  // Check the scroll position when component mounts or messages change
+  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLDivElement;
+    const { scrollTop, scrollHeight, clientHeight } = target;
+    // Consider "near bottom" if within 100px of the bottom
+    const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+    setWasNearBottom(isNearBottom);
   };
 
   return (
-    <div 
-      ref={scrollAreaRef}
-      className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
+    <ScrollArea 
+      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
       onScroll={handleScroll}
+      type="always"
     >
       <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'}`}>
         {messages.map((message, index) => {
@@ -127,7 +109,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         )}
         <div ref={messagesEndRef} />
       </div>
-    </div>
+    </ScrollArea>
   );
 };
 

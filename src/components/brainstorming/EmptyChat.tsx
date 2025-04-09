@@ -2,12 +2,15 @@
 import React from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import { useIsMobile } from '@/hooks/use-mobile';
+import { Menu } from 'lucide-react';
+import { Button } from "@/components/ui/button";
 
 interface EmptyChatProps {
   onSendMessage: (message: string) => void;
   isLoading: boolean;
   setInputValue: (value: string) => void;
   inputValue: string;
+  onToggleSidebar?: () => void;
 }
 
 const EmptyChat: React.FC<EmptyChatProps> = ({ 
@@ -15,6 +18,7 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
   isLoading,
   setInputValue,
   inputValue,
+  onToggleSidebar,
 }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -29,6 +33,19 @@ const EmptyChat: React.FC<EmptyChatProps> = ({
 
   return (
     <div className={`flex flex-col p-4 ${isMobile ? 'pt-2' : 'pt-8'} h-full items-center justify-between dark:bg-gray-900 max-w-4xl mx-auto w-full`}>
+      {isMobile && onToggleSidebar && (
+        <div className="w-full flex justify-start mb-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onToggleSidebar}
+            className="self-start"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+        </div>
+      )}
+      
       <div className="flex flex-col items-center justify-center text-center">
         <h1 className={`text-2xl font-bold ${isDarkMode ? 'text-white' : 'text-gray-800'} mt-4 mb-2`}>
           Brainstorming
