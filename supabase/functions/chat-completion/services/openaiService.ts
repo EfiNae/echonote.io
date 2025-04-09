@@ -1,4 +1,3 @@
-
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
@@ -12,7 +11,7 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
   }
 
   console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
-  console.log(`Web search enabled: ${enableWebSearch}`);
+  console.log(`Web search enabled (internal OpenAI): ${enableWebSearch}`);
   
   try {
     // Log the first few messages for debugging (redacting content for privacy)
@@ -30,7 +29,9 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
       stream: false,
     };
     
-    // Add web search tools if enabled
+    // Add web search tools if enabled (using OpenAI's built-in search)
+    // Note: We're now primarily using our Brave Search implementation, but keeping
+    // this code in case we want to switch back to OpenAI's built-in search
     if (enableWebSearch) {
       requestBody.tools = [
         {

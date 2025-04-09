@@ -2,6 +2,7 @@
 import { getChatCompletion } from '../services/openaiService.ts';
 import { getNotesForChat } from '../services/noteService.ts';
 import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
+import { fetchBraveSearchResults, formatSearchResultsForPrompt } from '../services/braveSearchService.ts';
 import { adminClient } from '../utils/supabaseClient.ts';
 
 // Get the system prompt for brainstorming
@@ -42,6 +43,49 @@ function detectSearchIntent(message: string): boolean {
   return searchPhrases.some(phrase => messageLower.includes(phrase.toLowerCase()));
 }
 
+// Extract the search query from a message
+function extractSearchQuery(message: string): string {
+  // Remove common search prefixes to get the actual query
+  const prefixes = [
+    'search for', 'search the web for', 'search the internet for', 'look up', 
+    'find information on', 'search online for', 'google', 'search google for', 
+    'find on the web', 'look online for', 'web search', 'internet search for', 
+    'find out about', 'research', 'check online for', 'what is the latest on',
+    'recent news about', 'current information on', 'updated info on',
+    'tell me about', 'what happened with', 'can you find information on'
+  ];
+  
+  let query = message;
+  
+  // Try to extract the query by removing prefixes
+  for (const prefix of prefixes) {
+    if (message.toLowerCase().includes(prefix)) {
+      const start = message.toLowerCase().indexOf(prefix) + prefix.length;
+      query = message.substring(start).trim();
+      break;
+    }
+  }
+  
+  // If the query still looks like the whole message, use sentence analysis
+  // to try to extract just the core question
+  if (query === message) {
+    // Very simple extraction - get the first sentence if it contains a question word
+    const questionWords = ['what', 'who', 'where', 'when', 'why', 'how'];
+    const sentences = message.split(/[.!?]+/).filter(s => s.trim().length > 0);
+    
+    for (const sentence of sentences) {
+      const lower = sentence.toLowerCase();
+      if (questionWords.some(word => lower.includes(word))) {
+        query = sentence.trim();
+        break;
+      }
+    }
+  }
+  
+  // If still nothing useful extracted, just use the whole message
+  return query;
+}
+
 // Handle chat completion requests
 export async function handleChatCompletion({ 
   messages, 
@@ -63,7 +107,7 @@ export async function handleChatCompletion({
   console.log(`Handling chat completion for chat ${chatId || 'unknown'}`);
   console.log(`isFirstMessage: ${isFirstMessage}, contextAlreadySent: ${contextAlreadySent}`);
   console.log(`Provided note IDs: ${noteIds.length}, meta-summary IDs: ${metaSummaryIds.length}`);
-  console.log(`Web search enabled: ${enableWebSearch}`);
+  console.log(`Web search initially enabled: ${enableWebSearch}`);
 
   try {
     // Process chat if chatId is provided
@@ -71,11 +115,36 @@ export async function handleChatCompletion({
     let chatMetaSummaries = [];
     
     // Check the latest user message for search intent if not explicitly enabled
+    let searchQuery = null;
     if (!enableWebSearch && messages.length > 0) {
       const lastUserMessage = messages.filter(msg => msg.role === 'user').pop();
       if (lastUserMessage && detectSearchIntent(lastUserMessage.content)) {
         console.log('Search intent detected in the message');
         enableWebSearch = true;
+        searchQuery = extractSearchQuery(lastUserMessage.content);
+        console.log(`Extracted search query: "${searchQuery}"`);
+      }
+    } else if (enableWebSearch && messages.length > 0) {
+      // If web search is already enabled, still extract the query
+      const lastUserMessage = messages.filter(msg => msg.role === 'user').pop();
+      if (lastUserMessage) {
+        searchQuery = extractSearchQuery(lastUserMessage.content);
+        console.log(`Extracted search query from enabled search: "${searchQuery}"`);
+      }
+    }
+    
+    // Initialize the search results variable
+    let searchResults = null;
+    
+    // If web search is enabled and we have a query, fetch search results
+    if (enableWebSearch && searchQuery) {
+      try {
+        console.log(`Performing web search for query: "${searchQuery}"`);
+        searchResults = await fetchBraveSearchResults(searchQuery);
+        console.log(`Search completed with ${searchResults?.web?.results?.length || 0} results`);
+      } catch (searchError) {
+        console.error("Error performing web search:", searchError);
+        // Continue without search results if there's an error
       }
     }
     
@@ -116,7 +185,7 @@ export async function handleChatCompletion({
       
       // If web search is enabled, add to the system prompt
       if (enableWebSearch) {
-        systemPrompt += '\n\nYou can search the web to find current information when the user asks for it.';
+        systemPrompt += '\n\nYou have access to web search results that will be provided as context when needed. When using information from search results, cite your sources using the format [1], [2], etc.';
       }
       
       // Add the system prompt message
@@ -175,7 +244,7 @@ When the user asks about this content or when it's relevant to the conversation:
       
       // If web search is enabled, add to the system prompt
       if (enableWebSearch) {
-        systemPrompt += '\n\nYou can search the web to find current information when the user asks for it.';
+        systemPrompt += '\n\nYou have access to web search results that will be provided as context when needed. When using information from search results, cite your sources using the format [1], [2], etc.';
       }
       
       messages = [
@@ -183,16 +252,40 @@ When the user asks about this content or when it's relevant to the conversation:
         ...messages
       ];
     }
+    
+    // Add search results to the messages if available
+    if (searchResults && searchResults.web && searchResults.web.results && searchResults.web.results.length > 0) {
+      const formattedSearchResults = formatSearchResultsForPrompt(searchResults);
+      console.log("Adding formatted search results to messages");
+      
+      messages = [
+        ...messages,
+        {
+          role: "system",
+          content: formattedSearchResults
+        }
+      ];
+    } else if (enableWebSearch) {
+      console.log("Web search was requested but no results were found or an error occurred");
+      messages = [
+        ...messages,
+        {
+          role: "system",
+          content: "Web search was requested, but no relevant results were found. Please answer based on your existing knowledge."
+        }
+      ];
+    }
 
-    // Get the chat completion from OpenAI with web search if enabled
-    console.log(`Sending ${messages.length} messages to OpenAI for completion with webSearch=${enableWebSearch}`);
-    const response = await getChatCompletion(messages, enableWebSearch);
+    // Get the chat completion from OpenAI without using their built-in web search tool
+    // Instead, we've already added the search results to the context
+    console.log(`Sending ${messages.length} messages to OpenAI for completion`);
+    const response = await getChatCompletion(messages, false);
 
     // Return the response
     return {
       response,
       messages: messages.filter(msg => msg.role !== 'system'), // Remove system messages from response
-      webSearchUsed: enableWebSearch
+      webSearchUsed: enableWebSearch && searchResults && searchResults.web && searchResults.web.results && searchResults.web.results.length > 0
     };
   } catch (error) {
     console.error("Error in handleChatCompletion:", error);
