@@ -1,9 +1,10 @@
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
 import { useChatStorage } from './useChatStorage';
 import { useAIResponse } from './useAIResponse';
+import { RealtimeChannel } from '@supabase/supabase-js';
 
 export { type ChatMessage } from './types';
 
@@ -15,12 +16,58 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   // Get database functions
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse } = useAIResponse();
+  
+  // Use a ref to track active subscription channel
+  const subscriptionRef = useRef<RealtimeChannel | null>(null);
+  
+  // Track if component is mounted
+  const isMounted = useRef(true);
 
+  // Track active subscriptions by chat ID to avoid duplicates
+  const activeSubscriptionId = useRef<string | null>(null);
+  
+  // Track if initial load has completed
+  const initialLoadCompleted = useRef(false);
+  
+  // Cleanup function to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      isMounted.current = false;
+      
+      // Clean up any active subscription when component unmounts
+      if (subscriptionRef.current) {
+        console.log('Component unmounting, cleaning up subscription');
+        subscriptionRef.current.unsubscribe();
+        subscriptionRef.current = null;
+        activeSubscriptionId.current = null;
+      }
+    };
+  }, []);
+
+  // Load messages and set up realtime subscription
   useEffect(() => {
     if (!chatId) {
       setMessages([]);
       setIsLoading(false);
       return;
+    }
+
+    // Create a unique subscription identifier
+    const subscriptionId = `brainstorming_chat_${chatId}`;
+    
+    // Only setup new subscription if this chat ID is different from the current one
+    if (activeSubscriptionId.current === subscriptionId && subscriptionRef.current) {
+      console.log(`Subscription for ${subscriptionId} already exists, skipping setup`);
+      return;
+    }
+
+    // Clean up previous subscription if it exists
+    if (subscriptionRef.current) {
+      console.log(`Cleaning up previous subscription for chat`);
+      subscriptionRef.current.unsubscribe();
+      subscriptionRef.current = null;
+      activeSubscriptionId.current = null;
+      initialLoadCompleted.current = false;
     }
 
     const fetchMessages = async () => {
@@ -30,20 +77,33 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
         // Load messages from the database
         const loadedMessages = await loadMessages();
-        setMessages(loadedMessages);
+        
+        if (isMounted.current) {
+          setMessages(loadedMessages);
+          setIsLoading(false);
+          initialLoadCompleted.current = true;
+        }
       } catch (error) {
         console.error('Error fetching messages:', error);
-        setIsError(true);
-      } finally {
-        setIsLoading(false);
+        if (isMounted.current) {
+          setIsError(true);
+          setIsLoading(false);
+        }
       }
     };
 
     fetchMessages();
 
-    // Set up realtime subscription
+    // Don't set up a new subscription if one already exists
+    if (subscriptionRef.current || activeSubscriptionId.current === subscriptionId) {
+      return;
+    }
+    
+    // Set up realtime subscription with proper cleanup
+    console.log(`Setting up subscription for chat: ${subscriptionId}`);
+    
     const channel = supabase
-      .channel(`brainstorming_chat_${chatId}`)
+      .channel(subscriptionId)
       .on(
         'postgres_changes',
         {
@@ -53,19 +113,48 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
           filter: `chat_id=eq.${chatId}`,
         },
         (payload) => {
+          console.log(`Received new message for chat ${chatId}`);
           const newMessage = payload.new as any;
-          setMessages((current) => [...current, newMessage]);
+          
+          // Check for duplicate messages (prevent doubles)
+          setMessages((current) => {
+            const isDuplicate = current.some(msg => msg.id === newMessage.id);
+            if (isDuplicate) {
+              console.log('Duplicate message detected, ignoring');
+              return current;
+            }
+            return [...current, {
+              id: newMessage.id,
+              role: newMessage.role,
+              content: newMessage.content,
+              timestamp: newMessage.created_at,
+              isHidden: newMessage.is_hidden
+            } as ChatMessage];
+          });
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`Subscription status for ${subscriptionId}: ${status}`);
+      });
 
+    // Store the subscription in the ref for cleanup
+    subscriptionRef.current = channel;
+    activeSubscriptionId.current = subscriptionId;
+
+    // Clean up subscription when component unmounts or chatId changes
     return () => {
-      supabase.removeChannel(channel);
+      console.log(`Cleanup function called for ${subscriptionId}`);
+      if (subscriptionRef.current && activeSubscriptionId.current === subscriptionId) {
+        console.log(`Cleaning up subscription for chat: ${subscriptionId}`);
+        subscriptionRef.current.unsubscribe();
+        subscriptionRef.current = null;
+        activeSubscriptionId.current = null;
+      }
     };
   }, [chatId, loadMessages]);
 
   // Add a message of any role (user, assistant, or system)
-  const addMessage = async (content: string): Promise<ChatMessage> => {
+  const addMessage = useCallback(async (content: string): Promise<ChatMessage> => {
     if (!chatId || !content.trim()) {
       return Promise.reject("Cannot add message: no chat ID or empty content");
     }
@@ -97,19 +186,23 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       
       await saveMessage(assistantMessageData);
       
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsLoading(false);
+      }
       
       return userMessageData;
     } catch (error) {
       console.error('Error adding message:', error);
-      setIsError(true);
-      setIsLoading(false);
+      if (isMounted.current) {
+        setIsError(true);
+        setIsLoading(false);
+      }
       throw error;
     }
-  };
+  }, [chatId, messages, saveMessage, getAIResponse]);
 
   // Add a system message (context for AI, not shown to user)
-  const addSystemMessage = async (content: string): Promise<ChatMessage> => {
+  const addSystemMessage = useCallback(async (content: string): Promise<ChatMessage> => {
     if (!chatId || !content.trim()) {
       return Promise.reject("Cannot add system message: no chat ID or empty content");
     }
@@ -132,10 +225,10 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       console.error('Error adding system message:', error);
       throw error;
     }
-  };
+  }, [chatId, saveMessage]);
 
   // Add an assistant message directly without user input
-  const addAssistantMessage = async (content: string): Promise<ChatMessage> => {
+  const addAssistantMessage = useCallback(async (content: string): Promise<ChatMessage> => {
     if (!chatId || !content.trim()) {
       return Promise.reject("Cannot add assistant message: no chat ID or empty content");
     }
@@ -157,7 +250,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       console.error('Error adding assistant message:', error);
       throw error;
     }
-  };
+  }, [chatId, saveMessage]);
 
   return {
     messages,
