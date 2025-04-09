@@ -1,153 +1,221 @@
 
-// Update to add meta-summaries support
 import React, { useState } from 'react';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Button } from '@/components/ui/button';
-import { Paperclip, XCircle, Layers, X } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Paperclip, FilePlus, Info, X, ChevronLeft } from "lucide-react";
+import { useTheme } from "@/contexts/ThemeContext";
+import { Badge } from "@/components/ui/badge";
 import { Note } from '@/types/notes';
 import { MetaSummary } from '@/services/metaSummaryService';
-import { useTheme } from '@/contexts/ThemeContext';
-import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
+import { useNavigate } from 'react-router-dom';
 
 interface ChatHeaderProps {
   title: string;
   onAttachNotes: () => void;
   onAttachMetaSummaries: () => void;
   attachedNotesCount: number;
-  attachedMetaSummariesCount?: number;
+  attachedMetaSummariesCount: number;
   attachedNotes: Note[];
-  attachedMetaSummaries?: MetaSummary[];
+  attachedMetaSummaries: MetaSummary[];
   onDetachNote: (noteId: string) => void;
-  onDetachMetaSummary?: (metaSummaryId: string) => void;
+  onDetachMetaSummary: (metaSummaryId: string) => void;
   maxNotes: number;
-  maxMetaSummaries?: number;
+  maxMetaSummaries: number;
+  isMobile?: boolean;
 }
 
-const ChatHeader: React.FC<ChatHeaderProps> = ({
-  title,
-  onAttachNotes,
+const ChatHeader: React.FC<ChatHeaderProps> = ({ 
+  title, 
+  onAttachNotes, 
   onAttachMetaSummaries,
   attachedNotesCount,
-  attachedMetaSummariesCount = 0,
+  attachedMetaSummariesCount,
   attachedNotes,
-  attachedMetaSummaries = [],
+  attachedMetaSummaries,
   onDetachNote,
   onDetachMetaSummary,
   maxNotes,
-  maxMetaSummaries = 3,
+  maxMetaSummaries,
+  isMobile = false
 }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
-  
-  const totalAttached = attachedNotesCount + attachedMetaSummariesCount;
-  
+  const [showAttachmentsInfo, setShowAttachmentsInfo] = useState(false);
+  const navigate = useNavigate();
+
+  const handleBackClick = () => {
+    navigate('/brainstorming');
+  };
+
   return (
-    <div className={`p-4 border-b ${isDarkMode ? 'bg-[#1D2432] border-gray-800' : 'bg-white border-gray-200'} flex flex-col gap-2`}>
-      <div className="flex justify-between items-center">
-        <h2 className={`font-semibold text-lg ${isDarkMode ? 'text-gray-100' : ''}`}>{title}</h2>
-        
-        <div className="flex gap-2">
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={onAttachNotes}
-                  className={`${isDarkMode ? 'hover:bg-gray-800 text-gray-300 border-gray-700' : ''} flex items-center`}
-                >
-                  <Paperclip className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Notes</span>
-                  {attachedNotesCount > 0 && (
-                    <Badge 
-                      variant={isDarkMode ? "outline" : "secondary"} 
-                      className={`ml-1 ${isDarkMode ? 'bg-gray-800 text-gray-300 border-gray-700' : ''}`}
-                    >
-                      {attachedNotesCount}
-                    </Badge>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Attach notes to this chat</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={onAttachMetaSummaries}
-                  className={`${isDarkMode ? 'hover:bg-gray-800 text-gray-300 border-gray-700' : ''} flex items-center`}
-                >
-                  <Layers className="h-4 w-4 mr-1" />
-                  <span className="hidden sm:inline">Meta</span>
-                  {attachedMetaSummariesCount > 0 && (
-                    <Badge 
-                      variant={isDarkMode ? "outline" : "secondary"} 
-                      className={`ml-1 ${isDarkMode ? 'bg-gray-800 text-gray-300 border-gray-700' : ''}`}
-                    >
-                      {attachedMetaSummariesCount}
-                    </Badge>
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Attach meta-summaries to this chat</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-        </div>
+    <div className={`border-b ${isDarkMode ? 'border-gray-700' : 'border-gray-200'} p-3 flex items-center justify-between bg-white/90 dark:bg-gray-800/90 backdrop-blur-sm z-10`}>
+      <div className="flex items-center">
+        {isMobile && (
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={handleBackClick}
+            className="mr-2"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+        )}
+        <h2 className={`font-medium ${isMobile ? 'text-lg' : 'text-xl'} ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>
+          {title}
+        </h2>
       </div>
       
-      {totalAttached > 0 && (
-        <div className={`flex flex-wrap gap-2 overflow-x-auto pb-2 ${isDarkMode ? 'scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600' : 'scrollbar-thin scrollbar-track-gray-200 scrollbar-thumb-gray-400'}`}>
-          {attachedNotes.map(note => (
-            <Badge 
-              key={note.id} 
-              variant={isDarkMode ? "outline" : "secondary"}
-              className={`flex items-center py-1 px-2 max-w-[200px] ${isDarkMode ? 'bg-gray-800 text-gray-300 border-gray-700' : ''}`}
-            >
-              <span className="truncate">{note.title}</span>
-              <button 
-                onClick={() => onDetachNote(note.id)} 
-                className={`ml-1 rounded-full p-0.5 ${isDarkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-200'}`}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ))}
-          
-          {attachedMetaSummaries.map(ms => (
-            <Badge 
-              key={ms.id} 
-              variant={isDarkMode ? "outline" : "secondary"}
-              className={`flex items-center py-1 px-2 max-w-[200px] ${
-                isDarkMode 
-                  ? 'bg-indigo-900 text-indigo-200 border-indigo-800' 
-                  : 'bg-indigo-100 text-indigo-800 border-indigo-200'
-              }`}
-            >
-              <Layers className="h-3 w-3 mr-1 flex-shrink-0" />
-              <span className="truncate">{ms.title}</span>
-              <button 
-                onClick={() => onDetachMetaSummary && onDetachMetaSummary(ms.id)} 
-                className={`ml-1 rounded-full p-0.5 ${
-                  isDarkMode 
-                    ? 'hover:bg-indigo-800' 
-                    : 'hover:bg-indigo-200'
-                }`}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ))}
-        </div>
-      )}
+      <div className="flex items-center gap-2">
+        {attachedNotesCount > 0 || attachedMetaSummariesCount > 0 ? (
+          <div className="relative">
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    className="flex items-center gap-1 text-sm"
+                    onClick={() => setShowAttachmentsInfo(!showAttachmentsInfo)}
+                  >
+                    <Paperclip className="h-4 w-4" />
+                    <span className={isDarkMode ? 'text-gray-300' : 'text-gray-600'}>
+                      {attachedNotesCount + attachedMetaSummariesCount} attached
+                    </span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>View attached content</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            
+            {showAttachmentsInfo && (
+              <div className={`absolute right-0 top-full mt-1 w-72 p-3 rounded-md shadow-lg z-50 ${isDarkMode ? 'bg-gray-800 border border-gray-700' : 'bg-white border border-gray-200'}`}>
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className={`font-medium ${isDarkMode ? 'text-white' : 'text-gray-800'}`}>Attached Content</h3>
+                  <Button 
+                    variant="ghost" 
+                    size="icon" 
+                    className="h-6 w-6"
+                    onClick={() => setShowAttachmentsInfo(false)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                
+                {attachedNotes.length > 0 && (
+                  <div className="mb-3">
+                    <h4 className={`text-sm font-medium mb-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Notes</h4>
+                    <div className="flex flex-wrap gap-1">
+                      {attachedNotes.map((note) => (
+                        <Badge 
+                          key={note.id} 
+                          variant="secondary"
+                          className="flex items-center gap-1 py-1 px-2"
+                        >
+                          <span className="truncate max-w-[120px]">{note.title}</span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-4 w-4 p-0 ml-1" 
+                            onClick={() => onDetachNote(note.id)}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                {attachedMetaSummaries.length > 0 && (
+                  <div>
+                    <h4 className={`text-sm font-medium mb-1 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>Meta Summaries</h4>
+                    <div className="flex flex-wrap gap-1">
+                      {attachedMetaSummaries.map((ms) => (
+                        <Badge 
+                          key={ms.id} 
+                          variant="secondary"
+                          className="flex items-center gap-1 py-1 px-2"
+                        >
+                          <span className="truncate max-w-[120px]">{ms.title}</span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-4 w-4 p-0 ml-1" 
+                            onClick={() => onDetachMetaSummary(ms.id)}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ) : null}
+
+        {!isMobile && (
+          <>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    variant="ghost"
+                    size="icon"
+                    disabled={attachedNotesCount >= maxNotes}
+                    onClick={onAttachNotes}
+                  >
+                    <Paperclip className="h-5 w-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Attach notes to this chat</p>
+                  {attachedNotesCount >= maxNotes && <p>Maximum {maxNotes} notes</p>}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button 
+                    variant="ghost"
+                    size="icon"
+                    disabled={attachedMetaSummariesCount >= maxMetaSummaries}
+                    onClick={onAttachMetaSummaries}
+                  >
+                    <FilePlus className="h-5 w-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Attach meta-summaries to this chat</p>
+                  {attachedMetaSummariesCount >= maxMetaSummaries && <p>Maximum {maxMetaSummaries} meta-summaries</p>}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </>
+        )}
+        
+        {isMobile && (
+          <Button 
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              if (attachedNotesCount < maxNotes) {
+                onAttachNotes();
+              } else if (attachedMetaSummariesCount < maxMetaSummaries) {
+                onAttachMetaSummaries();
+              }
+            }}
+            disabled={attachedNotesCount >= maxNotes && attachedMetaSummariesCount >= maxMetaSummaries}
+          >
+            <Paperclip className="h-5 w-5" />
+          </Button>
+        )}
+      </div>
     </div>
   );
 };

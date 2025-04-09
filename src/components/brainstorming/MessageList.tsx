@@ -2,6 +2,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface Message {
   role: 'user' | 'assistant' | 'system';
@@ -18,6 +19,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
+  const isMobile = useIsMobile();
+  
   // Track if user is manually scrolling
   const [userIsScrolling, setUserIsScrolling] = useState(false);
   // Track the last messages count to know when new messages arrive
@@ -72,7 +75,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       className={`flex-1 overflow-y-auto p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
       onScroll={handleScroll}
     >
-      <div className="max-w-4xl mx-auto space-y-4">
+      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'}`}>
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
@@ -83,7 +86,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
               className={`${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
             >
               <div 
-                className={`max-w-[80%] px-4 py-3 rounded-2xl shadow ${
+                className={`${isMobile ? 'max-w-[90%]' : 'max-w-[80%]'} px-4 py-3 rounded-2xl shadow ${
                   message.role === 'user' 
                     ? 'bg-indigo-500 text-white'
                     : isDarkMode
@@ -97,7 +100,7 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                     : isDarkMode 
                       ? 'prose-invert' 
                       : 'prose'
-                } max-w-none`}>
+                } max-w-none ${isMobile ? 'prose-sm' : ''}`}>
                   <ReactMarkdown>
                     {message.content}
                   </ReactMarkdown>

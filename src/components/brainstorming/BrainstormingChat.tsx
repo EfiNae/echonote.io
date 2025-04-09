@@ -12,6 +12,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
 import { MetaSummary } from '@/services/metaSummaryService';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -26,8 +27,13 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   noteIds = [],
   initialMessage
 }) => {
+  // Get theme from context
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
+  
+  // Check if mobile view
+  const isMobile = useIsMobile();
+  
   const { addNotesToChat, removeNoteFromChat, fetchNotesForChat } = useBrainstormingChats();
   const { 
     attachMetaSummaryToChat, 
@@ -290,6 +296,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         onDetachMetaSummary={handleDetachMetaSummary}
         maxNotes={10}
         maxMetaSummaries={3}
+        isMobile={isMobile}
       />
       
       {/* Messages area component */}
@@ -298,12 +305,14 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
         isLoading={isLoading} 
       />
       
-      {/* Input area component */}
-      <ChatInput 
-        onSendMessage={handleSendMessage}
-        isLoading={isLoading}
-        attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
-      />
+      {/* Input area component - add bottom padding on mobile for navigation bar */}
+      <div className={isMobile ? 'pb-16' : ''}>
+        <ChatInput 
+          onSendMessage={handleSendMessage}
+          isLoading={isLoading}
+          attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
+        />
+      </div>
 
       {/* Attach Notes Modal */}
       <AttachNotesModal
@@ -325,3 +334,4 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
     </div>
   );
 };
+

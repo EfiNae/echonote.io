@@ -7,6 +7,7 @@ import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import ProjectFolder from './ProjectFolder';
 import ChatGroups from './ChatGroups';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 interface BrainstormingSidebarProps {
   projects: BrainstormingProject[];
@@ -47,6 +48,8 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   handleMoveChat,
   isCreating,
 }) => {
+  const isMobile = useIsMobile();
+  
   // Filter chats based on search query
   const filteredChats = chats.filter(chat => 
     chat.title.toLowerCase().includes(searchQuery.toLowerCase())
@@ -77,7 +80,7 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   const { today, yesterday, previousDays } = groupChatsByDate();
 
   return (
-    <div className="w-64 border-r dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto flex flex-col animate-fade-in">
+    <div className={`border-r dark:border-gray-700 bg-white dark:bg-gray-800 overflow-y-auto flex flex-col animate-fade-in ${isMobile ? 'w-full' : 'w-64'}`}>
       <div className="p-3 border-b dark:border-gray-700">
         <Button 
           onClick={handleCreateChat} 

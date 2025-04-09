@@ -12,12 +12,15 @@ import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSideba
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
 import MainSidebar from '@/components/dashboard/MainSidebar';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 const Brainstorming = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { data: profile } = useProfile();
   const { data: groups = [] } = useGroups();
+  const isMobile = useIsMobile();
+  
   const { 
     chats, 
     isLoading: isChatsLoading, 
@@ -161,7 +164,71 @@ const Brainstorming = () => {
 
   const isLoading = isChatsLoading || isProjectsLoading || isStateLoading;
 
-  // Authenticated users will see the brainstorming interface
+  // Different layout for mobile vs desktop
+  if (isMobile) {
+    return (
+      <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
+        {/* Only show brainstorming sidebar on mobile for the main page */}
+        <div className={`flex-1 flex overflow-hidden ${isMainBrainstormingPage ? 'flex-col' : ''}`}>
+          {isMainBrainstormingPage && (
+            <BrainstormingSidebar
+              projects={projects}
+              chats={chats}
+              isLoading={isLoading}
+              selectedChat={selectedChat}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+              expandedProjects={expandedProjects}
+              toggleProjectExpanded={toggleProjectExpanded}
+              handleCreateChat={handleCreateChat}
+              handleCreateProject={handleCreateProject}
+              handleSelectChat={handleSelectChat}
+              handleRenameProject={handleRenameProject}
+              handleDeleteProject={handleDeleteProject}
+              handleRenameChat={handleRenameChat}
+              handleDeleteChat={handleDeleteChat}
+              handleMoveChat={handleMoveChat}
+              isCreating={isCreating}
+            />
+          )}
+          
+          {isMainBrainstormingPage && (
+            <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900 pb-16" ref={chatContentRef}>
+              <EmptyChat
+                onSendMessage={handleSendNewMessage}
+                isLoading={isCreating}
+                setInputValue={setNewChatInput}
+                inputValue={newChatInput}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* All dialogs */}
+        <BrainstormingDialogs
+          projectToRename={projectToRename}
+          setProjectToRename={setProjectToRename}
+          newTitle={newTitle}
+          setNewTitle={setNewTitle}
+          confirmRenameProject={confirmRenameProject}
+          
+          chatToRename={chatToRename}
+          setChatToRename={setChatToRename}
+          confirmRenameChat={confirmRenameChat}
+          
+          projectToDelete={projectToDelete}
+          setProjectToDelete={setProjectToDelete}
+          confirmDeleteProject={confirmDeleteProject}
+          
+          chatToDelete={chatToDelete}
+          setChatToDelete={setChatToDelete}
+          confirmDeleteChat={confirmDeleteChat}
+        />
+      </div>
+    );
+  }
+
+  // Desktop layout
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
       {/* Main EchoNote Sidebar */}
@@ -182,7 +249,7 @@ const Brainstorming = () => {
         setSearchQuery={setSearchQuery}
         expandedProjects={expandedProjects}
         toggleProjectExpanded={toggleProjectExpanded}
-        handleCreateChat={() => handleCreateChat()}
+        handleCreateChat={handleCreateChat}
         handleCreateProject={handleCreateProject}
         handleSelectChat={handleSelectChat}
         handleRenameProject={handleRenameProject}
