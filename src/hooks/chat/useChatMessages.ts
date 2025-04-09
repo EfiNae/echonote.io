@@ -13,9 +13,9 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [isError, setIsError] = useState(false);
   
   // Use ref to track subscription to prevent multiple subscriptions
-  const subscriptionRef = useRef<{ channel: any; initialized: boolean }>({
+  const subscriptionRef = useRef<{ channel: any; unsubscribed: boolean }>({
     channel: null,
-    initialized: false
+    unsubscribed: false
   });
   
   // Track if the component is mounted to prevent state updates after unmounting
@@ -29,12 +29,16 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   useEffect(() => {
     return () => {
       isMountedRef.current = false;
-      if (subscriptionRef.current.channel) {
-        supabase.removeChannel(subscriptionRef.current.channel);
-        subscriptionRef.current = {
-          channel: null,
-          initialized: false
-        };
+      
+      // Make sure we clean up the subscription
+      if (subscriptionRef.current.channel && !subscriptionRef.current.unsubscribed) {
+        try {
+          supabase.removeChannel(subscriptionRef.current.channel);
+          subscriptionRef.current.unsubscribed = true;
+          subscriptionRef.current.channel = null;
+        } catch (err) {
+          console.error('Error removing channel:', err);
+        }
       }
     };
   }, []);
@@ -47,6 +51,8 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
+    let isCancelled = false;
+    
     const fetchMessages = async () => {
       try {
         setIsLoading(true);
@@ -55,13 +61,13 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         // Load messages from the database
         const loadedMessages = await loadMessages();
         
-        if (isMountedRef.current) {
+        if (isMountedRef.current && !isCancelled) {
           setMessages(loadedMessages);
           setIsLoading(false);
         }
       } catch (error) {
         console.error('Error fetching messages:', error);
-        if (isMountedRef.current) {
+        if (isMountedRef.current && !isCancelled) {
           setIsError(true);
           setIsLoading(false);
         }
@@ -71,64 +77,78 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     fetchMessages();
     
     // Clean up previous subscription if it exists
-    if (subscriptionRef.current.channel) {
-      supabase.removeChannel(subscriptionRef.current.channel);
-      subscriptionRef.current = {
-        channel: null,
-        initialized: false
-      };
+    if (subscriptionRef.current.channel && !subscriptionRef.current.unsubscribed) {
+      try {
+        supabase.removeChannel(subscriptionRef.current.channel);
+        subscriptionRef.current.unsubscribed = true;
+        subscriptionRef.current.channel = null;
+      } catch (err) {
+        console.error('Error removing channel:', err);
+      }
     }
     
     // Set up realtime subscription if chatId exists
-    if (chatId) {
+    if (chatId && isMountedRef.current) {
       const channelName = `brainstorming_chat_${chatId}`;
       
-      const channel = supabase
-        .channel(channelName)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'brainstorming_chat_messages',
-            filter: `chat_id=eq.${chatId}`,
-          },
-          (payload) => {
-            const newMessage = payload.new as any;
-            
-            if (isMountedRef.current) {
-              setMessages((current) => {
-                // Avoid duplicates by checking if the message already exists
-                if (current.some(msg => msg.id === newMessage.id)) {
-                  return current;
-                }
-                return [...current, {
-                  id: newMessage.id,
-                  role: newMessage.role,
-                  content: newMessage.content,
-                  timestamp: newMessage.created_at,
-                  isHidden: newMessage.is_hidden
-                }];
-              });
+      try {
+        const channel = supabase
+          .channel(channelName)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'brainstorming_chat_messages',
+              filter: `chat_id=eq.${chatId}`,
+            },
+            (payload) => {
+              const newMessage = payload.new as any;
+              
+              if (isMountedRef.current && !isCancelled) {
+                setMessages((current) => {
+                  // Avoid duplicates by checking if the message already exists
+                  if (current.some(msg => msg.id === newMessage.id)) {
+                    return current;
+                  }
+                  
+                  // Add the new message
+                  return [...current, {
+                    id: newMessage.id,
+                    role: newMessage.role,
+                    content: newMessage.content,
+                    timestamp: newMessage.created_at,
+                    isHidden: newMessage.is_hidden
+                  }];
+                });
+              }
             }
-          }
-        )
-        .subscribe();
-      
-      subscriptionRef.current = {
-        channel,
-        initialized: true
-      };
+          )
+          .subscribe((status) => {
+            console.log(`Subscription status for ${channelName}:`, status);
+          });
+        
+        subscriptionRef.current = {
+          channel,
+          unsubscribed: false
+        };
+      } catch (err) {
+        console.error('Error setting up channel:', err);
+      }
     }
 
     return () => {
+      isCancelled = true;
+      
       // Only clean up if we're switching chats
-      if (subscriptionRef.current.channel && chatId) {
-        supabase.removeChannel(subscriptionRef.current.channel);
-        subscriptionRef.current = {
-          channel: null,
-          initialized: false
-        };
+      if (subscriptionRef.current.channel && !subscriptionRef.current.unsubscribed) {
+        try {
+          supabase.removeChannel(subscriptionRef.current.channel);
+          subscriptionRef.current.unsubscribed = true;
+          subscriptionRef.current.channel = null;
+        } catch (err) {
+          console.error('Error removing channel:', err);
+        }
       }
     };
   }, [chatId, loadMessages]);
@@ -140,7 +160,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     }
 
     try {
-      // Create the user message
+      // Create the user message with a stable ID
       const userMessageData: ChatMessage = {
         role: 'user',
         content: content.trim(),
@@ -158,7 +178,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       
       if (!isMountedRef.current) return userMessageData;
       
-      // Create and save the AI response
+      // Create and save the AI response with a stable ID
       const assistantMessageData: ChatMessage = {
         role: 'assistant',
         content: aiResponse,
@@ -190,7 +210,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     }
     
     try {
-      // Create the system message
+      // Create the system message with a stable ID
       const systemMessageData: ChatMessage = {
         role: 'system',
         content: content.trim(),
@@ -216,7 +236,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     }
     
     try {
-      // Create the assistant message
+      // Create the assistant message with a stable ID
       const assistantMessageData: ChatMessage = {
         role: 'assistant',
         content: content.trim(),

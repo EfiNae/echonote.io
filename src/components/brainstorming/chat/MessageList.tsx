@@ -12,7 +12,7 @@ interface MessageListProps {
   isLoading: boolean;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
+const MessageList: React.FC<MessageListProps> = React.memo(({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
@@ -20,8 +20,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   
   // Track if scroll was near bottom before new messages
   const [wasNearBottom, setWasNearBottom] = useState(true);
-  // Track the last messages count
-  const [lastMessagesCount, setLastMessagesCount] = useState(0);
+  
+  // Track the last messages count with a ref to avoid re-renders
+  const lastMessagesCountRef = useRef(0);
   
   // Memoize visible messages to prevent unnecessary re-renders
   const visibleMessages = useMemo(() => {
@@ -29,10 +30,10 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   }, [messages]);
   
   // Memoize the scroll handler to prevent recreating on every render
-  const handleScroll = useCallback(() => {
-    const scrollAreaViewport = document.querySelector('.brainstorming-scroll-area [data-radix-scroll-area-viewport]');
+  const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    const scrollAreaViewport = e.currentTarget;
     if (scrollAreaViewport) {
-      const { scrollTop, scrollHeight, clientHeight } = scrollAreaViewport as HTMLElement;
+      const { scrollTop, scrollHeight, clientHeight } = scrollAreaViewport;
       // Consider "near bottom" if within 100px of the bottom
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
       setWasNearBottom(isNearBottom);
@@ -51,34 +52,33 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   
   // Handle auto-scrolling when new messages arrive
   useEffect(() => {
-    // Debounce scroll updates to prevent excessive rendering
-    const scrollUpdateTimer = setTimeout(() => {
+    const currentMessagesCount = messages.length;
+    
+    // Only trigger scroll logic if the messages count has changed
+    if (currentMessagesCount !== lastMessagesCountRef.current) {
       // If there are new messages and we were previously at the bottom, scroll down
-      if (messages.length > lastMessagesCount && wasNearBottom) {
-        scrollToBottom();
+      if (currentMessagesCount > lastMessagesCountRef.current && wasNearBottom) {
+        // Small timeout to ensure DOM is updated
+        setTimeout(scrollToBottom, 50);
       }
       
       // On initial load, scroll to bottom
-      if (lastMessagesCount === 0 && messages.length > 0) {
+      if (lastMessagesCountRef.current === 0 && currentMessagesCount > 0) {
         // Use a slight delay to ensure DOM is updated
-        setTimeout(scrollToBottom, 100);
+        setTimeout(scrollToBottom, 50);
       }
       
-      // Update the message count
-      setLastMessagesCount(messages.length);
-    }, 100);
-    
-    return () => clearTimeout(scrollUpdateTimer);
-  }, [messages, lastMessagesCount, wasNearBottom, scrollToBottom]);
+      // Update the message count reference without causing re-render
+      lastMessagesCountRef.current = currentMessagesCount;
+    }
+  }, [messages, wasNearBottom, scrollToBottom]);
 
+  // Simplified container animation
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: { 
       opacity: 1,
-      transition: { 
-        staggerChildren: 0.05,
-        delayChildren: 0.1
-      }
+      transition: { duration: 0.2 }
     }
   };
 
@@ -104,12 +104,11 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
           className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}
           layout={false}
         >
-          {visibleMessages.map((message, index) => (
+          {visibleMessages.map((message) => (
             <MessageBubble 
-              key={message.id || index}
+              key={message.id || `msg-${message.role}-${message.content.substring(0, 10)}`}
               content={message.content}
               role={message.role}
-              isLast={index === visibleMessages.length - 1}
             />
           ))}
           
@@ -121,12 +120,9 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
                     ? 'bg-gray-800 text-gray-100'
                     : 'bg-white text-gray-800 border border-gray-200'
                 }`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ 
-                  opacity: 1, 
-                  y: 0,
-                  transition: { duration: 0.3 }
-                }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.2 }}
               >
                 <div className="flex space-x-2 items-center">
                   <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
@@ -141,6 +137,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       </ScrollArea>
     </div>
   );
-};
+});
 
-export default React.memo(MessageList);
+MessageList.displayName = 'MessageList';
+
+export default MessageList;

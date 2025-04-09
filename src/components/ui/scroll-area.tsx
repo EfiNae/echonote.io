@@ -10,22 +10,32 @@ const ScrollArea = React.forwardRef<
     type?: 'auto' | 'always' | 'scroll' | 'hover',
     onScroll?: React.UIEventHandler<HTMLDivElement>
   }
->(({ className, children, type = 'auto', onScroll, ...props }, ref) => (
-  <ScrollAreaPrimitive.Root
-    ref={ref}
-    className={cn("relative overflow-hidden", className)}
-    {...props}
-  >
-    <ScrollAreaPrimitive.Viewport 
-      className="h-full w-full rounded-[inherit] dark:bg-gray-900"
-      onScroll={onScroll}
+>(({ className, children, type = 'auto', onScroll, ...props }, ref) => {
+  // Memoize the scroll handler to prevent recreating on every render
+  const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    if (onScroll) {
+      onScroll(e);
+    }
+  }, [onScroll]);
+
+  return (
+    <ScrollAreaPrimitive.Root
+      ref={ref}
+      className={cn("relative overflow-hidden", className)}
+      {...props}
     >
-      {children}
-    </ScrollAreaPrimitive.Viewport>
-    <ScrollBar />
-    <ScrollAreaPrimitive.Corner />
-  </ScrollAreaPrimitive.Root>
-))
+      <ScrollAreaPrimitive.Viewport 
+        className="h-full w-full rounded-[inherit] dark:bg-gray-900"
+        onScroll={handleScroll}
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
+  );
+});
+
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
 
 const ScrollBar = React.forwardRef<
@@ -47,7 +57,8 @@ const ScrollBar = React.forwardRef<
   >
     <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border dark:bg-gray-700" />
   </ScrollAreaPrimitive.ScrollAreaScrollbar>
-))
+));
+
 ScrollBar.displayName = ScrollAreaPrimitive.ScrollAreaScrollbar.displayName
 
 export { ScrollArea, ScrollBar }
