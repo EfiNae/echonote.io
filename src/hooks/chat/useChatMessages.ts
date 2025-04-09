@@ -53,7 +53,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
           filter: `chat_id=eq.${chatId}`,
         },
         (payload) => {
-          const newMessage = payload.new as ChatMessage;
+          const newMessage = payload.new as any;
           setMessages((current) => [...current, newMessage]);
         }
       )
@@ -65,33 +65,31 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   }, [chatId, loadMessages]);
 
   // Add a message of any role (user, assistant, or system)
-  const addMessage = async (content: string): Promise<ChatMessage | null> => {
-    if (!chatId || !content.trim()) return null;
+  const addMessage = async (content: string): Promise<ChatMessage> => {
+    if (!chatId || !content.trim()) {
+      return Promise.reject("Cannot add message: no chat ID or empty content");
+    }
 
     try {
-      // Save the user message to the database
-      const userMessageData = {
-        role: 'user' as const,
+      // Create the user message
+      const userMessageData: ChatMessage = {
+        role: 'user',
         content: content.trim(),
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
       };
       
+      // Save to database
       await saveMessage(userMessageData);
-      
-      // Construct the ChatMessage object locally
-      const userMessage: ChatMessage = {
-        ...userMessageData
-      };
       
       setIsLoading(true);
       
       // Get AI response
       const aiResponse = await getAIResponse(content, messages);
       
-      // Save AI response to the database
-      const assistantMessageData = {
-        role: 'assistant' as const,
+      // Create and save the AI response
+      const assistantMessageData: ChatMessage = {
+        role: 'assistant',
         content: aiResponse,
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
@@ -101,67 +99,63 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       
       setIsLoading(false);
       
-      return userMessage;
+      return userMessageData;
     } catch (error) {
       console.error('Error adding message:', error);
       setIsError(true);
       setIsLoading(false);
-      return null;
+      throw error;
     }
   };
 
   // Add a system message (context for AI, not shown to user)
-  const addSystemMessage = async (content: string): Promise<ChatMessage | null> => {
-    if (!chatId || !content.trim()) return null;
+  const addSystemMessage = async (content: string): Promise<ChatMessage> => {
+    if (!chatId || !content.trim()) {
+      return Promise.reject("Cannot add system message: no chat ID or empty content");
+    }
     
     try {
-      // Save the system message to the database
-      const systemMessageData = {
-        role: 'system' as const,
+      // Create the system message
+      const systemMessageData: ChatMessage = {
+        role: 'system',
         content: content.trim(),
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString(),
         isHidden: true
       };
       
+      // Save to database
       await saveMessage(systemMessageData);
       
-      // Construct the ChatMessage object locally
-      const systemMessage: ChatMessage = {
-        ...systemMessageData
-      };
-      
-      return systemMessage;
+      return systemMessageData;
     } catch (error) {
       console.error('Error adding system message:', error);
-      return null;
+      throw error;
     }
   };
 
   // Add an assistant message directly without user input
-  const addAssistantMessage = async (content: string): Promise<ChatMessage | null> => {
-    if (!chatId || !content.trim()) return null;
+  const addAssistantMessage = async (content: string): Promise<ChatMessage> => {
+    if (!chatId || !content.trim()) {
+      return Promise.reject("Cannot add assistant message: no chat ID or empty content");
+    }
     
     try {
-      // Save the assistant message to the database
-      const assistantMessageData = {
-        role: 'assistant' as const,
+      // Create the assistant message
+      const assistantMessageData: ChatMessage = {
+        role: 'assistant',
         content: content.trim(),
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
       };
       
+      // Save to database
       await saveMessage(assistantMessageData);
       
-      // Construct the ChatMessage object locally
-      const assistantMessage: ChatMessage = {
-        ...assistantMessageData
-      };
-      
-      return assistantMessage;
+      return assistantMessageData;
     } catch (error) {
       console.error('Error adding assistant message:', error);
-      return null;
+      throw error;
     }
   };
 

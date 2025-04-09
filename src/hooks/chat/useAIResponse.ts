@@ -13,14 +13,14 @@ export const useAIResponse = () => {
       const messageHistory = previousMessages
         .filter(msg => !msg.isHidden) // Filter out hidden messages
         .map(msg => ({
-          role: msg.role,
+          role: msg.role as 'user' | 'assistant' | 'system',
           content: msg.content
         }));
       
       // Add the new user message to the history
       const allMessages = [
         ...messageHistory,
-        { role: 'user', content: message }
+        { role: 'user' as const, content: message }
       ];
       
       // Use the aiChatService to get a response
