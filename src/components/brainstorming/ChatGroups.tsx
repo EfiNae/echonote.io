@@ -1,17 +1,8 @@
 
 import React from 'react';
-import { motion } from 'framer-motion';
-import { MoreVertical, MessageSquare } from 'lucide-react';
 import { BrainstormingChat } from '@/services/brainstormingService';
+import ChatListItem from './ChatListItem';
 import { BrainstormingProject } from '@/services/projectService';
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuSeparator, 
-  DropdownMenuTrigger 
-} from '@/components/ui/dropdown-menu';
-import { useTheme } from '@/contexts/ThemeContext';
 
 interface ChatGroupsProps {
   today: BrainstormingChat[];
@@ -25,9 +16,9 @@ interface ChatGroupsProps {
   projects: BrainstormingProject[];
 }
 
-const ChatGroups: React.FC<ChatGroupsProps> = ({
-  today,
-  yesterday,
+const ChatGroups: React.FC<ChatGroupsProps> = ({ 
+  today, 
+  yesterday, 
   previousDays,
   selectedChatId,
   onSelectChat,
@@ -36,150 +27,66 @@ const ChatGroups: React.FC<ChatGroupsProps> = ({
   onMoveChat,
   projects
 }) => {
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
-  
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { 
-      opacity: 1,
-      transition: { 
-        staggerChildren: 0.1
-      }
-    }
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 10 },
-    visible: { opacity: 1, y: 0 }
-  };
-
-  const renderChatItem = (chat: BrainstormingChat) => (
-    <motion.div
-      key={chat.id}
-      variants={itemVariants}
-      className={`chat-list-item group ${
-        selectedChatId === chat.id 
-          ? isDarkMode 
-            ? 'bg-indigo-900/40 text-indigo-300' 
-            : 'bg-indigo-50 text-indigo-700' 
-          : isDarkMode
-            ? 'hover:bg-gray-700/70 text-gray-300'
-            : 'hover:bg-gray-100 text-gray-700'
-      }`}
-      onClick={() => onSelectChat(chat)}
-    >
-      <div className="flex items-center flex-1 min-w-0">
-        <MessageSquare className={`h-4 w-4 mr-2 flex-shrink-0 ${
-          selectedChatId === chat.id 
-            ? 'text-indigo-500' 
-            : 'text-gray-500'
-        }`} />
-        <span className="truncate text-sm">{chat.title}</span>
-      </div>
-      
-      <DropdownMenu>
-        <DropdownMenuTrigger className="opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-          <MoreVertical className="h-3.5 w-3.5 text-gray-500" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={e => {
-            e.stopPropagation();
-            onRenameChat(chat.id, chat.title);
-          }}>
-            Rename
-          </DropdownMenuItem>
-          
-          {projects.length > 0 && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem 
-                className="font-medium text-xs px-2 py-1 rounded"
-                disabled
-              >
-                MOVE TO PROJECT
-              </DropdownMenuItem>
-              {projects.map(project => (
-                <DropdownMenuItem 
-                  key={project.id}
-                  onClick={e => {
-                    e.stopPropagation();
-                    onMoveChat(chat.id, project.id);
-                  }}
-                >
-                  {project.title}
-                </DropdownMenuItem>
-              ))}
-            </>
-          )}
-          
-          <DropdownMenuSeparator />
-          <DropdownMenuItem 
-            className="text-red-600"
-            onClick={e => {
-              e.stopPropagation();
-              onDeleteChat(chat.id);
-            }}
-          >
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </motion.div>
-  );
-
   return (
-    <motion.div
-      variants={containerVariants}
-      initial="hidden"
-      animate="visible"
-      className="mt-2"
-    >
+    <>
+      {/* Today's chats */}
       {today.length > 0 && (
-        <div className="mb-4">
+        <div>
           <div className="chat-group-title">Today</div>
-          {today.map(renderChatItem)}
+          {today.map(chat => (
+            <ChatListItem 
+              key={chat.id}
+              chat={chat}
+              isSelected={selectedChatId === chat.id}
+              onSelect={() => onSelectChat(chat)}
+              onRename={() => onRenameChat(chat.id, chat.title)}
+              onDelete={() => onDeleteChat(chat.id)}
+              onMove={(projectId) => onMoveChat(chat.id, projectId)}
+              projects={projects}
+            />
+          ))}
         </div>
       )}
       
+      {/* Yesterday's chats */}
       {yesterday.length > 0 && (
-        <div className="mb-4">
+        <div>
           <div className="chat-group-title">Yesterday</div>
-          {yesterday.map(renderChatItem)}
+          {yesterday.map(chat => (
+            <ChatListItem 
+              key={chat.id}
+              chat={chat}
+              isSelected={selectedChatId === chat.id}
+              onSelect={() => onSelectChat(chat)}
+              onRename={() => onRenameChat(chat.id, chat.title)}
+              onDelete={() => onDeleteChat(chat.id)}
+              onMove={(projectId) => onMoveChat(chat.id, projectId)}
+              projects={projects}
+            />
+          ))}
         </div>
       )}
       
+      {/* Previous 7 days chats */}
       {previousDays.length > 0 && (
-        <div className="mb-4">
-          <div className="chat-group-title">Previous Days</div>
-          {previousDays.map(renderChatItem)}
+        <div>
+          <div className="chat-group-title">Previous 7 Days</div>
+          {previousDays.map(chat => (
+            <ChatListItem 
+              key={chat.id}
+              chat={chat}
+              isSelected={selectedChatId === chat.id}
+              onSelect={() => onSelectChat(chat)}
+              onRename={() => onRenameChat(chat.id, chat.title)}
+              onDelete={() => onDeleteChat(chat.id)}
+              onMove={(projectId) => onMoveChat(chat.id, projectId)}
+              projects={projects}
+            />
+          ))}
         </div>
       )}
-      
-      {today.length === 0 && yesterday.length === 0 && previousDays.length === 0 && (
-        <div className={`text-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-          <p className="text-sm">No chats found</p>
-          <p className="text-xs mt-1">Create a new chat to get started</p>
-        </div>
-      )}
-    </motion.div>
+    </>
   );
 };
-
-// Helper functions for date operations are kept in component file
-function isToday(date: Date) {
-  const today = new Date();
-  return date.getDate() === today.getDate() &&
-    date.getMonth() === today.getMonth() &&
-    date.getFullYear() === today.getFullYear();
-}
-
-function isYesterday(date: Date) {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  return date.getDate() === yesterday.getDate() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getFullYear() === yesterday.getFullYear();
-}
 
 export default ChatGroups;
