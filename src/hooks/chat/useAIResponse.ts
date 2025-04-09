@@ -107,6 +107,10 @@ export const useAIResponse = (chatId?: string) => {
         console.log(`Edge function call completed in ${endTime - startTime}ms`);
         console.log('Edge function response:', data); // Log the full response for debugging
         
+        if (data && data.webSearchUsed) {
+          console.log('Web search was used in the response');
+        }
+        
         // If this was the first successful message with notes or meta-summaries, mark context as sent
         if (!contextAlreadySent && !error && (noteIds.length > 0 || metaSummaryIds.length > 0)) {
           sessionStorage.setItem(sessionKey, 'true');

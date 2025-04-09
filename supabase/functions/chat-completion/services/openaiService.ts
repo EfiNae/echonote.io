@@ -1,3 +1,4 @@
+
 // deno-lint-ignore-file no-explicit-any
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
@@ -14,13 +15,26 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
   console.log(`Web search enabled (internal OpenAI): ${enableWebSearch}`);
   
   try {
-    // Log the first few messages for debugging (redacting content for privacy)
-    const logMessages = messages.slice(0, 3).map(msg => ({
+    // Log the messages for debugging - count system messages vs. user/assistant messages
+    const systemMessages = messages.filter(msg => msg.role === 'system');
+    const userMessages = messages.filter(msg => msg.role === 'user');
+    const assistantMessages = messages.filter(msg => msg.role === 'assistant');
+    
+    console.log(`Message breakdown: ${systemMessages.length} system, ${userMessages.length} user, ${assistantMessages.length} assistant`);
+    
+    // Log the last few messages for debugging (redacting content for privacy)
+    const lastFewMessages = messages.slice(-3).map(msg => ({
       role: msg.role,
       contentLength: msg.content ? msg.content.length : 0,
       contentPreview: msg.content ? `${msg.content.substring(0, 30)}...` : 'empty'
     }));
-    console.log('Message sample:', JSON.stringify(logMessages));
+    console.log('Last few messages:', JSON.stringify(lastFewMessages));
+    
+    // Check if any system messages contain search results
+    const hasSearchResults = systemMessages.some(msg => 
+      msg.content && msg.content.includes('Here are the search results from the web')
+    );
+    console.log(`Messages contain search results: ${hasSearchResults}`);
     
     // Prepare the request body
     const requestBody: any = {

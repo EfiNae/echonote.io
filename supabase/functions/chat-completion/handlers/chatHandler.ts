@@ -1,4 +1,3 @@
-
 import { getChatCompletion } from '../services/openaiService.ts';
 import { getNotesForChat } from '../services/noteService.ts';
 import { getMetaSummariesForChat } from '../services/metaSummaryService.ts';
@@ -142,8 +141,19 @@ export async function handleChatCompletion({
         console.log(`Performing web search for query: "${searchQuery}"`);
         searchResults = await fetchBraveSearchResults(searchQuery);
         console.log(`Search completed with ${searchResults?.web?.results?.length || 0} results`);
+        
+        // Additional detailed logging to debug search results
+        if (searchResults?.web?.results?.length > 0) {
+          console.log('Search results summary:');
+          searchResults.web.results.forEach((result: any, index: number) => {
+            console.log(`- Result ${index + 1}: ${result.title} (${result.url})`);
+          });
+        } else {
+          console.log('No search results returned from Brave Search API');
+        }
       } catch (searchError) {
         console.error("Error performing web search:", searchError);
+        console.error("Error details:", searchError.stack || "No stack trace available");
         // Continue without search results if there's an error
       }
     }
@@ -257,6 +267,8 @@ When the user asks about this content or when it's relevant to the conversation:
     if (searchResults && searchResults.web && searchResults.web.results && searchResults.web.results.length > 0) {
       const formattedSearchResults = formatSearchResultsForPrompt(searchResults);
       console.log("Adding formatted search results to messages");
+      console.log("Search results length:", formattedSearchResults.length);
+      console.log("Search results preview:", formattedSearchResults.substring(0, 200) + "...");
       
       messages = [
         ...messages,
