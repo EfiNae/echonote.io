@@ -10,22 +10,36 @@ const ScrollArea = React.forwardRef<
     type?: 'auto' | 'always' | 'scroll' | 'hover',
     onScroll?: React.UIEventHandler<HTMLDivElement>
   }
->(({ className, children, type = 'auto', onScroll, ...props }, ref) => (
-  <ScrollAreaPrimitive.Root
-    ref={ref}
-    className={cn("relative overflow-hidden", className)}
-    {...props}
-  >
-    <ScrollAreaPrimitive.Viewport 
-      className="h-full w-full rounded-[inherit] dark:bg-gray-900"
-      onScroll={onScroll}
+>(({ className, children, type = 'auto', onScroll, ...props }, ref) => {
+  // Debounce the scroll handler to prevent excessive callbacks
+  const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
+    if (onScroll) {
+      // Only trigger the scroll handler if we've actually scrolled
+      if (e.currentTarget.scrollTop !== e.currentTarget.dataset.lastScrollTop) {
+        e.currentTarget.dataset.lastScrollTop = e.currentTarget.scrollTop.toString();
+        onScroll(e);
+      }
+    }
+  }, [onScroll]);
+
+  return (
+    <ScrollAreaPrimitive.Root
+      ref={ref}
+      className={cn("relative overflow-hidden", className)}
+      {...props}
     >
-      {children}
-    </ScrollAreaPrimitive.Viewport>
-    <ScrollBar />
-    <ScrollAreaPrimitive.Corner />
-  </ScrollAreaPrimitive.Root>
-))
+      <ScrollAreaPrimitive.Viewport 
+        className="h-full w-full rounded-[inherit] dark:bg-gray-900"
+        onScroll={handleScroll}
+      >
+        {children}
+      </ScrollAreaPrimitive.Viewport>
+      <ScrollBar />
+      <ScrollAreaPrimitive.Corner />
+    </ScrollAreaPrimitive.Root>
+  );
+});
+
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
 
 const ScrollBar = React.forwardRef<

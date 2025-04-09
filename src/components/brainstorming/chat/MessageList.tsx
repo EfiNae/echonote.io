@@ -1,18 +1,19 @@
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
 import { motion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MessageBubble from './MessageBubble';
 import { ChatMessage } from '@/hooks/chat/types';
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { debounce } from 'lodash';
 
 interface MessageListProps {
   messages: ChatMessage[];
   isLoading: boolean;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
+const MessageList: React.FC<MessageListProps> = React.memo(({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
@@ -24,46 +25,49 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   // Track the last messages count
   const [lastMessagesCount, setLastMessagesCount] = useState(0);
   
-  // Scroll to bottom when new messages arrive or when component mounts
-  useEffect(() => {
-    // If there are new messages and we were previously at the bottom
-    if (messages.length > lastMessagesCount && wasNearBottom) {
-      scrollToBottom();
-    }
-    
-    // On initial load, scroll to bottom
-    if (lastMessagesCount === 0 && messages.length > 0) {
-      // Use a slight delay to ensure DOM is updated
-      setTimeout(() => scrollToBottom(), 100);
-    }
-    
-    // Update the message count
-    setLastMessagesCount(messages.length);
-  }, [messages, lastMessagesCount, wasNearBottom]);
-  
   // Function to scroll to the bottom of messages
-  const scrollToBottom = () => {
+  const scrollToBottom = useCallback(() => {
     if (messagesEndRef.current && viewportRef.current) {
       messagesEndRef.current.scrollIntoView({ 
         behavior: 'smooth',
         block: 'end'
       });
     }
-  };
+  }, []);
   
-  // Check the scroll position when scrolling
-  const handleScroll = () => {
-    if (viewportRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } = viewportRef.current;
-      
-      // Consider "near bottom" if within 100px of the bottom
-      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-      setWasNearBottom(isNearBottom);
+  // Debounced check of scroll position to avoid too many state updates
+  const handleScroll = useMemo(() => 
+    debounce(() => {
+      if (viewportRef.current) {
+        const { scrollTop, scrollHeight, clientHeight } = viewportRef.current;
+        
+        // Consider "near bottom" if within 100px of the bottom
+        const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+        setWasNearBottom(isNearBottom);
+      }
+    }, 100),
+  []);
+
+  // Scroll to bottom when new messages arrive or when component mounts
+  useEffect(() => {
+    // If there are new messages and we were previously at the bottom
+    if (messages.length > lastMessagesCount && wasNearBottom) {
+      // Use setTimeout to ensure DOM is updated
+      setTimeout(scrollToBottom, 100);
     }
-  };
+    
+    // On initial load, scroll to bottom
+    if (lastMessagesCount === 0 && messages.length > 0) {
+      // Use a slight delay to ensure DOM is updated
+      setTimeout(scrollToBottom, 100);
+    }
+    
+    // Update the message count
+    setLastMessagesCount(messages.length);
+  }, [messages.length, lastMessagesCount, wasNearBottom, scrollToBottom]);
 
   // Prevent unnecessary re-renders by memoizing the message bubbles
-  const visibleMessages = React.useMemo(() => {
+  const visibleMessages = useMemo(() => {
     return messages.filter(msg => msg.role !== 'system');
   }, [messages]);
 
@@ -137,6 +141,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       </ScrollArea>
     </div>
   );
-};
+});
+
+MessageList.displayName = 'MessageList';
 
 export default MessageList;

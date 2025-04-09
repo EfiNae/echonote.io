@@ -17,21 +17,20 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ content, role, isLas
   // Skip system messages in the UI (they're for context only)
   if (role === 'system') return null;
 
+  // Simplified animation variants - less movement to reduce visual flickering
   const bubbleVariants = {
     hidden: { 
       opacity: 0, 
-      y: 20,
-      scale: 0.95,
+      y: 10,
     },
     visible: { 
       opacity: 1, 
       y: 0,
-      scale: 1,
       transition: { 
         type: "spring", 
-        stiffness: 500, 
-        damping: 30,
-        mass: 1
+        stiffness: 300, // Reduced stiffness
+        damping: 25,
+        mass: 0.8
       }
     }
   };
@@ -48,7 +47,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = memo(({ content, role, isLas
             ? 'mr-auto bg-gray-800 text-gray-100'
             : 'mr-auto bg-white text-gray-800 border border-gray-200'
       }`}
-      layout
+      layoutId={`message-${role}-${content.substring(0, 10)}`} // Stable layoutId to prevent jumps
     >
       <div className={`prose ${
         role === 'user' 
