@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState, useCallback, memo, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
 import { useChatMessages } from '@/hooks/useChatMessages';
@@ -37,37 +37,26 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   // Use the custom hook for handling chat messages
   const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(undefined, chatId);
 
-  // Memoize messages to prevent unnecessary re-renders
-  const memoizedMessages = useMemo(() => messages, [messages]);
-
   // Load attached notes when component mounts or chatId changes
   useEffect(() => {
-    let isMounted = true;
-    
     const loadAttachedNotes = async () => {
       if (chatId) {
         try {
           const notes = await fetchNotesForChat(chatId);
-          if (isMounted) {
-            setAttachedNotes(notes);
-          }
+          setAttachedNotes(notes);
         } catch (error) {
           console.error('Error loading attached notes:', error);
         }
-      } else if (isMounted) {
+      } else {
         setAttachedNotes([]);
       }
     };
     
     loadAttachedNotes();
-    
-    return () => {
-      isMounted = false;
-    };
   }, [chatId, fetchNotesForChat]);
 
-  // Handle sending messages - memoized to prevent re-creation on renders
-  const handleSendMessage = useCallback(async (message: string) => {
+  // Handle sending messages
+  const handleSendMessage = async (message: string) => {
     try {
       await addMessage(message);
     } catch (error) {
@@ -78,10 +67,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     }
-  }, [addMessage]);
+  };
 
-  // Attach notes handler - memoized
-  const handleAttachNotes = useCallback(async (selectedNoteIds: string[]) => {
+  const handleAttachNotes = async (selectedNoteIds: string[]) => {
     try {
       if (selectedNoteIds.length === 0) return;
       
@@ -101,7 +89,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       const contextMessage = `New notes attached to the conversation: ${newNotes.map(note => note.title).join(', ')}`;
       
       // Add a system message (hidden from UI) to inform the AI about attached notes
-      await addSystemMessage(contextMessage);
+      addSystemMessage(contextMessage);
       
       // Determine the language to use for the response
       const userMessages = messages.filter(msg => msg.role === "user");
@@ -137,10 +125,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     }
-  }, [addAssistantMessage, addNotesToChat, addSystemMessage, chatId, fetchNotesForChat, messages]);
+  };
   
-  // Attach meta summaries handler - memoized
-  const handleAttachMetaSummaries = useCallback(async (selectedMetaSummaryIds: string[]) => {
+  const handleAttachMetaSummaries = async (selectedMetaSummaryIds: string[]) => {
     try {
       if (selectedMetaSummaryIds.length === 0) return;
       
@@ -167,7 +154,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         .join(', ')}`;
       
       // Add a system message to inform the AI about attached meta-summaries
-      await addSystemMessage(contextMessage);
+      addSystemMessage(contextMessage);
       
       // For each meta-summary, add its content as context in a system message
       for (const metaSummaryId of selectedMetaSummaryIds) {
@@ -212,10 +199,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     } finally {
       setIsAttachMetaModalOpen(false);
     }
-  }, [addAssistantMessage, addSystemMessage, attachMetaSummaryToChat, chatId, messages, refetchMetaSummaries]);
+  };
   
-  // Detach note handler - memoized
-  const handleDetachNote = useCallback(async (noteId: string) => {
+  const handleDetachNote = async (noteId: string) => {
     try {
       await removeNoteFromChat(chatId, noteId);
       
@@ -240,10 +226,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     }
-  }, [addSystemMessage, chatId, removeNoteFromChat, attachedNotes]);
+  };
   
-  // Detach meta summary handler - memoized
-  const handleDetachMetaSummary = useCallback(async (metaSummaryId: string) => {
+  const handleDetachMetaSummary = async (metaSummaryId: string) => {
     try {
       await removeMetaSummaryFromChat({
         chatId, 
@@ -271,7 +256,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     }
-  }, [addSystemMessage, attachedMetaSummaries, chatId, refetchMetaSummaries, removeMetaSummaryFromChat]);
+  };
 
   return (
     <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`} style={{ height: '100vh' }}>
@@ -289,7 +274,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       {/* Messages area - using flex-grow to take available space */}
       <div className="flex-grow overflow-hidden">
         <MessageList 
-          messages={memoizedMessages} 
+          messages={messages} 
           isLoading={isLoading} 
         />
       </div>
@@ -323,4 +308,4 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   );
 };
 
-export default memo(ChatContainer);
+export default ChatContainer;

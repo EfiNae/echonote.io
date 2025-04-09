@@ -1,3 +1,4 @@
 
 // Re-export the hook from the new location
-export { useChatMessages, type ChatMessage } from './chat/useChatMessages';
+export { useChatMessages } from './chat/useChatMessages';
+export type { ChatMessage } from './chat/types';
