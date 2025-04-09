@@ -17,6 +17,7 @@ interface MessageListProps {
 
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
@@ -26,11 +27,17 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   // Track the last messages count
   const [lastMessagesCount, setLastMessagesCount] = useState(0);
   
-  // Scroll to bottom when new messages arrive
+  // Scroll to bottom when new messages arrive or when component mounts
   useEffect(() => {
     // If there are new messages and we were previously at the bottom
     if (messages.length > lastMessagesCount && wasNearBottom) {
       scrollToBottom();
+    }
+    
+    // On initial load, scroll to bottom
+    if (lastMessagesCount === 0 && messages.length > 0) {
+      // Use a slight delay to ensure DOM is updated
+      setTimeout(() => scrollToBottom(), 100);
     }
     
     // Update the message count
@@ -39,13 +46,19 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   
   // Function to scroll to the bottom of messages
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ 
+        behavior: 'smooth',
+        block: 'end'
+      });
+    }
   };
   
-  // Check the scroll position when component mounts or messages change
+  // Check the scroll position when scrolling
   const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
     const target = event.target as HTMLDivElement;
     const { scrollTop, scrollHeight, clientHeight } = target;
+    
     // Consider "near bottom" if within 100px of the bottom
     const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
     setWasNearBottom(isNearBottom);
@@ -53,11 +66,12 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
 
   return (
     <ScrollArea 
-      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
+      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'} overflow-y-auto`}
       onScroll={handleScroll}
       type="always"
+      ref={scrollAreaRef}
     >
-      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'}`}>
+      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} pb-4`}>
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
