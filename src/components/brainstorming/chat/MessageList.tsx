@@ -1,91 +1,93 @@
-
-import React, { useRef, useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
-import { motion } from 'framer-motion';
+import ReactMarkdown from 'react-markdown';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MessageBubble from './MessageBubble';
-import { ChatMessage } from '@/hooks/chat/types';
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { debounce } from 'lodash';
+
+interface Message {
+  id?: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp?: string;
+}
 
 interface MessageListProps {
-  messages: ChatMessage[];
+  messages: Message[];
   isLoading: boolean;
 }
 
-const MessageList: React.FC<MessageListProps> = React.memo(({ messages, isLoading }) => {
+const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
   
   // Track if scroll was near bottom before new messages
   const [wasNearBottom, setWasNearBottom] = useState(true);
-  // Track the last messages count
-  const [lastMessagesCount, setLastMessagesCount] = useState(0);
+  
+  // Keep track of previously rendered messages to avoid unnecessary re-renders
+  const prevMessagesLengthRef = useRef(0);
+  
+  // Scroll to bottom when new messages arrive or when component mounts
+  useEffect(() => {
+    const hasNewMessages = messages.length > prevMessagesLengthRef.current;
+    prevMessagesLengthRef.current = messages.length;
+    
+    // If there are new messages and we were previously at the bottom, or this is initial load
+    if ((hasNewMessages && wasNearBottom) || messages.length <= 2) {
+      scrollToBottom();
+    }
+  }, [messages, wasNearBottom]);
   
   // Function to scroll to the bottom of messages
-  const scrollToBottom = useCallback(() => {
-    if (messagesEndRef.current && viewportRef.current) {
+  const scrollToBottom = () => {
+    if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ 
         behavior: 'smooth',
         block: 'end'
       });
     }
-  }, []);
+  };
   
-  // Debounced check of scroll position to avoid too many state updates
-  const handleScroll = useMemo(() => 
-    debounce(() => {
-      if (viewportRef.current) {
-        const { scrollTop, scrollHeight, clientHeight } = viewportRef.current;
-        
-        // Consider "near bottom" if within 100px of the bottom
-        const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
-        setWasNearBottom(isNearBottom);
-      }
-    }, 100),
-  []);
-
-  // Scroll to bottom when new messages arrive or when component mounts
-  useEffect(() => {
-    // If there are new messages and we were previously at the bottom
-    if (messages.length > lastMessagesCount && wasNearBottom) {
-      // Use setTimeout to ensure DOM is updated
-      setTimeout(scrollToBottom, 100);
-    }
-    
-    // On initial load, scroll to bottom
-    if (lastMessagesCount === 0 && messages.length > 0) {
-      // Use a slight delay to ensure DOM is updated
-      setTimeout(scrollToBottom, 100);
-    }
-    
-    // Update the message count
-    setLastMessagesCount(messages.length);
-  }, [messages.length, lastMessagesCount, wasNearBottom, scrollToBottom]);
-
-  // Prevent unnecessary re-renders by memoizing the message bubbles
-  const visibleMessages = useMemo(() => {
-    return messages.filter(msg => msg.role !== 'system');
-  }, [messages]);
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { 
-      opacity: 1,
-      transition: { 
-        staggerChildren: 0.05,
-        delayChildren: 0.1
-      }
+  // Check the scroll position when scrolling
+  const handleScroll = () => {
+    if (containerRef.current) {
+      const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
+      
+      // Consider "near bottom" if within 100px of the bottom
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
+      setWasNearBottom(isNearBottom);
     }
   };
 
+  // Memoize the message list to prevent unnecessary re-renders
+  const messageElements = React.useMemo(() => {
+    return messages
+      .filter(message => message.role !== 'system') // Skip system messages in the UI
+      .map((message, index) => (
+        <div
+          key={message.id || `${message.role}-${index}`}
+          className={`${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'} mb-4`}
+        >
+          <MessageBubble 
+            content={message.content}
+            role={message.role}
+            isLast={index === messages.length - 1}
+          />
+        </div>
+      ));
+  }, [messages]);
+
   return (
     <div 
-      className={`flex-1 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
+      ref={containerRef}
+      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
+      onScroll={handleScroll}
       style={{ 
+        overflow: 'auto', 
+        WebkitOverflowScrolling: 'touch',
         height: '100%',
         minHeight: '100%', 
         display: 'flex',
@@ -93,56 +95,34 @@ const MessageList: React.FC<MessageListProps> = React.memo(({ messages, isLoadin
         overscrollBehavior: 'contain'
       }}
     >
-      <ScrollArea 
-        className={`flex-1 p-4 md:p-6 brainstorming-scroll-area`}
-        onScroll={handleScroll}
-        ref={viewportRef}
-      >
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}
-        >
-          {visibleMessages.map((message, index) => (
-            <MessageBubble 
-              key={message.id || index}
-              content={message.content}
-              role={message.role}
-              isLast={index === visibleMessages.length - 1}
-            />
-          ))}
-          
-          {isLoading && (
-            <div className={`flex ${isDarkMode ? 'justify-start' : 'justify-start'}`}>
-              <motion.div 
-                className={`px-4 py-3 rounded-2xl shadow ${
-                  isDarkMode
-                    ? 'bg-gray-800 text-gray-100'
-                    : 'bg-white text-gray-800 border border-gray-200'
-                }`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ 
-                  opacity: 1, 
-                  y: 0,
-                  transition: { duration: 0.3 }
-                }}
-              >
-                <div className="flex space-x-2 items-center">
-                  <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                  <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                  <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                </div>
-              </motion.div>
+      <div className={`mx-auto space-y-4 ${isMobile ? 'w-full' : 'max-w-4xl'} flex-grow pb-16`}>
+        <AnimatePresence initial={false}>
+          {messageElements}
+        </AnimatePresence>
+        
+        {isLoading && (
+          <motion.div 
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex justify-start"
+          >
+            <div className={`px-4 py-3 rounded-2xl shadow ${
+              isDarkMode
+                ? 'bg-gray-800 text-gray-100'
+                : 'bg-white text-gray-800 border border-gray-200'
+            }`}>
+              <div className="flex space-x-2">
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-gray-400 animate-pulse" style={{ animationDelay: '300ms' }}></div>
+              </div>
             </div>
-          )}
-          <div ref={messagesEndRef} />
-        </motion.div>
-      </ScrollArea>
+          </motion.div>
+        )}
+        <div ref={messagesEndRef} />
+      </div>
     </div>
   );
-});
+};
 
-MessageList.displayName = 'MessageList';
-
-export default MessageList;
+export default React.memo(MessageList);
