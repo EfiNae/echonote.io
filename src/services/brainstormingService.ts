@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { BrainstormingProject } from './projectService';
@@ -156,10 +157,18 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
 
 export const removeNoteFromChat = async (chatId: string, noteId: string): Promise<void> => {
   try {
-    // Using direct delete query instead of RPC call
-    const { error: deleteError } = await supabase
+    console.log(`Removing note ${noteId} from chat ${chatId}`);
+    
+    // First, ensure we have an active session
+    const { data: session } = await supabase.auth.getSession();
+    if (!session.session) {
+      throw new Error('Not authenticated');
+    }
+    
+    // Using direct delete query for the chat_attached_notes table
+    const { error: deleteError, count } = await supabase
       .from('chat_attached_notes')
-      .delete()
+      .delete({ count: 'exact' })
       .eq('chat_id', chatId)
       .eq('note_id', noteId);
       
@@ -167,6 +176,8 @@ export const removeNoteFromChat = async (chatId: string, noteId: string): Promis
       console.error('Error removing note from chat:', deleteError);
       throw deleteError;
     }
+    
+    console.log(`Deleted ${count} records from chat_attached_notes`);
     
     // Also update the note_ids field in the chats table for backward compatibility
     const { data: chat, error: fetchError } = await supabase
@@ -192,6 +203,8 @@ export const removeNoteFromChat = async (chatId: string, noteId: string): Promis
         console.error('Error updating chat note_ids:', updateError);
         throw updateError;
       }
+      
+      console.log(`Updated note_ids in brainstorming_chats`);
     }
   } catch (error) {
     console.error('Error in removeNoteFromChat:', error);

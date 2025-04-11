@@ -46,9 +46,13 @@ export const useNoteAttachmentMutations = () => {
   });
 
   const removeNoteMutation = useMutation({
-    mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) =>
-      removeNoteFromChat(chatId, noteId),
+    // Fixed here: passing the correct parameters to the removeNoteFromChat function
+    mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) => {
+      console.log(`Attempting to remove note ${noteId} from chat ${chatId}`);
+      return removeNoteFromChat(chatId, noteId);
+    },
     onMutate: ({ chatId, noteId }) => {
+      console.log(`Optimistically removing note ${noteId} from chat ${chatId}`);
       // Save previous chat state
       const previousChats = queryClient.getQueryData(['brainstorming-chats']);
       
@@ -56,10 +60,15 @@ export const useNoteAttachmentMutations = () => {
       return { previousChats };
     },
     onSuccess: () => {
+      console.log('Note successfully removed from chat');
       queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
-      // Toast is handled in the component
+      toast({
+        title: 'Success',
+        description: 'Note removed successfully.',
+      });
     },
     onError: (error, variables, context) => {
+      console.error('Error removing note from chat:', error);
       // Rollback to previous chats state on error
       if (context?.previousChats) {
         queryClient.setQueryData(['brainstorming-chats'], context.previousChats);
@@ -70,7 +79,6 @@ export const useNoteAttachmentMutations = () => {
         description: 'Failed to remove note. Please try again.',
         variant: 'destructive',
       });
-      console.error('Error removing note:', error);
     },
     onSettled: () => {
       // Ensure UI returns to responsive state
@@ -81,9 +89,7 @@ export const useNoteAttachmentMutations = () => {
   return {
     addNotesToChat: addNotesMutation.mutateAsync,
     isAddingNotes: addNotesMutation.isPending,
-    removeNoteFromChat: async (chatId: string, noteId: string) => {
-      await removeNoteMutation.mutateAsync({ chatId, noteId });
-    },
+    removeNoteFromChat: removeNoteMutation.mutateAsync,
     isRemovingNote: removeNoteMutation.isPending,
   };
 };

@@ -228,6 +228,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   // Handler for detaching notes
   const handleDetachNote = useCallback(async (noteId: string) => {
     try {
+      console.log(`Starting to detach note ${noteId} from chat ${chatId}`);
+      
+      // Remove the note from the chat first
       await removeNoteFromChat(chatId, noteId);
       
       // Update the attached notes list
