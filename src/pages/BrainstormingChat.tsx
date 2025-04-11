@@ -8,7 +8,10 @@ import ChatContainer from '@/components/brainstorming/ChatContainer';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import useBrainstormingChatPage from '@/hooks/useBrainstormingChatPage';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, memo } from 'react';
+
+// Memoize the ChatContainer to avoid unnecessary re-renders
+const MemoizedChatContainer = memo(ChatContainer);
 
 const BrainstormingChat = () => {
   const { data: profile } = useProfile();
@@ -56,10 +59,18 @@ const BrainstormingChat = () => {
     handleCreateChat
   } = useBrainstormingChatPage();
 
+  // Callback for selecting chat that closes sidebar on mobile
+  const onSelectChat = useCallback((chat) => {
+    handleSelectChat(chat);
+    if (isMobile) {
+      setShowSidebar(false);
+    }
+  }, [handleSelectChat, isMobile]);
+
   // Toggle sidebar visibility on mobile
-  const toggleSidebar = () => {
+  const toggleSidebar = useCallback(() => {
     setShowSidebar(prev => !prev);
-  };
+  }, []);
 
   // Show loading state during initial load
   if (isChatsLoading || isProjectsLoading) {
@@ -97,10 +108,7 @@ const BrainstormingChat = () => {
               toggleProjectExpanded={toggleProjectExpanded}
               handleCreateChat={handleCreateChat}
               handleCreateProject={handleCreateProject}
-              handleSelectChat={(chat) => {
-                handleSelectChat(chat);
-                setShowSidebar(false); // Hide sidebar after selecting a chat
-              }}
+              handleSelectChat={onSelectChat}
               handleRenameProject={handleRenameProject}
               handleDeleteProject={handleDeleteProject}
               handleRenameChat={handleRenameChat}
@@ -114,7 +122,7 @@ const BrainstormingChat = () => {
             {/* Chat content area */}
             {chatId && (
               <div className="flex-1 flex flex-col pb-16">
-                <ChatContainer chatId={chatId} />
+                <MemoizedChatContainer chatId={chatId} key={chatId} />
               </div>
             )}
             
@@ -186,9 +194,9 @@ const BrainstormingChat = () => {
         isCreating={false}
       />
       
-      {/* Chat content area */}
+      {/* Chat content area - using key to force remount when chat changes */}
       {chatId && (
-        <ChatContainer chatId={chatId} />
+        <MemoizedChatContainer chatId={chatId} key={chatId} />
       )}
 
       {/* All dialogs */}

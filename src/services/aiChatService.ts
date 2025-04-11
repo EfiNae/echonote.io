@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { ChatMessage } from '@/hooks/chat/types';
@@ -34,21 +33,14 @@ export const aiChatService = {
       
       console.log(`Note/Meta-summary content messages: ${noteContentMessages.length}`);
       
-      // Log detailed info about the messages being sent (safely)
-      messages.forEach((msg, idx) => {
-        if (msg.role === 'system' && msg.content) {
-          const preview = msg.content.substring(0, 50) + (msg.content.length > 50 ? '...' : '');
-          console.log(`System message ${idx}: ${preview}`);
-        }
-      });
+      // Log detailed info about attached notes and meta-summaries
+      if (options.noteIds?.length) {
+        console.log(`Sending ${options.noteIds.length} note IDs to AI: ${options.noteIds.join(', ')}`);
+      }
       
-      console.log(
-        `Context info - chatId: ${options.chatId}, ` +
-        `isFirstMessage: ${options.isFirstMessage}, ` + 
-        `contextAlreadySent: ${options.contextAlreadySent}, ` +
-        `metaSummaryIds: ${options.metaSummaryIds?.length || 0}, ` + 
-        `noteContentMsgs: ${noteContentMessages.length}`
-      );
+      if (options.metaSummaryIds?.length) {
+        console.log(`Sending ${options.metaSummaryIds.length} meta-summary IDs to AI: ${options.metaSummaryIds.join(', ')}`);
+      }
       
       // Filter visible messages for the API request, but ensure note content is included
       const contextMessages = messages.map(msg => {
@@ -109,8 +101,6 @@ export const aiChatService = {
       }
       
       console.log(`Received AI response with ${data.response.length} characters`);
-      console.log('Response preview:', data.response.substring(0, 50) + '...');
-      
       return { 
         response: data.response,
         webSearchUsed: data.webSearchUsed

@@ -1,4 +1,3 @@
-
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
@@ -23,9 +22,6 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   // Track if component is mounted
   const isMounted = useRef(true);
 
-  // Store the current active channel topic to prevent duplicate subscriptions
-  const activeChannelTopicRef = useRef<string | null>(null);
-  
   // Track if initial load has completed
   const initialLoadCompleted = useRef(false);
   
@@ -43,7 +39,6 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         console.log('Component unmounting, cleaning up subscription');
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
-        activeChannelTopicRef.current = null;
       }
       
       // Clear any pending timers
@@ -81,7 +76,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     messageQueueTimerRef.current = null;
   }, []);
 
-  // Load messages and set up realtime subscription
+  // Load messages and set up realtime subscription - with fixed subscription handling
   useEffect(() => {
     if (!chatId) {
       setMessages([]);
@@ -89,29 +84,27 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
-    const channelTopic = `brainstorming_chat_${chatId}`;
-    
-    // Skip if we already have an active subscription for this exact chat
-    // Using our own topic tracking since RealtimeChannel doesn't expose .topic
-    if (activeChannelTopicRef.current === channelTopic && subscriptionRef.current) {
-      console.log(`Already subscribed to ${channelTopic}, skipping setup`);
+    // Prevent duplicate subscription setup for the same chat ID
+    if (subscriptionRef.current) {
+      // Skip if we already have an active subscription
+      console.log(`Already have an active subscription, skipping setup`);
       return;
     }
-
-    console.log(`Setting up new subscription for ${channelTopic}, previous was: ${activeChannelTopicRef.current}`);
 
     // Set loading state for initial data fetch only
     if (!initialLoadCompleted.current) {
       setIsLoading(true);
     }
 
-    // Fetch messages - this is independent of the subscription
+    // Fetch messages independent of subscription
     const fetchMessages = async () => {
       try {
+        console.log(`Loading chat data for chatId: ${chatId}`);
         // Load messages from the database
         const loadedMessages = await loadMessages();
         
         if (isMounted.current) {
+          console.log(`Loaded ${loadedMessages.length} messages from database for chat ${chatId}`);
           setMessages(loadedMessages);
           setIsLoading(false);
           initialLoadCompleted.current = true;
@@ -127,19 +120,13 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     fetchMessages();
     
-    // Clean up previous subscription if it exists
-    if (subscriptionRef.current) {
-      console.log(`Cleaning up existing subscription before creating new one`);
-      subscriptionRef.current.unsubscribe();
-      subscriptionRef.current = null;
-    }
-
-    // Set up a new subscription with improved error handling
+    // Set up subscription with improved error handling
     try {
-      console.log(`Creating new subscription for ${channelTopic}`);
+      const channelName = `brainstorming_chat_${chatId}`;
+      console.log(`Creating new subscription for ${channelName}`);
       
       const channel = supabase
-        .channel(channelTopic)
+        .channel(channelName)
         .on(
           'postgres_changes',
           {
@@ -149,7 +136,6 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
             filter: `chat_id=eq.${chatId}`,
           },
           (payload) => {
-            console.log(`Received new message for chat ${chatId} at ${new Date().toISOString()}`);
             const newMessage = payload.new as any;
             
             // Add to the message queue instead of directly updating state
@@ -174,29 +160,24 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
             }
           }
         )
-        .subscribe((status) => {
-          console.log(`Subscription status for ${channelTopic}: ${status} at ${new Date().toISOString()}`);
-        });
+        .subscribe();
 
-      // Store the subscription and channel topic in our refs
+      // Store the subscription in our ref
       subscriptionRef.current = channel;
-      activeChannelTopicRef.current = channelTopic;
+      
+      console.log(`Successfully set up subscription for ${channelName}`);
     } catch (error) {
-      console.error(`Error setting up subscription for ${channelTopic}:`, error);
-      // Reset refs on error to allow retry
+      console.error(`Error setting up subscription:`, error);
+      // Reset ref on error to allow retry
       subscriptionRef.current = null;
-      activeChannelTopicRef.current = null;
     }
 
-    // Cleanup function
+    // Cleanup function - only runs when chatId changes or component unmounts
     return () => {
-      console.log(`Cleanup function called for ${channelTopic}`);
-      // Only clean up if this is still the active subscription
-      if (subscriptionRef.current && activeChannelTopicRef.current === channelTopic) {
-        console.log(`Cleaning up subscription for chat: ${channelTopic}`);
+      if (subscriptionRef.current) {
+        console.log(`Cleaning up subscription before setting up new one`);
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
-        activeChannelTopicRef.current = null;
       }
     };
   }, [chatId, loadMessages, processMessageQueue]); // Only dependencies that won't change often
