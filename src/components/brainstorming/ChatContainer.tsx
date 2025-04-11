@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
@@ -230,8 +229,8 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     try {
       console.log(`Starting to detach note ${noteId} from chat ${chatId}`);
       
-      // Remove the note from the chat first
-      await removeNoteFromChat(chatId, noteId);
+      // Fixed: Now passing an object with chatId and noteId
+      await removeNoteFromChat({ chatId, noteId });
       
       // Update the attached notes list
       setAttachedNotes(prev => prev.filter(note => note.id !== noteId));

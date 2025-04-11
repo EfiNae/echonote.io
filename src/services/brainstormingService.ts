@@ -1,4 +1,3 @@
-
 import { supabase } from '@/integrations/supabase/client';
 import { Note } from '@/types/notes';
 import { BrainstormingProject } from './projectService';
@@ -155,7 +154,7 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
   }
 };
 
-export const removeNoteFromChat = async (chatId: string, noteId: string): Promise<void> => {
+export const removeNoteFromChat = async ({ chatId, noteId }: { chatId: string; noteId: string }): Promise<void> => {
   try {
     console.log(`Removing note ${noteId} from chat ${chatId}`);
     
