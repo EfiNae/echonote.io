@@ -91,11 +91,14 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     const channelTopic = `brainstorming_chat_${chatId}`;
     
-    // Skip if we already have an active subscription for this chat
+    // Skip if we already have an active subscription for this exact chat
+    // Using our own topic tracking since RealtimeChannel doesn't expose .topic
     if (activeChannelTopicRef.current === channelTopic && subscriptionRef.current) {
       console.log(`Already subscribed to ${channelTopic}, skipping setup`);
       return;
     }
+
+    console.log(`Setting up new subscription for ${channelTopic}, previous was: ${activeChannelTopicRef.current}`);
 
     // Set loading state for initial data fetch only
     if (!initialLoadCompleted.current) {
@@ -129,55 +132,61 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       console.log(`Cleaning up existing subscription before creating new one`);
       subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
-      activeChannelTopicRef.current = null;
     }
 
-    // Set up a new subscription
-    console.log(`Setting up new subscription for ${channelTopic}`);
-    
-    const channel = supabase
-      .channel(channelTopic)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'brainstorming_chat_messages',
-          filter: `chat_id=eq.${chatId}`,
-        },
-        (payload) => {
-          console.log(`Received new message for chat ${chatId}`);
-          const newMessage = payload.new as any;
-          
-          // Add to the message queue instead of directly updating state
-          const isDuplicate = messageQueueRef.current.some(msg => msg.id === newMessage.id) || 
-                              messages.some(msg => msg.id === newMessage.id);
-                              
-          if (!isDuplicate) {
-            messageQueueRef.current.push({
-              id: newMessage.id,
-              role: newMessage.role,
-              content: newMessage.content,
-              timestamp: newMessage.created_at,
-              isHidden: newMessage.is_hidden
-            } as ChatMessage);
+    // Set up a new subscription with improved error handling
+    try {
+      console.log(`Creating new subscription for ${channelTopic}`);
+      
+      const channel = supabase
+        .channel(channelTopic)
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'brainstorming_chat_messages',
+            filter: `chat_id=eq.${chatId}`,
+          },
+          (payload) => {
+            console.log(`Received new message for chat ${chatId} at ${new Date().toISOString()}`);
+            const newMessage = payload.new as any;
             
-            // Schedule a state update if not already scheduled
-            if (!messageQueueTimerRef.current && isMounted.current) {
-              messageQueueTimerRef.current = window.setTimeout(processMessageQueue, 100);
+            // Add to the message queue instead of directly updating state
+            const isDuplicate = messageQueueRef.current.some(msg => msg.id === newMessage.id) || 
+                                messages.some(msg => msg.id === newMessage.id);
+                                
+            if (!isDuplicate) {
+              messageQueueRef.current.push({
+                id: newMessage.id,
+                role: newMessage.role,
+                content: newMessage.content,
+                timestamp: newMessage.created_at,
+                isHidden: newMessage.is_hidden
+              } as ChatMessage);
+              
+              // Schedule a state update if not already scheduled
+              if (!messageQueueTimerRef.current && isMounted.current) {
+                messageQueueTimerRef.current = window.setTimeout(processMessageQueue, 100);
+              }
+            } else {
+              console.log('Duplicate message detected, ignoring');
             }
-          } else {
-            console.log('Duplicate message detected, ignoring');
           }
-        }
-      )
-      .subscribe((status) => {
-        console.log(`Subscription status for ${channelTopic}: ${status}`);
-      });
+        )
+        .subscribe((status) => {
+          console.log(`Subscription status for ${channelTopic}: ${status} at ${new Date().toISOString()}`);
+        });
 
-    // Store the subscription and channel topic
-    subscriptionRef.current = channel;
-    activeChannelTopicRef.current = channelTopic;
+      // Store the subscription and channel topic in our refs
+      subscriptionRef.current = channel;
+      activeChannelTopicRef.current = channelTopic;
+    } catch (error) {
+      console.error(`Error setting up subscription for ${channelTopic}:`, error);
+      // Reset refs on error to allow retry
+      subscriptionRef.current = null;
+      activeChannelTopicRef.current = null;
+    }
 
     // Cleanup function
     return () => {
@@ -190,7 +199,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         activeChannelTopicRef.current = null;
       }
     };
-  }, [chatId, loadMessages, processMessageQueue]);
+  }, [chatId, loadMessages, processMessageQueue]); // Only dependencies that won't change often
 
   // Optimize the addMessage function to reduce delay in first response
   const addMessage = useCallback(async (content: string): Promise<ChatMessage> => {
