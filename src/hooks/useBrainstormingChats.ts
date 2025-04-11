@@ -20,6 +20,11 @@ export const useBrainstormingChats = () => {
   } = useChatMutations();
   
   const {
+    attachNotes,
+    isAttaching,
+    detachNote,
+    isDetaching,
+    // We can safely use these aliases since we added them in useNoteAttachmentMutations
     addNotesToChat,
     isAddingNotes,
     removeNoteFromChat,
@@ -49,10 +54,14 @@ export const useBrainstormingChats = () => {
     deleteChat,
     isDeleting,
     
-    // Note attachments
+    // Note attachments - provide both naming conventions for maximum compatibility
+    attachNotes,
     addNotesToChat,
+    isAttaching,
     isAddingNotes,
+    detachNote,
     removeNoteFromChat,
+    isDetaching,
     isRemovingNote,
     
     // Note fetching

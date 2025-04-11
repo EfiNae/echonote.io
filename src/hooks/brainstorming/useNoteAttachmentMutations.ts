@@ -58,9 +58,14 @@ export const useNoteAttachmentMutations = () => {
   });
 
   return {
+    // Return both the original function names and the new ones for compatibility
     attachNotes: attachNotesMutation.mutate,
+    addNotesToChat: attachNotesMutation.mutate, // Alias for backward compatibility
     detachNote: detachNoteMutation.mutate,
+    removeNoteFromChat: detachNoteMutation.mutate, // Alias for backward compatibility
     isAttaching: attachNotesMutation.isPending,
-    isDetaching: detachNoteMutation.isPending
+    isAddingNotes: attachNotesMutation.isPending, // Alias for backward compatibility
+    isDetaching: detachNoteMutation.isPending,
+    isRemovingNote: detachNoteMutation.isPending // Alias for backward compatibility
   };
 };
