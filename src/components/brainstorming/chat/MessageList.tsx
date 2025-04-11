@@ -1,6 +1,6 @@
-import React, { useRef, useEffect, useState } from 'react';
+
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useTheme } from "@/contexts/ThemeContext";
-import ReactMarkdown from 'react-markdown';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-mobile';
 import MessageBubble from './MessageBubble';
@@ -17,7 +17,7 @@ interface MessageListProps {
   isLoading: boolean;
 }
 
-const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
+const MessageList: React.FC<MessageListProps> = React.memo(({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
@@ -30,6 +30,16 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   // Keep track of previously rendered messages to avoid unnecessary re-renders
   const prevMessagesLengthRef = useRef(0);
   
+  // Scroll to bottom function
+  const scrollToBottom = useCallback(() => {
+    if (messagesEndRef.current) {
+      messagesEndRef.current.scrollIntoView({ 
+        behavior: 'smooth',
+        block: 'end'
+      });
+    }
+  }, []);
+  
   // Scroll to bottom when new messages arrive or when component mounts
   useEffect(() => {
     const hasNewMessages = messages.length > prevMessagesLengthRef.current;
@@ -39,20 +49,10 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
     if ((hasNewMessages && wasNearBottom) || messages.length <= 2) {
       scrollToBottom();
     }
-  }, [messages, wasNearBottom]);
-  
-  // Function to scroll to the bottom of messages
-  const scrollToBottom = () => {
-    if (messagesEndRef.current) {
-      messagesEndRef.current.scrollIntoView({ 
-        behavior: 'smooth',
-        block: 'end'
-      });
-    }
-  };
+  }, [messages, wasNearBottom, scrollToBottom]);
   
   // Check the scroll position when scrolling
-  const handleScroll = () => {
+  const handleScroll = useCallback(() => {
     if (containerRef.current) {
       const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
       
@@ -60,10 +60,11 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 100;
       setWasNearBottom(isNearBottom);
     }
-  };
+  }, []);
 
   // Memoize the message list to prevent unnecessary re-renders
   const messageElements = React.useMemo(() => {
+    console.log(`[MessageList] Rendering ${messages.length} messages`);
     return messages
       .filter(message => message.role !== 'system') // Skip system messages in the UI
       .map((message, index) => (
@@ -123,6 +124,8 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
       </div>
     </div>
   );
-};
+});
 
-export default React.memo(MessageList);
+MessageList.displayName = 'MessageList';
+
+export default MessageList;

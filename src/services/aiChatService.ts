@@ -1,3 +1,4 @@
+
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { ChatMessage } from '@/hooks/chat/types';
@@ -21,7 +22,7 @@ export const aiChatService = {
     }
   ) => {
     try {
-      console.log(`Calling AI with ${messages.length} context messages`);
+      console.log(`[aiChatService] Calling AI with ${messages.length} context messages`);
       
       // Count system messages containing note content specifically
       const noteContentMessages = messages.filter(msg => 
@@ -31,15 +32,15 @@ export const aiChatService = {
          msg.content.includes('Meta-summary "'))
       );
       
-      console.log(`Note/Meta-summary content messages: ${noteContentMessages.length}`);
+      console.log(`[aiChatService] Note/Meta-summary content messages: ${noteContentMessages.length}`);
       
       // Log detailed info about attached notes and meta-summaries
       if (options.noteIds?.length) {
-        console.log(`Sending ${options.noteIds.length} note IDs to AI: ${options.noteIds.join(', ')}`);
+        console.log(`[aiChatService] Sending ${options.noteIds.length} note IDs to AI: ${options.noteIds.join(', ')}`);
       }
       
       if (options.metaSummaryIds?.length) {
-        console.log(`Sending ${options.metaSummaryIds.length} meta-summary IDs to AI: ${options.metaSummaryIds.join(', ')}`);
+        console.log(`[aiChatService] Sending ${options.metaSummaryIds.length} meta-summary IDs to AI: ${options.metaSummaryIds.join(', ')}`);
       }
       
       // Filter visible messages for the API request, but ensure note content is included
@@ -60,7 +61,7 @@ export const aiChatService = {
         return null;
       }).filter(Boolean); // Remove any null values
       
-      console.log('Invoking chat-completion edge function');
+      console.log('[aiChatService] Invoking chat-completion edge function');
       const startTime = Date.now();
       
       const { data, error } = await supabase.functions.invoke('chat-completion', {
@@ -76,11 +77,11 @@ export const aiChatService = {
       });
       
       const endTime = Date.now();
-      console.log(`Edge function call completed in ${endTime - startTime}ms`);
+      console.log(`[aiChatService] Edge function call completed in ${endTime - startTime}ms`);
       
       if (error) {
-        console.error('Error calling chat-completion:', error);
-        console.error('Error details:', JSON.stringify(error));
+        console.error('[aiChatService] Error calling chat-completion:', error);
+        console.error('[aiChatService] Error details:', JSON.stringify(error));
         
         toast({
           title: 'Error',
@@ -91,7 +92,7 @@ export const aiChatService = {
       }
       
       if (!data || !data.response) {
-        console.error('Invalid response format from AI assistant:', data);
+        console.error('[aiChatService] Invalid response format from AI assistant:', data);
         toast({
           title: 'Error',
           description: 'Received invalid response format. Please try again.',
@@ -100,13 +101,13 @@ export const aiChatService = {
         throw new Error('Invalid response format from AI assistant');
       }
       
-      console.log(`Received AI response with ${data.response.length} characters`);
+      console.log(`[aiChatService] Received AI response with ${data.response.length} characters`);
       return { 
         response: data.response,
         webSearchUsed: data.webSearchUsed
       };
     } catch (error) {
-      console.error('Error in aiChatService.getChatCompletion:', error);
+      console.error('[aiChatService] Error in aiChatService.getChatCompletion:', error);
       throw error; // Re-throw to allow for proper error handling upstream
     }
   },
@@ -116,18 +117,19 @@ export const aiChatService = {
    */
   getInitialResponse: async (message: string): Promise<string> => {
     try {
+      console.log('[aiChatService] Getting initial AI response for new chat');
       const { data, error } = await supabase.functions.invoke('chat-completion', {
         body: { messages: [{ role: 'user', content: message }] }
       });
       
       if (error) {
-        console.error('Error calling AI assistant for initial response:', error);
+        console.error('[aiChatService] Error calling AI assistant for initial response:', error);
         return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
       }
       
       return data.response;
     } catch (error) {
-      console.error('Error getting initial AI response:', error);
+      console.error('[aiChatService] Error getting initial AI response:', error);
       return "Hi! I'd be happy to help with your brainstorming. What would you like to explore with this idea?";
     }
   }

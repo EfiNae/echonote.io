@@ -8,7 +8,7 @@ import ChatContainer from '@/components/brainstorming/ChatContainer';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import useBrainstormingChatPage from '@/hooks/useBrainstormingChatPage';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useState, useEffect, useCallback, memo } from 'react';
+import { useState, useEffect, useCallback, memo, useMemo } from 'react';
 
 // Memoize the ChatContainer to avoid unnecessary re-renders
 const MemoizedChatContainer = memo(ChatContainer);
@@ -23,6 +23,7 @@ const BrainstormingChat = () => {
     setShowSidebar(!isMobile);
   }, [isMobile]);
   
+  // Use memoization to prevent unnecessary re-renders
   const {
     chatId,
     selectedGroup,
@@ -59,18 +60,47 @@ const BrainstormingChat = () => {
     handleCreateChat
   } = useBrainstormingChatPage();
 
-  // Callback for selecting chat that closes sidebar on mobile
+  // Memoize the callback for selecting chat to prevent re-renders
   const onSelectChat = useCallback((chat) => {
+    console.log('[BrainstormingChat] Selecting chat:', chat.id);
     handleSelectChat(chat);
     if (isMobile) {
       setShowSidebar(false);
     }
   }, [handleSelectChat, isMobile]);
 
-  // Toggle sidebar visibility on mobile
+  // Memoize the toggle sidebar function to prevent re-renders
   const toggleSidebar = useCallback(() => {
     setShowSidebar(prev => !prev);
   }, []);
+
+  // Memoize dialogs component to prevent re-renders
+  const dialogsComponent = useMemo(() => (
+    <BrainstormingDialogs
+      projectToRename={projectToRename}
+      setProjectToRename={setProjectToRename}
+      newTitle={newTitle}
+      setNewTitle={setNewTitle}
+      confirmRenameProject={confirmRenameProject}
+      
+      chatToRename={chatToRename}
+      setChatToRename={setChatToRename}
+      confirmRenameChat={confirmRenameChat}
+      
+      projectToDelete={projectToDelete}
+      setProjectToDelete={setProjectToDelete}
+      confirmDeleteProject={confirmDeleteProject}
+      
+      chatToDelete={chatToDelete}
+      setChatToDelete={setChatToDelete}
+      confirmDeleteChat={confirmDeleteChat}
+    />
+  ), [
+    projectToRename, setProjectToRename, newTitle, setNewTitle, confirmRenameProject,
+    chatToRename, setChatToRename, confirmRenameChat,
+    projectToDelete, setProjectToDelete, confirmDeleteProject,
+    chatToDelete, setChatToDelete, confirmDeleteChat
+  ]);
 
   // Show loading state during initial load
   if (isChatsLoading || isProjectsLoading) {
@@ -139,25 +169,7 @@ const BrainstormingChat = () => {
         )}
         
         {/* Dialogs */}
-        <BrainstormingDialogs
-          projectToRename={projectToRename}
-          setProjectToRename={setProjectToRename}
-          newTitle={newTitle}
-          setNewTitle={setNewTitle}
-          confirmRenameProject={confirmRenameProject}
-          
-          chatToRename={chatToRename}
-          setChatToRename={setChatToRename}
-          confirmRenameChat={confirmRenameChat}
-          
-          projectToDelete={projectToDelete}
-          setProjectToDelete={setProjectToDelete}
-          confirmDeleteProject={confirmDeleteProject}
-          
-          chatToDelete={chatToDelete}
-          setChatToDelete={setChatToDelete}
-          confirmDeleteChat={confirmDeleteChat}
-        />
+        {dialogsComponent}
       </div>
     );
   }
@@ -200,25 +212,7 @@ const BrainstormingChat = () => {
       )}
 
       {/* All dialogs */}
-      <BrainstormingDialogs
-        projectToRename={projectToRename}
-        setProjectToRename={setProjectToRename}
-        newTitle={newTitle}
-        setNewTitle={setNewTitle}
-        confirmRenameProject={confirmRenameProject}
-        
-        chatToRename={chatToRename}
-        setChatToRename={setChatToRename}
-        confirmRenameChat={confirmRenameChat}
-        
-        projectToDelete={projectToDelete}
-        setProjectToDelete={setProjectToDelete}
-        confirmDeleteProject={confirmDeleteProject}
-        
-        chatToDelete={chatToDelete}
-        setChatToDelete={setChatToDelete}
-        confirmDeleteChat={confirmDeleteChat}
-      />
+      {dialogsComponent}
     </div>
   );
 };

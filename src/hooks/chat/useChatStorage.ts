@@ -1,6 +1,7 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
+import { useCallback } from 'react';
 
 // Define the database response type to match what we actually receive
 interface ChatMessageRow {
@@ -13,12 +14,12 @@ interface ChatMessageRow {
 }
 
 export const useChatStorage = (chatId?: string) => {
-  // Save a message to the database
-  const saveMessage = async (message: ChatMessage): Promise<void> => {
+  // Save a message to the database - memoized to prevent re-renders
+  const saveMessage = useCallback(async (message: ChatMessage): Promise<void> => {
     if (!chatId) return;
     
     try {
-      console.log(`Saving ${message.role} message to database, hidden: ${message.isHidden}`);
+      console.log(`[useChatStorage] Saving ${message.role} message to database, hidden: ${message.isHidden}`);
       
       // For system messages containing note content, ensure is_hidden is false
       let isHidden = message.isHidden;
@@ -28,7 +29,7 @@ export const useChatStorage = (chatId?: string) => {
            message.content.includes('Meta-summary "'))) {
         // These messages should never be hidden from the AI
         isHidden = false;
-        console.log('Note/Meta-summary content message detected - ensuring it is not hidden');
+        console.log('[useChatStorage] Note/Meta-summary content message detected - ensuring it is not hidden');
       }
       
       const { error } = await supabase
@@ -44,16 +45,18 @@ export const useChatStorage = (chatId?: string) => {
         throw error;
       }
     } catch (error) {
-      console.error(`Error saving ${message.role} message to database:`, error);
+      console.error(`[useChatStorage] Error saving ${message.role} message to database:`, error);
       throw error;
     }
-  };
+  }, [chatId]);
   
-  // Load messages from the database
-  const loadMessages = async (): Promise<ChatMessage[]> => {
+  // Load messages from the database - memoized to prevent re-renders
+  const loadMessages = useCallback(async (): Promise<ChatMessage[]> => {
     if (!chatId) return [];
     
     try {
+      console.log(`[useChatStorage] Loading messages from database for chatId: ${chatId}`);
+      
       const { data, error } = await supabase
         .from('brainstorming_chat_messages')
         .select('*')
@@ -65,7 +68,7 @@ export const useChatStorage = (chatId?: string) => {
       }
       
       if (data && data.length > 0) {
-        console.log(`Loaded ${data.length} messages from database for chat ${chatId}`);
+        console.log(`[useChatStorage] Loaded ${data.length} messages from database for chat ${chatId}`);
         
         // Cast the data to our defined row type
         const typedData = data as ChatMessageRow[];
@@ -93,10 +96,10 @@ export const useChatStorage = (chatId?: string) => {
       
       return [];
     } catch (error) {
-      console.error('Error loading messages:', error);
+      console.error('[useChatStorage] Error loading messages:', error);
       return [];
     }
-  };
+  }, [chatId]);
   
   return { saveMessage, loadMessages };
 };

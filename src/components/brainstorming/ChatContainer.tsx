@@ -1,5 +1,4 @@
-
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
 import { useChatMessages } from '@/hooks/useChatMessages';
@@ -41,6 +40,9 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   const [chatTitle, setChatTitle] = useState<string>('');
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   
+  // Track if data has been loaded to prevent continuous reloads
+  const initialLoadCompletedRef = useRef(false);
+  
   // Use the meta summaries hook with the current chat ID
   const { 
     data: attachedMetaSummaries = [], 
@@ -57,13 +59,31 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     addAssistantMessage 
   } = useChatMessages(undefined, chatId);
 
+  // Memoize fetch functions to prevent unnecessary re-creation
+  const fetchNotes = useCallback(async (id: string) => {
+    console.log(`[ChatContainer] Fetching notes for chat ${id}`);
+    try {
+      return await fetchNotesForChat(id);
+    } catch (error) {
+      console.error('Error fetching notes:', error);
+      return [];
+    }
+  }, [fetchNotesForChat]);
+
   // Effect to load chat data when the component mounts or chatId changes
   useEffect(() => {
-    console.log(`Loading chat data for chatId: ${chatId}`);
+    console.log(`[ChatContainer] Loading chat data effect for chatId: ${chatId}`);
+    
+    // Skip if no chatId
+    if (!chatId) return;
+    
+    // Guard against loading the same chat multiple times
+    if (initialLoadCompletedRef.current && chatId) {
+      console.log(`[ChatContainer] Initial load already completed for chat ${chatId}, skipping`);
+      return;
+    }
     
     const loadChatData = async () => {
-      if (!chatId) return;
-      
       try {
         setIsLoadingAttachments(true);
         
@@ -73,17 +93,16 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
           setChatTitle(chat.title);
         }
         
-        // Fetch attached notes
-        const notes = await fetchNotesForChat(chatId);
+        // Fetch attached notes - only once per chat ID
+        const notes = await fetchNotes(chatId);
+        console.log(`[ChatContainer] Loaded ${notes.length} attached notes for chat ${chatId}`);
         setAttachedNotes(notes);
         
-        console.log(`Loaded ${notes.length} attached notes for chat ${chatId}`);
-        
-        // Refresh meta summaries (will update through the hook)
-        await refetchMetaSummaries();
+        // Mark that we've loaded data for this chat
+        initialLoadCompletedRef.current = true;
         
       } catch (error) {
-        console.error('Error loading chat data:', error);
+        console.error('[ChatContainer] Error loading chat data:', error);
         toast({
           title: "Error",
           description: "Failed to load chat data.",
@@ -95,7 +114,12 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     };
     
     loadChatData();
-  }, [chatId, fetchNotesForChat, getBrainstormingChat, refetchMetaSummaries]);
+    
+    // Reset the initialLoadCompleted flag when chatId changes
+    return () => {
+      initialLoadCompletedRef.current = false;
+    };
+  }, [chatId, getBrainstormingChat, fetchNotes]);
 
   // Handler for sending messages
   const handleSendMessage = useCallback(async (message: string) => {
@@ -111,7 +135,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [addMessage]);
 
-  // Handler for attaching notes
+  // Handler for attaching notes - use chatId from props directly to avoid stale closure
   const handleAttachNotes = useCallback(async (selectedNoteIds: string[]) => {
     if (!selectedNoteIds.length) return;
     
@@ -122,7 +146,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       await addNotesToChat({ chatId, noteIds: selectedNoteIds });
       
       // Reload the attached notes
-      const updatedNotes = await fetchNotesForChat(chatId);
+      const updatedNotes = await fetchNotes(chatId);
       setAttachedNotes(updatedNotes);
       
       // Get only the newly added notes
@@ -177,7 +201,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       setIsLoadingAttachments(false);
       setIsAttachModalOpen(false);
     }
-  }, [chatId, addNotesToChat, fetchNotesForChat, addSystemMessage, addAssistantMessage, messages]);
+  }, [chatId, addNotesToChat, fetchNotes, addSystemMessage, addAssistantMessage, messages]);
   
   // Handler for attaching meta summaries
   const handleAttachMetaSummaries = useCallback(async (selectedMetaSummaryIds: string[]) => {
