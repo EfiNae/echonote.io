@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
@@ -225,8 +226,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   
   const handleDetachNote = async (noteId: string) => {
     try {
-      // Updated: Now passing an object with chatId and noteId
-      await removeNoteFromChat({ chatId, noteId });
+      await removeNoteFromChat(chatId, noteId);
       
       // Update the attached notes list
       setAttachedNotes(prev => prev.filter(note => note.id !== noteId));

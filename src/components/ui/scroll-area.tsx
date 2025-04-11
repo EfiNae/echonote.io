@@ -7,44 +7,21 @@ import { cn } from "@/lib/utils"
 const ScrollArea = React.forwardRef<
   React.ElementRef<typeof ScrollAreaPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ScrollAreaPrimitive.Root> & {
-    type?: 'auto' | 'always' | 'scroll' | 'hover',
-    onScroll?: React.UIEventHandler<HTMLDivElement>
+    type?: 'auto' | 'always' | 'scroll' | 'hover'
   }
->(({ className, children, type = 'auto', onScroll, ...props }, ref) => {
-  // Debounce the scroll handler to prevent excessive callbacks
-  const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    if (onScroll) {
-      // Parse the last scroll position as a number
-      const lastScrollTop = e.currentTarget.dataset.lastScrollTop 
-        ? parseFloat(e.currentTarget.dataset.lastScrollTop) 
-        : 0;
-        
-      // Only trigger the scroll handler if we've actually scrolled
-      if (e.currentTarget.scrollTop !== lastScrollTop) {
-        e.currentTarget.dataset.lastScrollTop = e.currentTarget.scrollTop.toString();
-        onScroll(e);
-      }
-    }
-  }, [onScroll]);
-
-  return (
-    <ScrollAreaPrimitive.Root
-      ref={ref}
-      className={cn("relative overflow-hidden", className)}
-      {...props}
-    >
-      <ScrollAreaPrimitive.Viewport 
-        className="h-full w-full rounded-[inherit] dark:bg-gray-900"
-        onScroll={handleScroll}
-      >
-        {children}
-      </ScrollAreaPrimitive.Viewport>
-      <ScrollBar />
-      <ScrollAreaPrimitive.Corner />
-    </ScrollAreaPrimitive.Root>
-  );
-});
-
+>(({ className, children, type = 'auto', ...props }, ref) => (
+  <ScrollAreaPrimitive.Root
+    ref={ref}
+    className={cn("relative overflow-hidden", className)}
+    {...props}
+  >
+    <ScrollAreaPrimitive.Viewport className="h-full w-full rounded-[inherit] dark:bg-gray-900">
+      {children}
+    </ScrollAreaPrimitive.Viewport>
+    <ScrollBar />
+    <ScrollAreaPrimitive.Corner />
+  </ScrollAreaPrimitive.Root>
+))
 ScrollArea.displayName = ScrollAreaPrimitive.Root.displayName
 
 const ScrollBar = React.forwardRef<
