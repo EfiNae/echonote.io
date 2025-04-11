@@ -31,6 +31,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const [chatTitle, setChatTitle] = useState<string>('');
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false); // Added this state for loading attachments
   
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
@@ -90,7 +91,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     if (!selectedNoteIds.length) return;
     
     try {
-      setIsLoading(true);
+      setIsLoadingAttachments(true);
       
       // Add notes to the chat
       await addNotesToChat({ chatId, noteIds: selectedNoteIds });
@@ -148,7 +149,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      setIsLoadingAttachments(false);
       setIsAttachModalOpen(false);
     }
   }, [chatId, addNotesToChat, fetchNotesForChat, addSystemMessage, addAssistantMessage, messages]);
@@ -158,7 +159,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     if (!selectedMetaSummaryIds.length) return;
     
     try {
-      setIsLoading(true);
+      setIsLoadingAttachments(true);
       
       // Process each meta-summary
       for (const metaSummaryId of selectedMetaSummaryIds) {
@@ -219,7 +220,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      setIsLoadingAttachments(false);
       setIsAttachMetaModalOpen(false);
     }
   }, [chatId, attachMetaSummaryToChat, refetchMetaSummaries, addSystemMessage, addAssistantMessage, messages]);
@@ -288,7 +289,6 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       {/* Chat header */}
       <ChatHeader 
         chatId={chatId}
-        chatTitle={chatTitle}
         onAttachNotes={() => setIsAttachModalOpen(true)}
         onAttachMetaSummaries={() => setIsAttachMetaModalOpen(true)}
         attachedNotes={attachedNotes}

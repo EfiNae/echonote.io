@@ -3,13 +3,16 @@ import { aiChatService } from '@/services/aiChatService';
 import { ChatMessage } from './types';
 
 export const useAIResponse = () => {
-  // Get AI response using the aiChatService
+  // Optimized AI response function
   const getAIResponse = async (
     message: string, 
     previousMessages: ChatMessage[]
   ): Promise<string> => {
     try {
-      // Extract noteIds from system messages that contain note context
+      console.log("Getting AI response with message:", message.slice(0, 50) + "...");
+      console.log(`Previous messages count: ${previousMessages.length}`);
+
+      // Extract system messages that contain note context
       const noteSystemMessages = previousMessages.filter(msg => 
         msg.role === 'system' && 
         msg.content && 
@@ -28,7 +31,7 @@ export const useAIResponse = () => {
         msg.role === 'user' || msg.role === 'assistant'
       ).length === 0;
       
-      // Format previous messages for the AI
+      // Format previous messages for the AI, ensuring we include all context messages
       const messageHistory = previousMessages
         .filter(msg => !msg.isHidden) // Filter out hidden messages
         .map(msg => ({
@@ -42,12 +45,16 @@ export const useAIResponse = () => {
         { role: 'user' as const, content: message }
       ];
       
+      console.log(`Sending ${allMessages.length} messages to AI service`);
+      
       // Use the aiChatService to get a response with context about attached notes
       const response = await aiChatService.getChatCompletion(allMessages, {
         contextAlreadySent: noteSystemMessages.length > 0 || metaSummarySystemMessages.length > 0,
         isFirstMessage,
         enableWebSearch: false
       });
+      
+      console.log("Received AI response with length:", response.response.length);
       
       return response.response;
     } catch (error) {
