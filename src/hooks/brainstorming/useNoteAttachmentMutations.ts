@@ -59,7 +59,7 @@ export const useNoteAttachmentMutations = () => {
   });
 
   return {
-    // Return both the original function names and the new ones for compatibility
+    // Return both the original function names and the aliases for compatibility
     attachNotes: attachNotesMutation.mutate,
     addNotesToChat: attachNotesMutation.mutate, // Alias for backward compatibility
     detachNote: detachNoteMutation.mutate,

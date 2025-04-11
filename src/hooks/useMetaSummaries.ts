@@ -70,8 +70,10 @@ export const useMetaSummaries = () => {
   });
 
   const attachToChat = useMutation({
-    mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) =>
-      attachMetaSummaryToChat(chatId, metaSummaryId),
+    mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) => {
+      console.log(`Attaching meta-summary ${metaSummaryId} to chat ${chatId}`);
+      return attachMetaSummaryToChat(chatId, metaSummaryId);
+    },
     onSuccess: (_, variables) => {
       toast({
         title: 'Success',
@@ -91,8 +93,10 @@ export const useMetaSummaries = () => {
   });
   
   const removeFromChat = useMutation({
-    mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) =>
-      removeMetaSummaryFromChat(chatId, metaSummaryId),
+    mutationFn: ({ chatId, metaSummaryId }: { chatId: string, metaSummaryId: string }) => {
+      console.log(`Removing meta-summary ${metaSummaryId} from chat ${chatId}`);
+      return removeMetaSummaryFromChat(chatId, metaSummaryId);
+    },
     onSuccess: (_, variables) => {
       toast({
         title: 'Success',
