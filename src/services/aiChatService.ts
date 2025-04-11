@@ -23,20 +23,38 @@ export const aiChatService = {
   ) => {
     try {
       console.log(`Calling AI with ${messages.length} context messages`);
+      
+      // Count system messages containing note content specifically
+      const noteContentMessages = messages.filter(msg => 
+        msg.role === 'system' && 
+        msg.content && 
+        (msg.content.includes('Note "') || 
+         msg.content.includes('Meta-summary "'))
+      );
+      
+      console.log(`Note/Meta-summary content messages: ${noteContentMessages.length}`);
+      
+      // Log detailed info about the messages being sent (safely)
+      messages.forEach((msg, idx) => {
+        if (msg.role === 'system' && msg.content) {
+          const preview = msg.content.substring(0, 50) + (msg.content.length > 50 ? '...' : '');
+          console.log(`System message ${idx}: ${preview}`);
+        }
+      });
+      
       console.log(
         `Context info - chatId: ${options.chatId}, ` +
         `isFirstMessage: ${options.isFirstMessage}, ` + 
         `contextAlreadySent: ${options.contextAlreadySent}, ` +
-        `metaSummaryIds: ${options.metaSummaryIds?.length || 0}`
+        `metaSummaryIds: ${options.metaSummaryIds?.length || 0}, ` + 
+        `noteContentMsgs: ${noteContentMessages.length}`
       );
       
-      // Filter only visible messages (non-hidden) for the API request
-      const contextMessages = messages
-        .filter(msg => !msg.isHidden)
-        .map(msg => ({
-          role: msg.role,
-          content: msg.content
-        }));
+      // Filter visible messages for the API request, but ensure note content is included
+      const contextMessages = messages.map(msg => ({
+        role: msg.role,
+        content: msg.content
+      }));
       
       console.log('Invoking chat-completion edge function');
       const startTime = Date.now();
@@ -55,7 +73,6 @@ export const aiChatService = {
       
       const endTime = Date.now();
       console.log(`Edge function call completed in ${endTime - startTime}ms`);
-      console.log('Edge function response:', data);
       
       if (error) {
         console.error('Error calling chat-completion:', error);
@@ -80,6 +97,8 @@ export const aiChatService = {
       }
       
       console.log(`Received AI response with ${data.response.length} characters`);
+      console.log('Response preview:', data.response.substring(0, 50) + '...');
+      
       return { 
         response: data.response,
         webSearchUsed: data.webSearchUsed

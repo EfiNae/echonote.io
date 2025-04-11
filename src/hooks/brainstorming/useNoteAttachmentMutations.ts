@@ -1,89 +1,71 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { toast } from '@/hooks/use-toast';
-import { 
-  addNotesToBrainstormingChat,
-  removeNoteFromChat,
-  BrainstormingChat
-} from '@/services/brainstormingService';
+import { addNotesToBrainstormingChat, removeNoteFromChat } from '@/services/brainstormingService';
+import { toast } from "@/hooks/use-toast";
 
 export const useNoteAttachmentMutations = () => {
   const queryClient = useQueryClient();
 
-  const addNotesMutation = useMutation({
-    mutationFn: addNotesToBrainstormingChat,
-    onMutate: ({ chatId, noteIds }) => {
-      // Save previous chat state
-      const previousChats = queryClient.getQueryData(['brainstorming-chats']);
-      
-      // Return context for potential rollback
-      return { previousChats };
+  // Mutation for attaching notes to a chat
+  const attachNotesMutation = useMutation({
+    mutationFn: ({ chatId, noteIds }: { chatId: string; noteIds: string[] }) => {
+      return addNotesToBrainstormingChat({ chatId, noteIds });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
-      toast({
-        title: 'Success',
-        description: 'Notes attached successfully.',
-      });
-    },
-    onError: (error, variables, context) => {
-      // Rollback to previous chats state on error
-      if (context?.previousChats) {
-        queryClient.setQueryData(['brainstorming-chats'], context.previousChats);
-      }
+    onSuccess: (_, variables) => {
+      // Invalidate relevant queries to refetch data
+      queryClient.invalidateQueries({ queryKey: ['chatNotes', variables.chatId] });
+      queryClient.invalidateQueries({ queryKey: ['brainstormingChat', variables.chatId] });
       
       toast({
-        title: 'Error',
-        description: 'Failed to attach notes. Please try again.',
-        variant: 'destructive',
+        title: "Notes attached",
+        description: `Successfully attached ${variables.noteIds.length} note(s) to the chat.`,
       });
+    },
+    onError: (error) => {
       console.error('Error attaching notes:', error);
-    },
-    onSettled: () => {
-      // Ensure UI returns to responsive state
-      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
-    },
+      toast({
+        title: "Error",
+        description: "Failed to attach notes to the chat.",
+        variant: "destructive",
+      });
+    }
   });
 
-  const removeNoteMutation = useMutation({
-    mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) =>
-      removeNoteFromChat(chatId, noteId),
-    onMutate: ({ chatId, noteId }) => {
-      // Save previous chat state
-      const previousChats = queryClient.getQueryData(['brainstorming-chats']);
-      
-      // Return context for potential rollback
-      return { previousChats };
+  // Mutation for detaching a note from a chat
+  const detachNoteMutation = useMutation({
+    mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) => {
+      // Updated to use the correct parameter format
+      return removeNoteFromChat({ chatId, noteId });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
-      // Toast is handled in the component
-    },
-    onError: (error, variables, context) => {
-      // Rollback to previous chats state on error
-      if (context?.previousChats) {
-        queryClient.setQueryData(['brainstorming-chats'], context.previousChats);
-      }
+    onSuccess: (_, variables) => {
+      // Invalidate relevant queries
+      queryClient.invalidateQueries({ queryKey: ['chatNotes', variables.chatId] });
+      queryClient.invalidateQueries({ queryKey: ['brainstormingChat', variables.chatId] });
       
       toast({
-        title: 'Error',
-        description: 'Failed to remove note. Please try again.',
-        variant: 'destructive',
+        title: "Note removed",
+        description: "Successfully detached the note from the chat.",
       });
-      console.error('Error removing note:', error);
     },
-    onSettled: () => {
-      // Ensure UI returns to responsive state
-      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+    onError: (error) => {
+      console.error('Error detaching note:', error);
+      toast({
+        title: "Error",
+        description: "Failed to detach the note from the chat.",
+        variant: "destructive",
+      });
     }
   });
 
   return {
-    addNotesToChat: addNotesMutation.mutateAsync,
-    isAddingNotes: addNotesMutation.isPending,
-    removeNoteFromChat: async (chatId: string, noteId: string) => {
-      await removeNoteMutation.mutateAsync({ chatId, noteId });
-    },
-    isRemovingNote: removeNoteMutation.isPending,
+    // Return both the original function names and the new ones for compatibility
+    attachNotes: attachNotesMutation.mutate,
+    addNotesToChat: attachNotesMutation.mutate, // Alias for backward compatibility
+    detachNote: detachNoteMutation.mutate,
+    removeNoteFromChat: detachNoteMutation.mutate, // Alias for backward compatibility
+    isAttaching: attachNotesMutation.isPending,
+    isAddingNotes: attachNotesMutation.isPending, // Alias for backward compatibility
+    isDetaching: detachNoteMutation.isPending,
+    isRemovingNote: detachNoteMutation.isPending // Alias for backward compatibility
   };
 };
