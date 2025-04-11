@@ -9,6 +9,7 @@ export const useNoteAttachmentMutations = () => {
   // Mutation for attaching notes to a chat
   const attachNotesMutation = useMutation({
     mutationFn: ({ chatId, noteIds }: { chatId: string; noteIds: string[] }) => {
+      console.log(`Attaching notes: ${noteIds.join(', ')} to chat: ${chatId}`);
       return addNotesToBrainstormingChat({ chatId, noteIds });
     },
     onSuccess: (_, variables) => {
@@ -34,7 +35,7 @@ export const useNoteAttachmentMutations = () => {
   // Mutation for detaching a note from a chat
   const detachNoteMutation = useMutation({
     mutationFn: ({ chatId, noteId }: { chatId: string; noteId: string }) => {
-      // Updated to use the correct parameter format
+      console.log(`Detaching note: ${noteId} from chat: ${chatId}`);
       return removeNoteFromChat({ chatId, noteId });
     },
     onSuccess: (_, variables) => {

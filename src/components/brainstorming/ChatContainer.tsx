@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from 'react';
+
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
 import { useChatMessages } from '@/hooks/useChatMessages';
@@ -19,59 +20,84 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   
-  const { fetchNotesForChat, addNotesToChat, removeNoteFromChat, getBrainstormingChat } = useBrainstormingChats();
+  // Get hooks for interacting with brainstorming chats and meta summaries
+  const { 
+    fetchNotesForChat, 
+    addNotesToChat, 
+    removeNoteFromChat, 
+    getBrainstormingChat 
+  } = useBrainstormingChats();
+  
   const { 
     attachMetaSummaryToChat, 
     removeMetaSummaryFromChat, 
     useMetaSummariesForChat 
   } = useMetaSummaries();
   
+  // Component state
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const [chatTitle, setChatTitle] = useState<string>('');
   const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   
-  // Use the custom hook for chat meta summaries
-  const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
+  // Use the meta summaries hook with the current chat ID
+  const { 
+    data: attachedMetaSummaries = [], 
+    isLoading: metaSummariesLoading, 
+    refetch: refetchMetaSummaries 
+  } = useMetaSummariesForChat(chatId);
   
-  // Use the custom hook for handling chat messages
-  const { messages, isLoading, addMessage, addSystemMessage, addAssistantMessage } = useChatMessages(undefined, chatId);
+  // Use the chat messages hook with the current chat ID
+  const { 
+    messages, 
+    isLoading, 
+    addMessage, 
+    addSystemMessage, 
+    addAssistantMessage 
+  } = useChatMessages(undefined, chatId);
 
-  // Load chat title and attached notes when component mounts or chatId changes
+  // Effect to load chat data when the component mounts or chatId changes
   useEffect(() => {
+    console.log(`Loading chat data for chatId: ${chatId}`);
+    
     const loadChatData = async () => {
-      if (chatId) {
-        try {
-          // Fetch chat details
-          const chat = getBrainstormingChat(chatId);
-          if (chat) {
-            setChatTitle(chat.title);
-          }
-          
-          // Fetch attached notes
-          const notes = await fetchNotesForChat(chatId);
-          setAttachedNotes(notes);
-          
-          console.log(`Loaded ${notes.length} attached notes for chat ${chatId}`);
-        } catch (error) {
-          console.error('Error loading chat data:', error);
-          toast({
-            title: "Error",
-            description: "Failed to load chat data.",
-            variant: "destructive",
-          });
+      if (!chatId) return;
+      
+      try {
+        setIsLoadingAttachments(true);
+        
+        // Fetch chat details
+        const chat = getBrainstormingChat(chatId);
+        if (chat) {
+          setChatTitle(chat.title);
         }
-      } else {
-        setAttachedNotes([]);
-        setChatTitle('');
+        
+        // Fetch attached notes
+        const notes = await fetchNotesForChat(chatId);
+        setAttachedNotes(notes);
+        
+        console.log(`Loaded ${notes.length} attached notes for chat ${chatId}`);
+        
+        // Refresh meta summaries (will update through the hook)
+        await refetchMetaSummaries();
+        
+      } catch (error) {
+        console.error('Error loading chat data:', error);
+        toast({
+          title: "Error",
+          description: "Failed to load chat data.",
+          variant: "destructive",
+        });
+      } finally {
+        setIsLoadingAttachments(false);
       }
     };
     
     loadChatData();
-  }, [chatId, fetchNotesForChat, getBrainstormingChat]);
+  }, [chatId, fetchNotesForChat, getBrainstormingChat, refetchMetaSummaries]);
 
-  // Handle sending messages
+  // Handler for sending messages
   const handleSendMessage = useCallback(async (message: string) => {
     try {
       await addMessage(message);
@@ -85,7 +111,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [addMessage]);
 
-  // Optimized note attachment handler
+  // Handler for attaching notes
   const handleAttachNotes = useCallback(async (selectedNoteIds: string[]) => {
     if (!selectedNoteIds.length) return;
     
@@ -153,7 +179,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [chatId, addNotesToChat, fetchNotesForChat, addSystemMessage, addAssistantMessage, messages]);
   
-  // Optimized meta summary attachment handler - similar improvements
+  // Handler for attaching meta summaries
   const handleAttachMetaSummaries = useCallback(async (selectedMetaSummaryIds: string[]) => {
     if (!selectedMetaSummaryIds.length) return;
     
@@ -169,8 +195,8 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
       }
       
       // Refresh the meta-summaries list
-      const updatedMetaSummaries = await refetchMetaSummaries();
-      const newMetaSummaries = updatedMetaSummaries.data || [];
+      const result = await refetchMetaSummaries();
+      const newMetaSummaries = result.data || [];
       
       // Add system messages with meta-summary content
       const contextMessage = `New meta-summaries attached to the conversation: ${newMetaSummaries
@@ -229,7 +255,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     try {
       console.log(`Starting to detach note ${noteId} from chat ${chatId}`);
       
-      // Fixed: Now passing an object with chatId and noteId
+      // Pass parameters as an object with chatId and noteId
       await removeNoteFromChat({ chatId, noteId });
       
       // Update the attached notes list
@@ -258,6 +284,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   // Handler for detaching meta summaries
   const handleDetachMetaSummary = useCallback(async (metaSummaryId: string) => {
     try {
+      // Pass parameters as an object with chatId and metaSummaryId
       await removeMetaSummaryFromChat({
         chatId, 
         metaSummaryId
@@ -287,7 +314,10 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   }, [chatId, removeMetaSummaryFromChat, refetchMetaSummaries, attachedMetaSummaries, addSystemMessage]);
 
   return (
-    <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`} style={{ height: '100vh' }}>
+    <div 
+      className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`} 
+      style={{ height: '100vh' }}
+    >
       {/* Chat header */}
       <ChatHeader 
         chatId={chatId}

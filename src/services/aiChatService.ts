@@ -51,10 +51,22 @@ export const aiChatService = {
       );
       
       // Filter visible messages for the API request, but ensure note content is included
-      const contextMessages = messages.map(msg => ({
-        role: msg.role,
-        content: msg.content
-      }));
+      const contextMessages = messages.map(msg => {
+        // For system messages with note content, make sure they're included even if marked hidden
+        const isNoteOrMetaSummaryMsg = msg.role === 'system' && 
+                                      msg.content && 
+                                      (msg.content.includes('Note "') || 
+                                       msg.content.includes('Meta-summary "'));
+                                       
+        // Only include the message if it's not hidden or if it's a note/meta-summary content message
+        if (!msg.isHidden || isNoteOrMetaSummaryMsg) {
+          return {
+            role: msg.role,
+            content: msg.content
+          };
+        }
+        return null;
+      }).filter(Boolean); // Remove any null values
       
       console.log('Invoking chat-completion edge function');
       const startTime = Date.now();
