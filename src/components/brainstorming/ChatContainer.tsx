@@ -31,7 +31,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
   const [chatTitle, setChatTitle] = useState<string>('');
-  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false); // Added this state for loading attachments
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
   
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);

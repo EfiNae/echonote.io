@@ -3,7 +3,7 @@ import { aiChatService } from '@/services/aiChatService';
 import { ChatMessage } from './types';
 
 export const useAIResponse = () => {
-  // Optimized AI response function
+  // Enhanced AI response function with better context handling
   const getAIResponse = async (
     message: string, 
     previousMessages: ChatMessage[]
@@ -16,14 +16,16 @@ export const useAIResponse = () => {
       const noteSystemMessages = previousMessages.filter(msg => 
         msg.role === 'system' && 
         msg.content && 
-        msg.content.includes('New notes attached to the conversation:')
+        (msg.content.includes('New notes attached to the conversation:') || 
+         msg.content.includes('Note "'))
       );
       
-      // Extract meta summary IDs from system messages
+      // Extract meta summary system messages
       const metaSummarySystemMessages = previousMessages.filter(msg => 
         msg.role === 'system' && 
         msg.content && 
-        msg.content.includes('New meta-summaries attached to the conversation:')
+        (msg.content.includes('New meta-summaries attached to the conversation:') || 
+         msg.content.includes('Meta-summary "'))
       );
       
       // Check if this is the first message in the chat
@@ -31,13 +33,38 @@ export const useAIResponse = () => {
         msg.role === 'user' || msg.role === 'assistant'
       ).length === 0;
       
-      // Format previous messages for the AI, ensuring we include all context messages
+      // Check for note content messages - these are crucial for context
+      const noteContentMessages = previousMessages.filter(msg => 
+        msg.role === 'system' && 
+        msg.content && 
+        msg.content.includes('Note "')
+      );
+      
+      console.log(`Found ${noteContentMessages.length} note content messages`);
+      console.log(`Found ${metaSummarySystemMessages.length} meta-summary messages`);
+      
+      // Format previous messages for the AI, ensuring we include all note content
+      // IMPORTANT: We must include note content messages even if they're marked "hidden"
       const messageHistory = previousMessages
-        .filter(msg => !msg.isHidden) // Filter out hidden messages
-        .map(msg => ({
-          role: msg.role as 'user' | 'assistant' | 'system',
-          content: msg.content
-        }));
+        .map(msg => {
+          // For system messages with note content, make sure they're not filtered out
+          const isNoteContentMsg = msg.role === 'system' && 
+                                   msg.content && 
+                                   (msg.content.includes('Note "') || 
+                                    msg.content.includes('Meta-summary "'));
+          
+          // If it's a note content message, force include regardless of hidden status
+          const shouldInclude = !msg.isHidden || isNoteContentMsg;
+          
+          if (shouldInclude) {
+            return {
+              role: msg.role as 'user' | 'assistant' | 'system',
+              content: msg.content
+            };
+          }
+          return null;
+        })
+        .filter(Boolean); // Remove nulls
       
       // Add the new user message to the history
       const allMessages = [
@@ -47,9 +74,15 @@ export const useAIResponse = () => {
       
       console.log(`Sending ${allMessages.length} messages to AI service`);
       
+      // Log a preview of note content messages to verify they're included
+      const noteContentPreview = noteContentMessages.map(msg => 
+        msg.content.substring(0, 40) + '...'
+      );
+      console.log("Note content preview:", noteContentPreview);
+      
       // Use the aiChatService to get a response with context about attached notes
       const response = await aiChatService.getChatCompletion(allMessages, {
-        contextAlreadySent: noteSystemMessages.length > 0 || metaSummarySystemMessages.length > 0,
+        contextAlreadySent: false, // We're explicitly including all context each time
         isFirstMessage,
         enableWebSearch: false
       });
