@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
@@ -84,7 +85,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const setupSubscription = useCallback((id: string) => {
     // If we already have a subscription for this chat ID, don't create another one
     if (subscriptionRef.current) {
-      console.log(`[useChatMessages] Already have an active subscription for ${id}, skipping setup`);
+      console.log(`[useChatMessages] Already have an active subscription for chat ID, skipping setup`);
       return;
     }
     
@@ -148,10 +149,13 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
       return;
     }
 
-    console.log(`[useChatMessages] useEffect for chatId: ${chatId}, current: ${currentChatIdRef.current}`);
-    
     // Check if this is a new chat ID
     const isNewChat = chatId !== currentChatIdRef.current;
+    
+    // Log diagnostic info
+    console.log(`[useChatMessages] useEffect for chatId: ${chatId}, current: ${currentChatIdRef.current}, isNewChat: ${isNewChat}, initialLoadCompleted: ${initialLoadCompleted.current}`);
+    
+    // Update current chat ID reference
     currentChatIdRef.current = chatId;
     
     // If chat ID changed, clean up previous subscription

@@ -1,3 +1,4 @@
+
 import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
@@ -42,6 +43,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
   
   // Track if data has been loaded to prevent continuous reloads
   const initialLoadCompletedRef = useRef(false);
+  const currentChatIdRef = useRef<string | null>(null);
   
   // Use the meta summaries hook with the current chat ID
   const { 
@@ -72,16 +74,20 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
 
   // Effect to load chat data when the component mounts or chatId changes
   useEffect(() => {
-    console.log(`[ChatContainer] Loading chat data effect for chatId: ${chatId}`);
-    
     // Skip if no chatId
     if (!chatId) return;
     
-    // Guard against loading the same chat multiple times
-    if (initialLoadCompletedRef.current && chatId) {
+    // Check if chatId changed
+    const isSameChatId = currentChatIdRef.current === chatId;
+    
+    // Skip if we've already loaded this chat and the ID hasn't changed
+    if (initialLoadCompletedRef.current && isSameChatId) {
       console.log(`[ChatContainer] Initial load already completed for chat ${chatId}, skipping`);
       return;
     }
+    
+    console.log(`[ChatContainer] Loading chat data effect for chatId: ${chatId}, previous: ${currentChatIdRef.current}`);
+    currentChatIdRef.current = chatId;
     
     const loadChatData = async () => {
       try {
@@ -115,13 +121,14 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     
     loadChatData();
     
-    // Reset the initialLoadCompleted flag when chatId changes
+    // Reset the initialLoadCompleted flag when component unmounts
     return () => {
-      initialLoadCompletedRef.current = false;
+      // Don't reset on unmount - only reset when chatId changes
+      // which we handle at the start of the effect
     };
   }, [chatId, getBrainstormingChat, fetchNotes]);
 
-  // Handler for sending messages
+  // Handler for sending messages - memoized
   const handleSendMessage = useCallback(async (message: string) => {
     try {
       await addMessage(message);
@@ -135,7 +142,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [addMessage]);
 
-  // Handler for attaching notes - use chatId from props directly to avoid stale closure
+  // Handler for attaching notes - memoized with chatId dependency
   const handleAttachNotes = useCallback(async (selectedNoteIds: string[]) => {
     if (!selectedNoteIds.length) return;
     
@@ -203,7 +210,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [chatId, addNotesToChat, fetchNotes, addSystemMessage, addAssistantMessage, messages]);
   
-  // Handler for attaching meta summaries
+  // Handler for attaching meta summaries - memoized
   const handleAttachMetaSummaries = useCallback(async (selectedMetaSummaryIds: string[]) => {
     if (!selectedMetaSummaryIds.length) return;
     
@@ -274,7 +281,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [chatId, attachMetaSummaryToChat, refetchMetaSummaries, addSystemMessage, addAssistantMessage, messages]);
   
-  // Handler for detaching notes
+  // Handler for detaching notes - memoized
   const handleDetachNote = useCallback(async (noteId: string) => {
     try {
       console.log(`Starting to detach note ${noteId} from chat ${chatId}`);
@@ -305,7 +312,7 @@ const ChatContainer: React.FC<ChatContainerProps> = ({ chatId }) => {
     }
   }, [chatId, removeNoteFromChat, attachedNotes, addSystemMessage]);
   
-  // Handler for detaching meta summaries
+  // Handler for detaching meta summaries - memoized
   const handleDetachMetaSummary = useCallback(async (metaSummaryId: string) => {
     try {
       // Pass parameters as an object with chatId and metaSummaryId
