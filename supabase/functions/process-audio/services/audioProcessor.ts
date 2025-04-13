@@ -7,13 +7,33 @@
  * @returns A Uint8Array containing the binary data
  */
 export function base64ToUint8Array(base64: string): Uint8Array {
-  const binaryString = atob(base64);
-  const len = binaryString.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
+  try {
+    // Make sure the base64 string is valid
+    // Remove any potential URL data prefix (e.g., "data:audio/webm;base64,")
+    const cleanBase64 = base64.includes(',') ? base64.split(',')[1] : base64;
+    
+    // Ensure base64 string has valid padding
+    let paddedBase64 = cleanBase64;
+    while (paddedBase64.length % 4 !== 0) {
+      paddedBase64 += '=';
+    }
+    
+    // Convert to binary
+    const binaryString = atob(paddedBase64);
+    const len = binaryString.length;
+    const bytes = new Uint8Array(len);
+    
+    for (let i = 0; i < len; i++) {
+      bytes[i] = binaryString.charCodeAt(i);
+    }
+    
+    return bytes;
+  } catch (error) {
+    console.error('Base64 decoding error:', error);
+    console.error('Base64 string sample (first 100 chars):', base64.substring(0, 100) + '...');
+    console.error('Base64 string length:', base64.length);
+    throw new Error(`Failed to decode base64: ${error.message}`);
   }
-  return bytes;
 }
 
 /**
@@ -24,6 +44,32 @@ export function base64ToUint8Array(base64: string): Uint8Array {
  */
 export function createAudioBlob(audioData: Uint8Array, mimeType: string = "audio/webm"): Blob {
   return new Blob([audioData], { type: mimeType });
+}
+
+/**
+ * Validates that a string is valid base64
+ * @param str The string to validate
+ * @returns Whether the string is valid base64
+ */
+export function isValidBase64(str: string): boolean {
+  try {
+    // If it's a data URL, extract the base64 part
+    const base64Data = str.includes(',') ? str.split(',')[1] : str;
+    
+    // Check if the string matches the base64 pattern
+    if (!/^[A-Za-z0-9+/=]+$/.test(base64Data)) {
+      return false;
+    }
+    
+    // Try to decode a small sample
+    const sampleSize = Math.min(1000, base64Data.length);
+    const sample = base64Data.substring(0, sampleSize);
+    atob(sample);
+    
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 /**

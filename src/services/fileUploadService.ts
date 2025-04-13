@@ -70,9 +70,20 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     } 
-    // For larger files (8MB to 60MB), use the chunk-based processing approach
-    else if (fileSizeInMB <= 60) { // CHANGE 3: Increased from 40MB to 60MB
+    // For larger files (8MB to 75MB), use the chunk-based processing approach
+    else if (fileSizeInMB <= 75) { // Using 75MB as the maximum allowed size
       console.log('File is too large for direct processing, using chunked approach');
+      
+      // Validate base64 data before sending
+      try {
+        // Test a small part of the base64 string to ensure it's valid
+        const sampleSize = 1000;
+        const sample = audioBase64.substring(0, Math.min(sampleSize, audioBase64.length));
+        atob(sample);
+      } catch (e) {
+        console.error('Invalid base64 data detected before sending:', e);
+        throw new Error('The audio file could not be properly encoded. Please try a different file or format.');
+      }
       
       // Call the process-audio function designed for larger files
       const { data, error } = await supabase.functions.invoke('process-audio', {
@@ -96,9 +107,9 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     }
-    // For files larger than 60MB, reject the upload
+    // For files larger than 75MB, reject the upload
     else {
-      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 60MB.`); // CHANGE 3: Increased from 40MB to 60MB
+      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 75MB.`);
     }
   } catch (error) {
     console.error('Error transcribing audio:', error);

@@ -17,17 +17,18 @@ export function extractRepresentativeSample(transcription: string, maxLength = 2
   }
   
   // For very long transcriptions, take more strategic samples
-  // with overlap to ensure no content is lost at section boundaries
-  const numSections = 10; // Increased from 8 to 10 sections for better coverage
+  // with better distributed sampling to capture more content
+  const numSections = 12; // Increased from 10 to 12 sections for even better coverage
   const sectionLength = Math.floor(maxLength / numSections);
-  const overlap = Math.floor(sectionLength * 0.15); // 15% overlap between sections
+  const overlap = Math.floor(sectionLength * 0.2); // 20% overlap between sections
   
   let sample = '';
   
   // Calculate positions for our samples throughout the recording
   for (let i = 0; i < numSections; i++) {
     // Calculate position with more even distribution and overlap
-    const position = Math.floor((transcription.length - sectionLength) * (i / (numSections - 1)));
+    const segmentSize = (transcription.length - sectionLength) / (numSections - 1);
+    const position = Math.floor(i * segmentSize);
     
     // Extract this section
     const section = transcription.substring(
@@ -44,11 +45,13 @@ export function extractRepresentativeSample(transcription: string, maxLength = 2
       }
     }
     
-    // Add a section marker and the extract
-    sample += `\n\n[SECTION ${i+1}]\n${section.substring(startPos)}`;
+    // Add a section marker and the extract, ensure we're not cutting in the middle of a word
+    const sectionText = section.substring(startPos);
+    sample += `\n\n[SECTION ${i+1}]\n${sectionText}`;
   }
   
   console.log(`Original transcription: ${transcription.length} chars, sample: ${sample.length} chars (${Math.round(sample.length/transcription.length*100)}%)`);
+  console.log(`Sample distribution: ${numSections} sections with ${sectionLength} chars each and ${overlap} chars overlap`);
   
   return sample;
 }

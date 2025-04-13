@@ -14,16 +14,28 @@ const MAX_RETRIES = 3;
  * @returns Array of base64 string chunks
  */
 export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 4 * 1024 * 1024): string[] {
+  // Clean the base64 data if it has a data URL prefix
+  const cleanBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
+  
   // Base64 uses about 4 characters to represent 3 bytes
   // So we need to adjust the chunk size accordingly
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
+  // Add a small overlap between chunks to avoid cutting words
+  const overlap = 100; // Characters of overlap
+  
   const chunks = [];
-  for (let i = 0; i < base64Data.length; i += charactersPerChunk) {
-    chunks.push(base64Data.slice(i, i + charactersPerChunk));
+  let position = 0;
+  
+  while (position < cleanBase64.length) {
+    const endPosition = Math.min(position + charactersPerChunk, cleanBase64.length);
+    chunks.push(cleanBase64.slice(position, endPosition));
+    
+    // Move position forward, accounting for overlap
+    position = endPosition - (position > 0 ? overlap : 0);
   }
   
-  console.log(`Split base64 data (${base64Data.length} chars) into ${chunks.length} chunks of ~${charactersPerChunk} chars each`);
+  console.log(`Split base64 data (${cleanBase64.length} chars) into ${chunks.length} chunks of ~${charactersPerChunk} chars each`);
   return chunks;
 }
 
@@ -49,11 +61,17 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
   for (let i = 0; i < chunks.length; i++) {
     console.log(`Processing chunk ${i+1}/${chunks.length}`);
     try {
+      // Add some progress tracking
+      const startTime = performance.now();
+      
       const { text: chunkTranscription, language } = await transcribeWithWhisper(chunks[i], fileType);
       
+      const processingTime = performance.now() - startTime;
+      
       // Log chunk details
-      console.log(`Chunk ${i+1} transcription completed: ${chunkTranscription.length} chars`);
+      console.log(`Chunk ${i+1} transcription completed in ${processingTime.toFixed(0)}ms: ${chunkTranscription.length} chars`);
       console.log(`Chunk ${i+1} language: ${language}`);
+      console.log(`Chunk ${i+1} sample: "${chunkTranscription.substring(0, 50)}..."`);
       
       fullTranscription += chunkTranscription + ' ';
       chunkStats.successful++;

@@ -7,6 +7,7 @@ import { transcribeWithWhisper } from "../whisperService.ts";
 import { createSummaryWithTitle } from "../summaryService.ts";
 import { extractRepresentativeSample, validateChunkCoverage } from "./sampleExtractor.ts";
 import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
+import { isValidBase64 } from "./audioProcessor.ts";
 
 // Maximum total payload size (75MB)
 const MAX_TOTAL_SIZE = 75 * 1024 * 1024; // Increased from 60MB to 75MB
@@ -30,6 +31,12 @@ export async function handleAudioProcessing(requestData: any) {
   if (!audioData) {
     console.error("Error: Missing audio data in request");
     throw new Error('Missing audio data');
+  }
+
+  // Validate that the audioData is actual base64 data
+  if (!isValidBase64(audioData)) {
+    console.error("Error: Invalid base64 data provided");
+    throw new Error('Invalid base64 data format. The data appears to be corrupted or improperly encoded.');
   }
 
   // Check total audio data size
