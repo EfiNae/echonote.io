@@ -38,17 +38,6 @@ export const handleFileTranscription = async (
       base64Length: audioBase64.length
     });
 
-    // Validate base64 string - client-side validation to catch issues early
-    try {
-      const sampleSize = Math.min(1000, audioBase64.length);
-      const sample = audioBase64.substring(0, sampleSize);
-      atob(sample);
-      console.log("Base64 validation passed on client side");
-    } catch (e) {
-      console.error("Invalid base64 data detected before sending:", e);
-      throw new Error('The audio file could not be properly encoded. Please try a different file or format.');
-    }
-
     // Check file size before processing
     const fileSizeInMB = (audioBase64.length * 0.75) / (1024 * 1024);
     console.log(`Estimated file size: ${fileSizeInMB.toFixed(2)}MB`);
@@ -81,89 +70,35 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     } 
-    // For larger files (8MB to 80MB), use the chunk-based processing approach
-    else if (fileSizeInMB <= 80) { // Using 80MB as the maximum allowed size
+    // For larger files (8MB to 60MB), use the chunk-based processing approach
+    else if (fileSizeInMB <= 60) { // CHANGE 3: Increased from 40MB to 60MB
       console.log('File is too large for direct processing, using chunked approach');
       
-      // Call the process-audio function designed for larger files with retry logic
-      let attempts = 0;
-      const maxAttempts = 2;
-      
-      while (attempts < maxAttempts) {
-        try {
-          console.log(`Attempt ${attempts + 1}/${maxAttempts} to process audio`);
-          
-          // Add a timestamp to help correlate client requests with server logs
-          const requestTimestamp = new Date().toISOString();
-          console.log(`Request timestamp: ${requestTimestamp}`);
-          
-          const { data, error } = await supabase.functions.invoke('process-audio', {
-            body: {
-              audioData: audioBase64,
-              fileType: 'audio/mpeg',
-              originalMimeType: audioFile.type,
-              userContext: profile?.user_context || '',
-              fileSize: audioFile.size,
-              clientTimestamp: requestTimestamp
-            }
-          });
-          
-          if (error) {
-            console.error(`Error from process-audio function (attempt ${attempts + 1}):`, error);
-            
-            // Log more details about the error if available
-            if (error.message && error.message.includes('JSON')) {
-              console.error("Possible JSON parsing error in edge function response");
-            }
-            
-            throw error;
-          }
-
-          if (!data) {
-            throw new Error('No data received from transcription service');
-          }
-
-          return processTranscriptionResult(data);
-        } catch (error: any) {
-          console.error(`Error in attempt ${attempts + 1}:`, error);
-          
-          // Log additional details about the error
-          if (error.response) {
-            try {
-              const errorBody = await error.response.text();
-              console.error("Error response body:", errorBody);
-            } catch (e) {
-              console.error("Could not read error response body");
-            }
-          }
-          
-          attempts++;
-          
-          if (attempts < maxAttempts) {
-            const backoffMs = 3000; // 3 second delay between retries
-            console.log(`Retrying in ${backoffMs}ms...`);
-            await new Promise(resolve => setTimeout(resolve, backoffMs));
-          } else {
-            // Enhanced error message based on error type
-            if (error.message?.includes('too large') || error.message?.includes('payload_too_large')) {
-              throw new Error(`The file is too large for our processing service. Please use a smaller file (under 60MB).`);
-            } else if (error.message?.includes('timeout') || error.message?.includes('processing_timeout')) {
-              throw new Error('The processing took too long and timed out. Please try with a smaller or shorter audio file.');
-            } else if (error.message?.includes('memory') || error.message?.includes('insufficient_memory')) {
-              throw new Error('The server ran out of memory while processing this file. Please try a smaller file or compress your audio.');
-            } else {
-              throw error; // Re-throw the last error if all attempts failed
-            }
-          }
+      // Call the process-audio function designed for larger files
+      const { data, error } = await supabase.functions.invoke('process-audio', {
+        body: {
+          audioData: audioBase64,
+          fileType: 'audio/mpeg',
+          originalMimeType: audioFile.type,
+          userContext: profile?.user_context || '',
+          fileSize: audioFile.size
         }
-      }
+      });
       
-      // This should never be reached due to the throw in the loop above
-      throw new Error('Failed to process audio after multiple attempts');
+      if (error) {
+        console.error('Error from process-audio function:', error);
+        throw error;
+      }
+
+      if (!data) {
+        throw new Error('No data received from transcription service');
+      }
+
+      return processTranscriptionResult(data);
     }
-    // For files larger than 80MB, reject the upload
+    // For files larger than 60MB, reject the upload
     else {
-      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 80MB.`);
+      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 60MB.`); // CHANGE 3: Increased from 40MB to 60MB
     }
   } catch (error) {
     console.error('Error transcribing audio:', error);
@@ -176,19 +111,6 @@ const processTranscriptionResult = (data: any) => {
   if (!data.transcription) {
     console.error('No transcription received from service:', data);
     throw new Error('Failed to transcribe audio. The service returned an empty transcription.');
-  }
-
-  // Log processing details for diagnostics
-  if (data.processingDetails) {
-    console.log('Transcription processing details:', {
-      transcriptionLength: data.processingDetails.transcriptionLength,
-      summaryLength: data.processingDetails.summaryLength,
-      chunksProcessed: data.processingDetails.chunksProcessed,
-      chunksTotal: data.processingDetails.chunksTotal,
-      coverage: data.processingDetails.chunksTotal 
-        ? `${(data.processingDetails.chunksProcessed / data.processingDetails.chunksTotal * 100).toFixed(1)}%`
-        : 'N/A'
-    });
   }
 
   return {
