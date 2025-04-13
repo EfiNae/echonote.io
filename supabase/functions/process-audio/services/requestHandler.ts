@@ -5,12 +5,12 @@
 import { splitBase64IntoChunks, processAllChunks } from "./chunkProcessor.ts";
 import { transcribeWithWhisper } from "../whisperService.ts";
 import { createSummaryWithTitle } from "../summaryService.ts";
-import { extractRepresentativeSample, validateChunkCoverage } from "./sampleExtractor.ts";
+import { extractRepresentativeSample, validateChunkCoverage, createChunkDiagnostics } from "./sampleExtractor.ts";
 import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
-import { isValidBase64 } from "./audioProcessor.ts";
+import { isValidBase64, sanitizeBase64 } from "./audioProcessor.ts";
 
-// Maximum total payload size (75MB)
-const MAX_TOTAL_SIZE = 75 * 1024 * 1024; // Increased from 60MB to 75MB
+// Maximum total payload size (80MB)
+const MAX_TOTAL_SIZE = 80 * 1024 * 1024; // Increased from 75MB to 80MB
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -33,14 +33,24 @@ export async function handleAudioProcessing(requestData: any) {
     throw new Error('Missing audio data');
   }
 
+  // Try to sanitize the base64 data first
+  let processedAudioData = audioData;
+  
+  try {
+    processedAudioData = sanitizeBase64(audioData);
+    console.log("Sanitized base64 data");
+  } catch (sanitizeError) {
+    console.warn("Warning: Failed to sanitize base64 data, using original:", sanitizeError);
+  }
+
   // Validate that the audioData is actual base64 data
-  if (!isValidBase64(audioData)) {
+  if (!isValidBase64(processedAudioData)) {
     console.error("Error: Invalid base64 data provided");
     throw new Error('Invalid base64 data format. The data appears to be corrupted or improperly encoded.');
   }
 
   // Check total audio data size
-  const estimatedDataSize = audioData.length * 0.75;
+  const estimatedDataSize = processedAudioData.length * 0.75;
   if (estimatedDataSize > MAX_TOTAL_SIZE) {
     console.error(`Audio data too large: ${(estimatedDataSize / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
     throw new Error(`Audio data too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`);
@@ -50,17 +60,31 @@ export async function handleAudioProcessing(requestData: any) {
   console.log("Processing audio file:", {
     fileType: fileType || "unknown",
     originalType: originalMimeType || "unknown",
-    dataLength: audioData.length,
-    estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
+    dataLength: processedAudioData.length,
+    estimatedSizeMB: (processedAudioData.length * 0.75 / 1024 / 1024).toFixed(2),
     hasUserContext: !!userContext
   });
+
+  const processingMetrics = {
+    timings: {} as Record<string, number>,
+    chunkStats: {
+      total: 0,
+      successful: 0,
+      failed: 0,
+      failedIndexes: [] as number[]
+    },
+    errors: [] as string[]
+  };
 
   try {
     console.time("chunk_splitting");
     // Split into manageable chunks
-    const chunks = splitBase64IntoChunks(audioData);
+    const chunks = splitBase64IntoChunks(processedAudioData);
     console.timeEnd("chunk_splitting");
+    processingMetrics.timings.chunkSplitting = performance.now();
+    
     console.log(`Generated ${chunks.length} chunks for processing`);
+    processingMetrics.chunkStats.total = chunks.length;
     
     if (chunks.length === 0) {
       throw new Error("Failed to generate any audio chunks");
@@ -69,8 +93,38 @@ export async function handleAudioProcessing(requestData: any) {
     // Process the first chunk to get a sample transcription
     console.log(`Processing sample chunk (${chunks[0].length} chars)`);
     console.time("sample_transcription");
-    const { text: sampleTranscription, language } = await transcribeWithWhisper(chunks[0], fileType);
+    
+    // Add retries for the sample chunk processing
+    let sampleTranscription, language;
+    let sampleAttempts = 0;
+    const maxSampleAttempts = 3;
+    let sampleError;
+    
+    while (sampleAttempts < maxSampleAttempts) {
+      try {
+        const result = await transcribeWithWhisper(chunks[0], fileType);
+        sampleTranscription = result.text;
+        language = result.language;
+        break;
+      } catch (error) {
+        sampleError = error;
+        console.error(`Sample transcription attempt ${sampleAttempts + 1} failed:`, error);
+        sampleAttempts++;
+        
+        if (sampleAttempts < maxSampleAttempts) {
+          const backoffMs = Math.pow(2, sampleAttempts) * 1000;
+          console.log(`Retrying sample in ${backoffMs}ms...`);
+          await new Promise(resolve => setTimeout(resolve, backoffMs));
+        }
+      }
+    }
+    
+    if (!sampleTranscription) {
+      throw sampleError || new Error("Failed to transcribe sample chunk after multiple attempts");
+    }
+    
     console.timeEnd("sample_transcription");
+    processingMetrics.timings.sampleTranscription = performance.now();
     
     console.log("Sample transcription completed", { 
       sampleLength: sampleTranscription.length,
@@ -82,12 +136,28 @@ export async function handleAudioProcessing(requestData: any) {
     console.time("title_generation");
     const { title } = await createSummaryWithTitle(sampleTranscription, language);
     console.timeEnd("title_generation");
+    processingMetrics.timings.titleGeneration = performance.now();
     console.log(`Generated title: "${title}"`);
     
     // Now process all chunks and combine transcriptions
     console.time("full_transcription");
-    const { fullTranscription, language: detectedLanguage, chunkStats } = await processAllChunks(chunks, fileType);
+    const { fullTranscription, language: detectedLanguage, chunkStats, failedChunks } = await processAllChunks(chunks, fileType);
     console.timeEnd("full_transcription");
+    processingMetrics.timings.fullTranscription = performance.now();
+    
+    // Update metrics with chunk processing stats
+    processingMetrics.chunkStats.successful = chunkStats.successful;
+    processingMetrics.chunkStats.failed = chunkStats.failed;
+    if (failedChunks && failedChunks.length > 0) {
+      processingMetrics.chunkStats.failedIndexes = failedChunks.map(f => f.index);
+      processingMetrics.errors = failedChunks.map(f => `Chunk ${f.index}: ${f.error}`);
+    }
+    
+    // Generate chunk diagnostics
+    const chunkDiagnostics = createChunkDiagnostics(
+      fullTranscription.split('\n\n[CHUNK'),
+      failedChunks
+    );
     
     console.log("All chunks processed", {
       totalLength: fullTranscription.length,
@@ -103,6 +173,7 @@ export async function handleAudioProcessing(requestData: any) {
       ? extractRepresentativeSample(fullTranscription)
       : fullTranscription;
     console.timeEnd("sample_extraction");
+    processingMetrics.timings.sampleExtraction = performance.now();
     
     console.log(`Using ${transcriptionForSummary.length} chars for summary generation (${Math.round(transcriptionForSummary.length/fullTranscription.length*100)}% of full transcription)`);
     
@@ -113,6 +184,7 @@ export async function handleAudioProcessing(requestData: any) {
       const result = await createSummaryWithTitle(transcriptionForSummary, language);
       summary = result.summary;
       console.timeEnd("summary_generation");
+      processingMetrics.timings.summaryGeneration = performance.now();
       
       console.log("Summary completed successfully", { 
         summaryLength: summary.length,
@@ -120,10 +192,31 @@ export async function handleAudioProcessing(requestData: any) {
       });
     } catch (summaryError) {
       console.error("Error in summary generation:", summaryError);
-      summary = `[Summary could not be completed. Reason: ${summaryError.message}]
+      processingMetrics.errors.push(`Summary generation: ${summaryError.message}`);
+      
+      // Try with a smaller sample if the full summary generation failed
+      if (transcriptionForSummary.length > 10000) {
+        try {
+          console.log("Retrying summary with a smaller sample");
+          const smallerSample = transcriptionForSummary.substring(0, 10000) + 
+            "\n\n[...]\n\n" + 
+            transcriptionForSummary.substring(transcriptionForSummary.length - 5000);
+          
+          const result = await createSummaryWithTitle(smallerSample, language);
+          summary = result.summary + "\n\n[Note: This summary is based on a partial transcription due to processing limitations.]";
+        } catch (retryError) {
+          console.error("Error in retry summary generation:", retryError);
+          summary = `[Summary could not be completed. Reason: ${summaryError.message}]
 
 **Partial Transcription:**
 ${fullTranscription.substring(0, 800)}...`;
+        }
+      } else {
+        summary = `[Summary could not be completed. Reason: ${summaryError.message}]
+
+**Partial Transcription:**
+${fullTranscription.substring(0, 800)}...`;
+      }
       console.log("Using fallback summary");
     }
 
@@ -157,10 +250,22 @@ ${fullTranscription.substring(0, 800)}...`;
     });
     
     console.timeEnd("total_processing_time");
+    processingMetrics.timings.total = performance.now();
     console.log("=== AUDIO PROCESSING COMPLETED ===");
 
+    // Check for incomplete transcription and add a note if needed
+    let transcriptionNote = "";
+    if (chunkStats.failed > 0 || chunkStats.successful < chunkStats.total) {
+      const coveragePercent = ((chunkStats.successful / chunkStats.total) * 100).toFixed(1);
+      transcriptionNote = `[Note: This transcription may be incomplete. Approximately ${coveragePercent}% of the audio was successfully processed.]`;
+      
+      if (transcriptionNote && !summary.includes("[Note: This")) {
+        summary = summary + "\n\n" + transcriptionNote;
+      }
+    }
+
     return {
-      transcription: fullTranscription,
+      transcription: transcriptionNote ? transcriptionNote + "\n\n" + fullTranscription : fullTranscription,
       summary,
       title,
       language: finalLanguage,
@@ -172,16 +277,24 @@ ${fullTranscription.substring(0, 800)}...`;
         chunksProcessed: chunkStats.successful,
         chunksFailed: chunkStats.failed,
         chunksTotal: chunkStats.total,
-        processingTime: {
-          unit: "ms",
-          description: "Processing time in milliseconds (from performance.now())"
-        }
+        processingMetrics,
+        chunkDiagnostics
       }
     };
   } catch (error) {
     console.error("Unhandled error in audio processing:", error);
     console.timeEnd("total_processing_time");
     console.log("=== AUDIO PROCESSING FAILED ===");
+    
+    // Enhanced error response with diagnostics
+    const errorDetails = {
+      message: error.message,
+      stack: error.stack,
+      metrics: processingMetrics,
+      time: new Date().toISOString()
+    };
+    
+    console.error("Extended error diagnostics:", JSON.stringify(errorDetails, null, 2));
     throw error;
   }
 }
@@ -197,7 +310,8 @@ export function validateRequestSize(contentLength: string | null) {
     return new Response(
       JSON.stringify({ 
         error: `Payload too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`,
-        code: 'payload_too_large'
+        code: 'payload_too_large',
+        timestamp: new Date().toISOString()
       }),
       { 
         status: 413, 

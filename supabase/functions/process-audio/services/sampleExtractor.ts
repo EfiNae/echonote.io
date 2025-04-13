@@ -18,9 +18,9 @@ export function extractRepresentativeSample(transcription: string, maxLength = 2
   
   // For very long transcriptions, take more strategic samples
   // with better distributed sampling to capture more content
-  const numSections = 12; // Increased from 10 to 12 sections for even better coverage
+  const numSections = 18; // Increased from 12 to 18 sections for better coverage
   const sectionLength = Math.floor(maxLength / numSections);
-  const overlap = Math.floor(sectionLength * 0.2); // 20% overlap between sections
+  const overlap = Math.floor(sectionLength * 0.35); // Increased from 20% to 35% overlap
   
   let sample = '';
   
@@ -39,9 +39,17 @@ export function extractRepresentativeSample(transcription: string, maxLength = 2
     // Find a good starting point (beginning of a sentence when possible)
     let startPos = 0;
     if (i > 0) {
+      // Look for a sentence boundary
       const firstPeriod = section.indexOf('. ');
-      if (firstPeriod !== -1 && firstPeriod < 100) {
+      if (firstPeriod !== -1 && firstPeriod < 150) { // Increased from 100 to 150
         startPos = firstPeriod + 2;
+      } else {
+        // If no sentence boundary, try to find a word boundary
+        const words = section.split(' ');
+        if (words.length > 3) { // Skip a few words to avoid fragmentation
+          startPos = section.indexOf(' ') + 1;
+          startPos = section.indexOf(' ', startPos) + 1;
+        }
       }
     }
     
@@ -68,5 +76,38 @@ export function validateChunkCoverage(chunks: string[], totalChunks: number): bo
   
   console.log(`Chunk coverage: ${processed}/${totalChunks} chunks (${coverage.toFixed(1)}%)`);
   
+  // For low coverage, provide a more detailed warning
+  if (coverage < 90) {
+    console.warn(`WARNING: Low chunk coverage (${coverage.toFixed(1)}%)! This may result in incomplete transcription.`);
+    console.warn(`Processed ${processed} chunks out of ${totalChunks} expected chunks.`);
+  }
+  
   return processed === totalChunks;
+}
+
+/**
+ * Creates a diagnostic report for chunk processing
+ * @param chunks The chunks that were processed
+ * @param failedChunks Information about chunks that failed
+ * @returns A diagnostic report string
+ */
+export function createChunkDiagnostics(chunks: string[], failedChunks: any[] = []): string {
+  const chunkLengths = chunks.map(c => c.length);
+  const avgChunkLength = chunkLengths.reduce((a, b) => a + b, 0) / chunks.length;
+  
+  const report = `
+Chunk Processing Diagnostics:
+----------------------------
+Total chunks processed: ${chunks.length}
+Failed chunks: ${failedChunks.length}
+Average chunk length: ${Math.round(avgChunkLength)} characters
+Smallest chunk: ${Math.min(...chunkLengths)} characters
+Largest chunk: ${Math.max(...chunkLengths)} characters
+${failedChunks.length > 0 ? `
+Failed chunk details:
+${failedChunks.map(f => `  - Chunk ${f.index}: ${f.error}`).join('\n')}` : ''}
+  `;
+  
+  console.log(report);
+  return report;
 }

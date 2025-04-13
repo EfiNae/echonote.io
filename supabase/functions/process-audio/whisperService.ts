@@ -32,18 +32,41 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     // Prepare the form data for the API request
     const formData = prepareWhisperFormData(blob);
     
-    // Call the Whisper API
-    const { text, language } = await callWhisperApi(formData);
-    console.log(`Received transcription from Whisper API: ${text.length} characters, language: ${language}`);
+    // Call the Whisper API with retry mechanism
+    let attempts = 0;
+    const maxAttempts = 3;
+    let lastError;
     
-    // Validate language detection with the text content
-    const firstFewChars = text.substring(0, 50);
-    const validatedLanguage = validateLanguageDetection(language, firstFewChars);
+    while (attempts < maxAttempts) {
+      try {
+        console.log(`Attempt ${attempts + 1}/${maxAttempts} to call Whisper API`);
+        const { text, language } = await callWhisperApi(formData);
+        console.log(`Received transcription from Whisper API: ${text.length} characters, language: ${language}`);
+        
+        // Validate language detection with the text content
+        const firstFewChars = text.substring(0, 50);
+        const validatedLanguage = validateLanguageDetection(language, firstFewChars);
+        
+        return {
+          text,
+          language: validatedLanguage
+        };
+      } catch (error) {
+        lastError = error;
+        console.error(`Whisper API attempt ${attempts + 1} failed:`, error);
+        attempts++;
+        
+        // Add exponential backoff between retries
+        if (attempts < maxAttempts) {
+          const backoffMs = Math.pow(2, attempts) * 1000;
+          console.log(`Retrying in ${backoffMs}ms...`);
+          await new Promise(resolve => setTimeout(resolve, backoffMs));
+        }
+      }
+    }
     
-    return {
-      text,
-      language: validatedLanguage
-    };
+    // If we've reached here, all attempts failed
+    throw lastError || new Error("All attempts to call Whisper API failed");
   } catch (error) {
     console.error("Error in whisperService:", error);
     throw new Error(`Error transcribing audio: ${error.message}`);

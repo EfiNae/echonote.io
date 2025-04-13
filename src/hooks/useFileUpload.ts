@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -10,7 +9,7 @@ import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
 // Maximum file size in MB
-const MAX_FILE_SIZE_MB = 75; // Increased from 60MB to 75MB
+const MAX_FILE_SIZE_MB = 80; // Increased from 75MB to 80MB
 
 export const useFileUpload = (
   profile: UserProfile | null,
@@ -55,7 +54,7 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size against MAX_FILE_SIZE_MB (75MB)
+      // Check file size against MAX_FILE_SIZE_MB (80MB)
       if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",
@@ -214,7 +213,7 @@ export const useFileUpload = (
       } catch (transcriptionError: any) {
         console.error('Error in transcription or note creation step:', transcriptionError);
         
-        // Log detailed error information
+        // Enhanced error logging
         console.error('Transcription error details:', {
           message: transcriptionError.message,
           stack: transcriptionError.stack,
@@ -225,7 +224,26 @@ export const useFileUpload = (
           processingTime: `${(performance.now() - startTime) / 1000}s`
         });
         
-        // Handle specific error cases more gracefully
+        // If this is our first error, try once more with exponential backoff
+        if (retryCount < 2) {
+          const newRetryCount = retryCount + 1;
+          setRetryCount(newRetryCount);
+          
+          toast({
+            title: `Retrying (${newRetryCount}/2)`,
+            description: "Processing encountered an issue. Retrying...",
+          });
+          
+          // Wait before retrying (exponential backoff)
+          const backoffMs = Math.pow(2, newRetryCount) * 1000;
+          console.log(`Retrying in ${backoffMs}ms...`);
+          await new Promise(resolve => setTimeout(resolve, backoffMs));
+          
+          handleUpload();
+          return;
+        }
+        
+        // Otherwise, handle specific error cases more gracefully
         if (transcriptionError.message?.includes('too large') || 
             transcriptionError.message?.includes('exceeds') ||
             transcriptionError.message?.includes('exceeded')) {
@@ -247,7 +265,7 @@ export const useFileUpload = (
         stack: error.stack,
         name: error.name,
         fileName: selectedFile?.name,
-        fileSize: selectedFile ? `${(selectedFile.size / 1024 / 1024).toFixed(2)}MB` : 'unknown',
+        fileSize: selectedFile ? `${(selectedFile.size / 1024 * 1024).toFixed(2)}MB` : 'unknown',
         fileType: selectedFile?.type,
         retryCount: retryCount,
         processingTimes: processingTimes
@@ -255,33 +273,11 @@ export const useFileUpload = (
       
       setErrorDetails(error.message || "An unknown error occurred");
       
-      // Implement retry logic for certain errors
-      if (
-        (error.message?.includes('network') || 
-        error.message?.includes('timeout') || 
-        error.message?.includes('Failed to fetch')) && 
-        retryCount < 2
-      ) {
-        const newRetryCount = retryCount + 1;
-        setRetryCount(newRetryCount);
-        
-        toast({
-          title: `Retrying (${newRetryCount}/2)`,
-          description: "Network issue detected. Retrying upload...",
-        });
-        
-        // Wait a moment before retrying
-        setTimeout(() => {
-          handleUpload();
-        }, 2000);
-        return;
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Error processing file",
-          description: error.message || "An unknown error occurred",
-        });
-      }
+      toast({
+        variant: "destructive",
+        title: "Error processing file",
+        description: error.message || "An unknown error occurred",
+      });
     } finally {
       if (retryCount === 0) {
         resetState();
