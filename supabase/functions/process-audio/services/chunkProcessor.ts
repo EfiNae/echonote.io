@@ -13,16 +13,17 @@ const MAX_RETRIES = 3;
  * @param maxChunkSize Maximum size per chunk in bytes
  * @returns Array of base64 string chunks
  */
-export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 4 * 1024 * 1024): string[] {
+export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 3 * 1024 * 1024): string[] {
   // Clean the base64 data if it has a data URL prefix
   const cleanBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
   
   // Base64 uses about 4 characters to represent 3 bytes
   // So we need to adjust the chunk size accordingly
+  // Using a smaller chunk size (3MB instead of 4MB) to reduce memory pressure
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
   // Add a small overlap between chunks to avoid cutting words
-  const overlap = 100; // Characters of overlap
+  const overlap = 150; // Increased overlap characters
   
   const chunks = [];
   let position = 0;
@@ -48,43 +49,49 @@ export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 4 * 102
 export async function processAllChunks(chunks: string[], fileType: string): Promise<{ 
   fullTranscription: string; 
   language: string; 
-  chunkStats: { total: number; successful: number; failed: number }
+  chunkStats: { total: number; successful: number; failed: number };
+  failedChunks: { index: number; error: string; retries: number }[];
 }> {
   let fullTranscription = '';
   let detectedLanguage = 'en';
   const chunkStats = { total: chunks.length, successful: 0, failed: 0 };
-  const failedChunks: { index: number, retries: number }[] = [];
+  const failedChunks: { index: number; error: string; retries: number }[] = [];
   
   // Process all chunks first pass
   console.log(`Starting initial processing of ${chunks.length} chunks...`);
   
-  for (let i = 0; i < chunks.length; i++) {
-    console.log(`Processing chunk ${i+1}/${chunks.length}`);
-    try {
-      // Add some progress tracking
-      const startTime = performance.now();
-      
-      const { text: chunkTranscription, language } = await transcribeWithWhisper(chunks[i], fileType);
-      
-      const processingTime = performance.now() - startTime;
-      
-      // Log chunk details
-      console.log(`Chunk ${i+1} transcription completed in ${processingTime.toFixed(0)}ms: ${chunkTranscription.length} chars`);
-      console.log(`Chunk ${i+1} language: ${language}`);
-      console.log(`Chunk ${i+1} sample: "${chunkTranscription.substring(0, 50)}..."`);
-      
-      fullTranscription += chunkTranscription + ' ';
+  // Process chunks with more conservative parallelism (max 3 at a time)
+  const batchSize = 3;
+  const results: {index: number; text?: string; language?: string; error?: string}[] = [];
+  
+  for (let i = 0; i < chunks.length; i += batchSize) {
+    const batch = chunks.slice(i, i + batchSize).map((chunk, batchIndex) => {
+      const index = i + batchIndex;
+      return processChunk(chunk, fileType, index);
+    });
+    
+    const batchResults = await Promise.all(batch);
+    results.push(...batchResults);
+  }
+  
+  // Process results in order
+  for (const result of results) {
+    if (result.text) {
+      fullTranscription += `\n\n[CHUNK ${result.index + 1}]\n${result.text}`;
       chunkStats.successful++;
       
-      // Use the language detected in the first chunk
-      if (i === 0) {
-        detectedLanguage = language;
-        console.log(`Setting primary language to: ${language}`);
+      // Use the language detected in the first successful chunk
+      if (detectedLanguage === 'en' && result.language) {
+        detectedLanguage = result.language;
+        console.log(`Setting primary language to: ${detectedLanguage}`);
       }
-    } catch (error) {
-      console.error(`Error processing chunk ${i+1}:`, error);
-      failedChunks.push({ index: i, retries: 0 });
+    } else {
       chunkStats.failed++;
+      failedChunks.push({ 
+        index: result.index, 
+        error: result.error || "Unknown error", 
+        retries: 0 
+      });
     }
   }
   
@@ -98,24 +105,19 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
       
       while (retryCount < MAX_RETRIES && !success) {
         retryCount++;
+        failedChunk.retries = retryCount;
         console.log(`Retry ${retryCount}/${MAX_RETRIES} for chunk ${failedChunk.index + 1}`);
         
         try {
-          const { text: chunkTranscription } = await transcribeWithWhisper(chunks[failedChunk.index], fileType);
+          // Use a longer timeout for retries
+          await new Promise(resolve => setTimeout(resolve, 500));
           
-          // Find the appropriate position to insert this chunk
-          // Based on chunk index, we need to place it in the correct position in the full transcription
-          const estimatedChunkSize = fullTranscription.length / chunkStats.successful;
-          const insertPosition = Math.min(
-            Math.floor(failedChunk.index * estimatedChunkSize),
-            fullTranscription.length
+          const { text: chunkTranscription } = await transcribeWithWhisper(
+            chunks[failedChunk.index], 
+            fileType
           );
           
-          // Insert the chunk at the appropriate position
-          fullTranscription = 
-            fullTranscription.substring(0, insertPosition) + 
-            chunkTranscription + ' ' + 
-            fullTranscription.substring(insertPosition);
+          fullTranscription += `\n\n[CHUNK ${failedChunk.index + 1} (RETRY)]\n${chunkTranscription}`;
           
           console.log(`Retry succeeded for chunk ${failedChunk.index + 1}, added ${chunkTranscription.length} chars`);
           
@@ -124,11 +126,8 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
           success = true;
         } catch (error) {
           console.error(`Retry ${retryCount} failed for chunk ${failedChunk.index + 1}:`, error);
+          failedChunk.error = error.message || "Unknown retry error";
         }
-      }
-      
-      if (!success) {
-        console.error(`All retries failed for chunk ${failedChunk.index + 1}`);
       }
     }
   }
@@ -137,8 +136,43 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
   console.log(`Total transcription length: ${fullTranscription.length} characters`);
   
   return {
-    fullTranscription,
+    fullTranscription: fullTranscription.trim(),
     language: detectedLanguage,
-    chunkStats
+    chunkStats,
+    failedChunks
   };
+}
+
+// Helper function to process a single chunk
+async function processChunk(chunk: string, fileType: string, index: number): Promise<{
+  index: number;
+  text?: string;
+  language?: string;
+  error?: string;
+}> {
+  console.log(`Processing chunk ${index + 1}`);
+  try {
+    const startTime = performance.now();
+    
+    const { text: chunkTranscription, language } = await transcribeWithWhisper(chunk, fileType);
+    
+    const processingTime = performance.now() - startTime;
+    
+    // Log chunk details
+    console.log(`Chunk ${index + 1} transcription completed in ${processingTime.toFixed(0)}ms: ${chunkTranscription.length} chars`);
+    console.log(`Chunk ${index + 1} language: ${language}`);
+    console.log(`Chunk ${index + 1} sample: "${chunkTranscription.substring(0, 50)}..."`);
+    
+    return {
+      index,
+      text: chunkTranscription,
+      language
+    };
+  } catch (error) {
+    console.error(`Error processing chunk ${index + 1}:`, error);
+    return {
+      index,
+      error: error.message || "Unknown chunk processing error"
+    };
+  }
 }

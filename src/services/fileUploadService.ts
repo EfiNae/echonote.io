@@ -93,18 +93,30 @@ export const handleFileTranscription = async (
         try {
           console.log(`Attempt ${attempts + 1}/${maxAttempts} to process audio`);
           
-          const { data, error } = await supabase.functions.invoke('process-audio', {
+          // Add a timestamp to help correlate client requests with server logs
+          const requestTimestamp = new Date().toISOString();
+          console.log(`Request timestamp: ${requestTimestamp}`);
+          
+          const { data, error, status } = await supabase.functions.invoke('process-audio', {
             body: {
               audioData: audioBase64,
               fileType: 'audio/mpeg',
               originalMimeType: audioFile.type,
               userContext: profile?.user_context || '',
-              fileSize: audioFile.size
+              fileSize: audioFile.size,
+              clientTimestamp: requestTimestamp
             }
           });
           
           if (error) {
             console.error(`Error from process-audio function (attempt ${attempts + 1}):`, error);
+            console.error(`Status code: ${status}`);
+            
+            // Log more details about the error if available
+            if (error.message && error.message.includes('JSON')) {
+              console.error("Possible JSON parsing error in edge function response");
+            }
+            
             throw error;
           }
 
@@ -113,8 +125,19 @@ export const handleFileTranscription = async (
           }
 
           return processTranscriptionResult(data);
-        } catch (error) {
+        } catch (error: any) {
           console.error(`Error in attempt ${attempts + 1}:`, error);
+          
+          // Log additional details about the error
+          if (error.response) {
+            try {
+              const errorBody = await error.response.text();
+              console.error("Error response body:", errorBody);
+            } catch (e) {
+              console.error("Could not read error response body");
+            }
+          }
+          
           attempts++;
           
           if (attempts < maxAttempts) {

@@ -20,7 +20,46 @@ serve(async (req) => {
     }
     
     try {
-      const requestBody = await req.json();
+      // Get request body and log size for debugging
+      const requestText = await req.text();
+      console.log(`Request text size: ${requestText.length} bytes`);
+      
+      let requestBody;
+      try {
+        requestBody = JSON.parse(requestText);
+        console.log("Successfully parsed request body as JSON");
+      } catch (jsonParseError) {
+        console.error("Error parsing request JSON:", jsonParseError);
+        return new Response(
+          JSON.stringify({ 
+            error: "Failed to parse request body as JSON", 
+            details: jsonParseError.message,
+            textPreview: requestText.substring(0, 100) + "..."
+          }),
+          { 
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          }
+        );
+      }
+      
+      // Check if audioData exists and validate its format before processing
+      if (!requestBody.audioData) {
+        console.error("Error: Missing audio data in request");
+        return new Response(
+          JSON.stringify({ 
+            error: "Missing audio data in request body",
+            receivedFields: Object.keys(requestBody)
+          }),
+          { 
+            status: 400,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          }
+        );
+      }
+      
+      console.log(`Audio data length: ${requestBody.audioData.length} chars`);
+      console.log(`File type from request: ${requestBody.fileType || "not specified"}`);
       
       // Process the audio data
       const result = await handleAudioProcessing(requestBody);
@@ -29,28 +68,34 @@ serve(async (req) => {
         JSON.stringify(result),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
-    } catch (jsonError) {
-      console.error("Error parsing request JSON:", jsonError);
+    } catch (processingError) {
+      console.error("Error processing request:", processingError);
       return new Response(
         JSON.stringify({ 
-          error: "Failed to parse request body as JSON", 
-          details: jsonError.message
+          error: processingError.message || "Error processing request",
+          errorDetails: {
+            name: processingError.name,
+            stack: processingError.stack,
+            cause: processingError.cause ? String(processingError.cause) : undefined
+          },
+          timestamp: new Date().toISOString()
         }),
         { 
-          status: 400,
+          status: 422,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         }
       );
     }
   } catch (error) {
-    console.error("Error in process-audio function:", error);
+    console.error("Unhandled error in process-audio function:", error);
     
-    // Enhance error reporting with more context
+    // Enhanced error reporting with more context
     const errorResponse = {
       error: error.message || "An unknown error occurred",
       errorDetails: {
         stack: error.stack,
-        name: error.name
+        name: error.name,
+        cause: error.cause ? String(error.cause) : undefined
       },
       timestamp: new Date().toISOString(),
       function: "process-audio"
