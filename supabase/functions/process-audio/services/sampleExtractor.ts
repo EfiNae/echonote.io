@@ -5,30 +5,35 @@
 
 /**
  * Extracts a representative sample from a long transcription by 
- * taking sections from different parts of the content
+ * taking sections from different parts of the content with overlap
  * 
  * @param transcription The full transcription text
  * @param maxLength Maximum desired length of the sample
  * @returns A representative sample of the transcription
  */
-export function extractRepresentativeSample(transcription: string, maxLength = 20000): string {
+export function extractRepresentativeSample(transcription: string, maxLength = 25000): string {
   if (transcription.length <= maxLength) {
     return transcription;
   }
   
   // For very long transcriptions, take more strategic samples
-  // to better represent the full content
-  const numSections = 8; // Increased from 5 to 8 sections for more comprehensive sampling
+  // with overlap to ensure no content is lost at section boundaries
+  const numSections = 10; // Increased from 8 to 10 sections for better coverage
   const sectionLength = Math.floor(maxLength / numSections);
+  const overlap = Math.floor(sectionLength * 0.15); // 15% overlap between sections
   
   let sample = '';
   
   // Calculate positions for our samples throughout the recording
   for (let i = 0; i < numSections; i++) {
+    // Calculate position with more even distribution and overlap
     const position = Math.floor((transcription.length - sectionLength) * (i / (numSections - 1)));
     
     // Extract this section
-    const section = transcription.substring(position, position + sectionLength);
+    const section = transcription.substring(
+      position, 
+      position + sectionLength + (i < numSections - 1 ? overlap : 0)
+    );
     
     // Find a good starting point (beginning of a sentence when possible)
     let startPos = 0;
@@ -43,5 +48,22 @@ export function extractRepresentativeSample(transcription: string, maxLength = 2
     sample += `\n\n[SECTION ${i+1}]\n${section.substring(startPos)}`;
   }
   
+  console.log(`Original transcription: ${transcription.length} chars, sample: ${sample.length} chars (${Math.round(sample.length/transcription.length*100)}%)`);
+  
   return sample;
+}
+
+/**
+ * Validates that we have complete coverage of audio
+ * @param chunks Array of processed chunks
+ * @param totalChunks Expected total number of chunks
+ * @returns Whether all chunks were processed successfully
+ */
+export function validateChunkCoverage(chunks: string[], totalChunks: number): boolean {
+  const processed = chunks.length;
+  const coverage = (processed / totalChunks) * 100;
+  
+  console.log(`Chunk coverage: ${processed}/${totalChunks} chunks (${coverage.toFixed(1)}%)`);
+  
+  return processed === totalChunks;
 }

@@ -5,11 +5,11 @@
 import { splitBase64IntoChunks, processAllChunks } from "./chunkProcessor.ts";
 import { transcribeWithWhisper } from "../whisperService.ts";
 import { createSummaryWithTitle } from "../summaryService.ts";
-import { extractRepresentativeSample } from "./sampleExtractor.ts";
+import { extractRepresentativeSample, validateChunkCoverage } from "./sampleExtractor.ts";
 import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
 
-// Maximum total payload size (60MB)
-const MAX_TOTAL_SIZE = 60 * 1024 * 1024;
+// Maximum total payload size (75MB)
+const MAX_TOTAL_SIZE = 75 * 1024 * 1024; // Increased from 60MB to 75MB
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -22,107 +22,161 @@ const corsHeaders = {
  * @returns Object containing the transcription, summary, title and language information
  */
 export async function handleAudioProcessing(requestData: any) {
+  console.log("=== AUDIO PROCESSING STARTED ===");
+  console.time("total_processing_time");
+  
   const { audioData, fileType, originalMimeType, userContext } = requestData;
   
   if (!audioData) {
+    console.error("Error: Missing audio data in request");
     throw new Error('Missing audio data');
   }
 
   // Check total audio data size
-  if (audioData.length * 0.75 > MAX_TOTAL_SIZE) {
-    console.error(`Audio data too large: ${(audioData.length * 0.75 / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
+  const estimatedDataSize = audioData.length * 0.75;
+  if (estimatedDataSize > MAX_TOTAL_SIZE) {
+    console.error(`Audio data too large: ${(estimatedDataSize / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
     throw new Error(`Audio data too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`);
   }
 
   // Log file information
-  console.log("Processing large audio file:", {
-    fileType: fileType,
-    originalType: originalMimeType,
+  console.log("Processing audio file:", {
+    fileType: fileType || "unknown",
+    originalType: originalMimeType || "unknown",
     dataLength: audioData.length,
     estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
     hasUserContext: !!userContext
   });
 
-  // Split into manageable chunks
-  const chunks = splitBase64IntoChunks(audioData);
-  console.log(`Processing ${chunks.length} chunks`);
-  
-  // Process the first chunk to get a sample transcription
-  console.log(`Processing sample chunk (${chunks[0].length} chars)`);
-  const { text: sampleTranscription, language } = await transcribeWithWhisper(chunks[0], fileType);
-  
-  console.log("Sample transcription completed", { 
-    sampleLength: sampleTranscription.length,
-    detectedLanguage: language
-  });
-  
-  // Generate a title based on this sample
-  const { title } = await createSummaryWithTitle(sampleTranscription, language);
-  
-  // Now process all chunks and combine transcriptions
-  const { fullTranscription, language: detectedLanguage } = await processAllChunks(chunks, fileType);
-  
-  console.log("All chunks processed, generating summary");
-  
-  // For very long transcriptions, send a representative sample to the summarization service
-  // This helps reduce token usage while maintaining quality of the summary
-  const transcriptionForSummary = fullTranscription.length > 15000 
-    ? extractRepresentativeSample(fullTranscription)
-    : fullTranscription;
-  
-  console.log(`Using ${transcriptionForSummary.length} chars for summary generation (${Math.round(transcriptionForSummary.length/fullTranscription.length*100)}% of full transcription)`);
-  
-  // Generate a summary on the processed transcription
-  let summary;
   try {
-    const result = await createSummaryWithTitle(transcriptionForSummary, language);
-    summary = result.summary;
-    console.log("Summary completed successfully", { 
-      summaryLength: summary.length
+    console.time("chunk_splitting");
+    // Split into manageable chunks
+    const chunks = splitBase64IntoChunks(audioData);
+    console.timeEnd("chunk_splitting");
+    console.log(`Generated ${chunks.length} chunks for processing`);
+    
+    if (chunks.length === 0) {
+      throw new Error("Failed to generate any audio chunks");
+    }
+    
+    // Process the first chunk to get a sample transcription
+    console.log(`Processing sample chunk (${chunks[0].length} chars)`);
+    console.time("sample_transcription");
+    const { text: sampleTranscription, language } = await transcribeWithWhisper(chunks[0], fileType);
+    console.timeEnd("sample_transcription");
+    
+    console.log("Sample transcription completed", { 
+      sampleLength: sampleTranscription.length,
+      detectedLanguage: language,
+      samplePreview: sampleTranscription.substring(0, 150) + "..."
     });
-  } catch (summaryError) {
-    console.error("Error in summary generation:", summaryError);
-    summary = `[Summary could not be completed. Reason: ${summaryError.message}]
+    
+    // Generate a title based on this sample
+    console.time("title_generation");
+    const { title } = await createSummaryWithTitle(sampleTranscription, language);
+    console.timeEnd("title_generation");
+    console.log(`Generated title: "${title}"`);
+    
+    // Now process all chunks and combine transcriptions
+    console.time("full_transcription");
+    const { fullTranscription, language: detectedLanguage, chunkStats } = await processAllChunks(chunks, fileType);
+    console.timeEnd("full_transcription");
+    
+    console.log("All chunks processed", {
+      totalLength: fullTranscription.length,
+      chunksProcessed: chunkStats.successful,
+      chunksFailed: chunkStats.failed,
+      coverage: `${((chunkStats.successful / chunkStats.total) * 100).toFixed(1)}%`
+    });
+    
+    // For very long transcriptions, send a representative sample to the summarization service
+    // This helps reduce token usage while maintaining quality of the summary
+    console.time("sample_extraction");
+    const transcriptionForSummary = fullTranscription.length > 15000 
+      ? extractRepresentativeSample(fullTranscription)
+      : fullTranscription;
+    console.timeEnd("sample_extraction");
+    
+    console.log(`Using ${transcriptionForSummary.length} chars for summary generation (${Math.round(transcriptionForSummary.length/fullTranscription.length*100)}% of full transcription)`);
+    
+    // Generate a summary on the processed transcription
+    let summary;
+    try {
+      console.time("summary_generation");
+      const result = await createSummaryWithTitle(transcriptionForSummary, language);
+      summary = result.summary;
+      console.timeEnd("summary_generation");
+      
+      console.log("Summary completed successfully", { 
+        summaryLength: summary.length,
+        summaryPreview: summary.substring(0, 150) + "..."
+      });
+    } catch (summaryError) {
+      console.error("Error in summary generation:", summaryError);
+      summary = `[Summary could not be completed. Reason: ${summaryError.message}]
 
 **Partial Transcription:**
-${fullTranscription.substring(0, 500)}...`;
-    console.log("Using fallback summary");
-  }
-
-  // Check for Hebrew/RTL content
-  const transcriptionHasHebrew = detectHebrewText(fullTranscription);
-  const summaryHasHebrew = detectHebrewText(summary);
-  const transcriptionHasRTL = detectRTLText(fullTranscription);
-  const summaryHasRTL = detectRTLText(summary);
-  
-  // Determine language and RTL status
-  let finalLanguage = detectedLanguage;
-  let isRTL = false;
-  
-  if (transcriptionHasHebrew || summaryHasHebrew) {
-    finalLanguage = 'he';
-    isRTL = true;
-  } else if (transcriptionHasRTL || summaryHasRTL) {
-    finalLanguage = detectedLanguage === 'ar' ? 'ar' : 'ar';
-    isRTL = true;
-  } else {
-    const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
-    isRTL = rtlLanguages.includes(detectedLanguage);
-  }
-
-  return {
-    transcription: fullTranscription,
-    summary,
-    title,
-    language: finalLanguage,
-    isRTL,
-    processingDetails: {
-      transcriptionLength: fullTranscription.length,
-      summaryLength: summary.length,
-      model: "gpt-4o-mini",
-      chunksProcessed: chunks.length,
+${fullTranscription.substring(0, 800)}...`;
+      console.log("Using fallback summary");
     }
-  };
+
+    // Check for Hebrew/RTL content
+    const transcriptionHasHebrew = detectHebrewText(fullTranscription);
+    const summaryHasHebrew = detectHebrewText(summary);
+    const transcriptionHasRTL = detectRTLText(fullTranscription);
+    const summaryHasRTL = detectRTLText(summary);
+    
+    // Determine language and RTL status
+    let finalLanguage = detectedLanguage;
+    let isRTL = false;
+    
+    if (transcriptionHasHebrew || summaryHasHebrew) {
+      finalLanguage = 'he';
+      isRTL = true;
+    } else if (transcriptionHasRTL || summaryHasRTL) {
+      finalLanguage = detectedLanguage === 'ar' ? 'ar' : 'ar';
+      isRTL = true;
+    } else {
+      const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+      isRTL = rtlLanguages.includes(detectedLanguage);
+    }
+    
+    console.log("Language detection complete", {
+      originalLanguage: language,
+      finalLanguage,
+      isRTL,
+      hebrewDetected: transcriptionHasHebrew || summaryHasHebrew,
+      rtlDetected: transcriptionHasRTL || summaryHasRTL
+    });
+    
+    console.timeEnd("total_processing_time");
+    console.log("=== AUDIO PROCESSING COMPLETED ===");
+
+    return {
+      transcription: fullTranscription,
+      summary,
+      title,
+      language: finalLanguage,
+      isRTL,
+      processingDetails: {
+        transcriptionLength: fullTranscription.length,
+        summaryLength: summary.length,
+        model: "gpt-4o-mini",
+        chunksProcessed: chunkStats.successful,
+        chunksFailed: chunkStats.failed,
+        chunksTotal: chunkStats.total,
+        processingTime: {
+          unit: "ms",
+          description: "Processing time in milliseconds (from performance.now())"
+        }
+      }
+    };
+  } catch (error) {
+    console.error("Unhandled error in audio processing:", error);
+    console.timeEnd("total_processing_time");
+    console.log("=== AUDIO PROCESSING FAILED ===");
+    throw error;
+  }
 }
 
 /**
