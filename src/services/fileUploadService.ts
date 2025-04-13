@@ -97,7 +97,7 @@ export const handleFileTranscription = async (
           const requestTimestamp = new Date().toISOString();
           console.log(`Request timestamp: ${requestTimestamp}`);
           
-          const { data, error, status } = await supabase.functions.invoke('process-audio', {
+          const { data, error } = await supabase.functions.invoke('process-audio', {
             body: {
               audioData: audioBase64,
               fileType: 'audio/mpeg',
@@ -110,7 +110,6 @@ export const handleFileTranscription = async (
           
           if (error) {
             console.error(`Error from process-audio function (attempt ${attempts + 1}):`, error);
-            console.error(`Status code: ${status}`);
             
             // Log more details about the error if available
             if (error.message && error.message.includes('JSON')) {
