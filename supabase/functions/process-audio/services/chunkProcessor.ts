@@ -13,17 +13,16 @@ const MAX_RETRIES = 3;
  * @param maxChunkSize Maximum size per chunk in bytes
  * @returns Array of base64 string chunks
  */
-export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 3 * 1024 * 1024): string[] {
+export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 2 * 1024 * 1024): string[] {
   // Clean the base64 data if it has a data URL prefix
   const cleanBase64 = base64Data.includes(',') ? base64Data.split(',')[1] : base64Data;
   
   // Base64 uses about 4 characters to represent 3 bytes
-  // So we need to adjust the chunk size accordingly
-  // Using a smaller chunk size (3MB instead of 4MB) to reduce memory pressure
+  // Using a smaller chunk size (2MB instead of 3MB) to further reduce memory pressure
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
   // Add a small overlap between chunks to avoid cutting words
-  const overlap = 150; // Increased overlap characters
+  const overlap = 200; // Increased overlap characters
   
   const chunks = [];
   let position = 0;
@@ -60,8 +59,8 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
   // Process all chunks first pass
   console.log(`Starting initial processing of ${chunks.length} chunks...`);
   
-  // Process chunks with more conservative parallelism (max 3 at a time)
-  const batchSize = 3;
+  // Process chunks with more conservative parallelism (max 2 at a time) to avoid memory pressure
+  const batchSize = 2;
   const results: {index: number; text?: string; language?: string; error?: string}[] = [];
   
   for (let i = 0; i < chunks.length; i += batchSize) {
@@ -72,6 +71,11 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
     
     const batchResults = await Promise.all(batch);
     results.push(...batchResults);
+    
+    // Add a small delay between batches to allow memory to be reclaimed
+    if (i + batchSize < chunks.length) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
   }
   
   // Process results in order
@@ -95,7 +99,7 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
     }
   }
   
-  // Retry failed chunks
+  // Retry failed chunks with increased delay between retries
   if (failedChunks.length > 0) {
     console.log(`Retrying ${failedChunks.length} failed chunks...`);
     
@@ -109,8 +113,9 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
         console.log(`Retry ${retryCount}/${MAX_RETRIES} for chunk ${failedChunk.index + 1}`);
         
         try {
-          // Use a longer timeout for retries
-          await new Promise(resolve => setTimeout(resolve, 500));
+          // Use exponential backoff for retries
+          const backoffTime = Math.pow(2, retryCount) * 500;
+          await new Promise(resolve => setTimeout(resolve, backoffTime));
           
           const { text: chunkTranscription } = await transcribeWithWhisper(
             chunks[failedChunk.index], 
@@ -161,7 +166,13 @@ async function processChunk(chunk: string, fileType: string, index: number): Pro
     // Log chunk details
     console.log(`Chunk ${index + 1} transcription completed in ${processingTime.toFixed(0)}ms: ${chunkTranscription.length} chars`);
     console.log(`Chunk ${index + 1} language: ${language}`);
-    console.log(`Chunk ${index + 1} sample: "${chunkTranscription.substring(0, 50)}..."`);
+    
+    // Save memory by not logging the entire text
+    if (chunkTranscription.length > 100) {
+      console.log(`Chunk ${index + 1} sample: "${chunkTranscription.substring(0, 50)}..."`);
+    } else {
+      console.log(`Chunk ${index + 1} sample: "${chunkTranscription}"`);
+    }
     
     return {
       index,

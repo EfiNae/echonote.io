@@ -2,9 +2,9 @@
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { handleAudioProcessing, validateRequestSize, getCorsHeaders } from "./services/requestHandler.ts";
 
+const corsHeaders = getCorsHeaders();
+
 serve(async (req) => {
-  const corsHeaders = getCorsHeaders();
-  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -12,6 +12,7 @@ serve(async (req) => {
 
   try {
     console.log("Process audio function called");
+    console.log(`Memory usage at start: ${(Deno.memoryUsage().heapUsed / 1024 / 1024).toFixed(2)} MB`);
     
     // Check content length early if available
     const contentLengthResponse = validateRequestSize(req.headers.get('content-length'));
@@ -43,6 +44,9 @@ serve(async (req) => {
         );
       }
       
+      // Add timestamp for tracking
+      requestBody.serverTimestamp = new Date().toISOString();
+      
       // Check if audioData exists and validate its format before processing
       if (!requestBody.audioData) {
         console.error("Error: Missing audio data in request");
@@ -60,23 +64,64 @@ serve(async (req) => {
       
       console.log(`Audio data length: ${requestBody.audioData.length} chars`);
       console.log(`File type from request: ${requestBody.fileType || "not specified"}`);
+      console.log(`Estimated file size: ${(requestBody.audioData.length * 0.75 / 1024 / 1024).toFixed(2)} MB`);
       
-      // Process the audio data
-      const result = await handleAudioProcessing(requestBody);
-      
-      return new Response(
-        JSON.stringify(result),
-        { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    } catch (processingError) {
-      console.error("Error processing request:", processingError);
+      // Process the audio data - handle all errors explicitly
+      try {
+        const result = await handleAudioProcessing(requestBody);
+        
+        console.log(`Memory usage after processing: ${(Deno.memoryUsage().heapUsed / 1024 / 1024).toFixed(2)} MB`);
+        console.log(`Processing completed for audio file of size: ${(requestBody.audioData.length * 0.75 / 1024 / 1024).toFixed(2)} MB`);
+        
+        return new Response(
+          JSON.stringify(result),
+          { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      } catch (processingError) {
+        console.error("Audio processing error:", processingError);
+        
+        // Determine if this is a memory error, timeout, or other issue
+        const errorMessage = processingError.message || "Unknown processing error";
+        let statusCode = 422;
+        let errorCode = 'processing_failed';
+        
+        if (errorMessage.includes('memory') || errorMessage.includes('heap')) {
+          statusCode = 507; // Insufficient Storage
+          errorCode = 'insufficient_memory';
+        } else if (errorMessage.includes('deadline') || errorMessage.includes('timeout')) {
+          statusCode = 504; // Gateway Timeout
+          errorCode = 'processing_timeout';
+        } else if (errorMessage.includes('too large')) {
+          statusCode = 413; // Payload Too Large
+          errorCode = 'payload_too_large';
+        }
+        
+        return new Response(
+          JSON.stringify({ 
+            error: errorMessage,
+            code: errorCode,
+            details: {
+              timestamp: new Date().toISOString(),
+              memory: `${(Deno.memoryUsage().heapUsed / 1024 / 1024).toFixed(2)} MB`,
+              message: processingError.message,
+              name: processingError.name
+            }
+          }),
+          { 
+            status: statusCode,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          }
+        );
+      }
+    } catch (requestError) {
+      console.error("Error processing request:", requestError);
       return new Response(
         JSON.stringify({ 
-          error: processingError.message || "Error processing request",
+          error: requestError.message || "Error processing request",
           errorDetails: {
-            name: processingError.name,
-            stack: processingError.stack,
-            cause: processingError.cause ? String(processingError.cause) : undefined
+            name: requestError.name,
+            stack: requestError.stack,
+            cause: requestError.cause ? String(requestError.cause) : undefined
           },
           timestamp: new Date().toISOString()
         }),
@@ -98,7 +143,8 @@ serve(async (req) => {
         cause: error.cause ? String(error.cause) : undefined
       },
       timestamp: new Date().toISOString(),
-      function: "process-audio"
+      function: "process-audio",
+      memory: `${(Deno.memoryUsage().heapUsed / 1024 / 1024).toFixed(2)} MB`
     };
     
     // Log the full error details for debugging

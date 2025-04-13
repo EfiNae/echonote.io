@@ -17,5 +17,6 @@ enabled = true
 
 [functions.process-audio]
 verify_jwt = true
-memory_size = 4096  # 4GB memory instead of the default 1GB
-timeout_seconds = 60  # Increase timeout to 60 seconds
+memory_size = 4096  # 4GB memory
+timeout_seconds = 90  # Increased timeout to 90 seconds for larger files
+

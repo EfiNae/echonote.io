@@ -144,7 +144,16 @@ export const handleFileTranscription = async (
             console.log(`Retrying in ${backoffMs}ms...`);
             await new Promise(resolve => setTimeout(resolve, backoffMs));
           } else {
-            throw error; // Re-throw the last error if all attempts failed
+            // Enhanced error message based on error type
+            if (error.message?.includes('too large') || error.message?.includes('payload_too_large')) {
+              throw new Error(`The file is too large for our processing service. Please use a smaller file (under 60MB).`);
+            } else if (error.message?.includes('timeout') || error.message?.includes('processing_timeout')) {
+              throw new Error('The processing took too long and timed out. Please try with a smaller or shorter audio file.');
+            } else if (error.message?.includes('memory') || error.message?.includes('insufficient_memory')) {
+              throw new Error('The server ran out of memory while processing this file. Please try a smaller file or compress your audio.');
+            } else {
+              throw error; // Re-throw the last error if all attempts failed
+            }
           }
         }
       }
