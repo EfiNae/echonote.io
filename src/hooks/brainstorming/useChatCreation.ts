@@ -29,23 +29,29 @@ export function useChatCreation(
         }
       }
         
+      // Create the chat first and navigate immediately
       const newChat = await createChat({ title });
       
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id}, navigating...`);
         
-        // If there's an initial message, save it in the database immediately
-        if (initialMessage && initialMessage.trim()) {
-          try {
-            await saveInitialMessages(newChat.id, initialMessage);
-          } catch (error) {
-            console.error('Error saving initial message:', error);
-            // Continue navigation even if storing message fails
-          }
-        }
-        
-        // Navigate to the chat page
+        // Navigate to the chat page right away
         navigate(`/brainstorming/${newChat.id}`);
+        
+        // If there's an initial message, save it in the database after navigation
+        if (initialMessage && initialMessage.trim()) {
+          // Handle message saving in the background - don't block navigation
+          saveInitialMessages(newChat.id, initialMessage)
+            .catch(error => {
+              console.error('Error saving initial message:', error);
+              // Show a toast if there was an error with the message
+              toast({
+                title: 'Warning',
+                description: 'Your message was sent but there was an issue processing it.',
+                variant: 'destructive',
+              });
+            });
+        }
         
         return newChat;
       }
@@ -81,15 +87,19 @@ export function useChatCreation(
       if (newChat && newChat.id) {
         console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
 
-        try {
-          await saveInitialMessages(newChat.id, message);
-        } catch (error) {
-          console.error('Error handling initial message:', error);
-          // Continue navigation even if storing message fails
-        }
-        
-        // Force navigation to the new chat page
+        // Navigate to the new chat page immediately
         navigate(`/brainstorming/${newChat.id}`);
+        
+        // Process the message in the background after navigation
+        saveInitialMessages(newChat.id, message)
+          .catch(error => {
+            console.error('Error handling initial message:', error);
+            toast({
+              title: 'Warning',
+              description: 'Your message was sent but there was an issue processing it.',
+              variant: 'destructive',
+            });
+          });
       }
     } catch (error) {
       console.error('Error creating chat:', error);

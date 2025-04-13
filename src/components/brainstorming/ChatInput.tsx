@@ -1,7 +1,6 @@
-
 import React, { useState, useRef, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -10,24 +9,42 @@ interface ChatInputProps {
   onSendMessage: (message: string) => void;
   isLoading: boolean;
   attachedNotesCount: number;
+  onToggleSidebar?: () => void;
 }
 
 const ChatInput: React.FC<ChatInputProps> = ({ 
   onSendMessage, 
   isLoading,
-  attachedNotesCount
+  attachedNotesCount,
+  onToggleSidebar
 }) => {
   const [inputValue, setInputValue] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
 
-  const handleSendMessage = () => {
-    if (!inputValue.trim() || isLoading) return;
+  const handleSendMessage = async () => {
+    if (!inputValue.trim() || isLoading || isSubmitting) return;
     
-    onSendMessage(inputValue.trim());
-    setInputValue('');
+    // Set submitting state immediately for UI feedback
+    setIsSubmitting(true);
+    
+    try {
+      // Keep the message to send
+      const messageToSend = inputValue.trim();
+      
+      // Clear input immediately for better UX
+      setInputValue('');
+      
+      // Send the message
+      await onSendMessage(messageToSend);
+    } finally {
+      // We may not need to reset this if we're navigating away
+      // Only reset if we're staying on the same page
+      setIsSubmitting(false);
+    }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -51,10 +68,10 @@ const ChatInput: React.FC<ChatInputProps> = ({
 
   // Focus textarea after sending a message
   useEffect(() => {
-    if (!isLoading && textareaRef.current) {
+    if (!isLoading && !isSubmitting && textareaRef.current) {
       textareaRef.current.focus();
     }
-  }, [isLoading]);
+  }, [isLoading, isSubmitting]);
 
   return (
     <div className={`p-4 mt-4 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-white'}`}>
@@ -72,22 +89,29 @@ const ChatInput: React.FC<ChatInputProps> = ({
                 : 'bg-transparent text-gray-900 placeholder-gray-500'
             }`}
             rows={1}
-            disabled={isLoading}
+            disabled={isLoading || isSubmitting}
           />
-          <Button 
-            onClick={handleSendMessage}
-            disabled={!inputValue.trim() || isLoading}
-            className={`ml-2 ${
-              isDarkMode
-                ? 'text-gray-300 hover:text-indigo-400 bg-transparent hover:bg-transparent'
-                : 'text-gray-600 hover:text-indigo-500 bg-transparent hover:bg-transparent'
-            } transition p-0 h-auto`}
-            variant="ghost"
-            size="sm"
-          >
-            <ArrowRight className="h-5 w-5" />
-            <span className="sr-only">Send message</span>
-          </Button>
+          
+          {isSubmitting ? (
+            <div className="ml-2 p-2">
+              <Loader2 className="h-5 w-5 animate-spin text-gray-400" />
+            </div>
+          ) : (
+            <Button 
+              onClick={handleSendMessage}
+              disabled={!inputValue.trim() || isLoading || isSubmitting}
+              className={`ml-2 ${
+                isDarkMode
+                  ? 'text-gray-300 hover:text-indigo-400 bg-transparent hover:bg-transparent'
+                  : 'text-gray-600 hover:text-indigo-500 bg-transparent hover:bg-transparent'
+              } transition p-0 h-auto`}
+              variant="ghost"
+              size="sm"
+            >
+              <ArrowRight className="h-5 w-5" />
+              <span className="sr-only">Send message</span>
+            </Button>
+          )}
         </div>
         <p className={`text-center text-sm ${isDarkMode ? 'text-gray-400' : 'text-gray-500'} mt-2`}>
           AI-powered brainstorming assistant. Press Enter to send.
