@@ -2,6 +2,11 @@
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
+// Maximum number of retries for API calls
+const MAX_RETRIES = 2;
+// Delay between retries in milliseconds
+const RETRY_DELAY = 3000;
+
 /**
  * Handles file transcription by sending audio data to the transcription service
  * @param audioFile The audio file to transcribe
@@ -49,14 +54,12 @@ export const handleFileTranscription = async (
       // Call the transcription service with the base64 audio data
       console.log('Sending audio to transcribe-audio function...');
       
-      const { data, error } = await supabase.functions.invoke('transcribe-audio', {
-        body: {
-          audioData: audioBase64,
-          fileType: 'audio/mpeg', 
-          originalMimeType: audioFile.type,
-          userContext: profile?.user_context || '',
-          fileSize: audioFile.size
-        }
+      const { data, error } = await callWithRetry('transcribe-audio', {
+        audioData: audioBase64,
+        fileType: 'audio/mpeg', 
+        originalMimeType: audioFile.type,
+        userContext: profile?.user_context || '',
+        fileSize: audioFile.size
       });
       
       if (error) {
@@ -71,18 +74,16 @@ export const handleFileTranscription = async (
       return processTranscriptionResult(data);
     } 
     // For larger files (8MB to 60MB), use the chunk-based processing approach
-    else if (fileSizeInMB <= 60) { // CHANGE 3: Increased from 40MB to 60MB
+    else if (fileSizeInMB <= 60) {
       console.log('File is too large for direct processing, using chunked approach');
       
       // Call the process-audio function designed for larger files
-      const { data, error } = await supabase.functions.invoke('process-audio', {
-        body: {
-          audioData: audioBase64,
-          fileType: 'audio/mpeg',
-          originalMimeType: audioFile.type,
-          userContext: profile?.user_context || '',
-          fileSize: audioFile.size
-        }
+      const { data, error } = await callWithRetry('process-audio', {
+        audioData: audioBase64,
+        fileType: 'audio/mpeg',
+        originalMimeType: audioFile.type,
+        userContext: profile?.user_context || '',
+        fileSize: audioFile.size
       });
       
       if (error) {
@@ -98,10 +99,39 @@ export const handleFileTranscription = async (
     }
     // For files larger than 60MB, reject the upload
     else {
-      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 60MB.`); // CHANGE 3: Increased from 40MB to 60MB
+      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 60MB.`);
     }
   } catch (error) {
     console.error('Error transcribing audio:', error);
+    throw error;
+  }
+};
+
+// Helper function to handle API calls with retries
+const callWithRetry = async (functionName: string, payload: any, retryCount = 0): Promise<any> => {
+  try {
+    console.log(`Calling ${functionName} function${retryCount > 0 ? ` (attempt ${retryCount + 1}/${MAX_RETRIES + 1})` : ''}`, {
+      timestamp: new Date().toISOString()
+    });
+    
+    const response = await supabase.functions.invoke(functionName, {
+      body: payload
+    });
+    
+    return response;
+  } catch (error: any) {
+    console.error(`Error from ${functionName} function (attempt ${retryCount + 1}):`, error);
+    
+    // If we haven't exceeded max retries, try again
+    if (retryCount < MAX_RETRIES) {
+      console.log(`Retrying in ${RETRY_DELAY}ms...`);
+      await new Promise(resolve => setTimeout(resolve, RETRY_DELAY));
+      console.log(`Attempt ${retryCount + 2}/${MAX_RETRIES + 1} to process audio`);
+      
+      return callWithRetry(functionName, payload, retryCount + 1);
+    }
+    
+    // If we've exhausted retries, throw the error
     throw error;
   }
 };
