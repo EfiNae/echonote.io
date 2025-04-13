@@ -15,6 +15,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          is_hidden: boolean | null
           role: string
         }
         Insert: {
@@ -22,6 +23,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          is_hidden?: boolean | null
           role: string
         }
         Update: {
@@ -29,6 +31,7 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          is_hidden?: boolean | null
           role?: string
         }
         Relationships: [
