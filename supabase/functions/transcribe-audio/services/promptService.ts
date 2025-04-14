@@ -1,4 +1,3 @@
-
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 // Default system prompt to use if database fetch fails
@@ -13,7 +12,7 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
     
     if (!supabaseUrl || !supabaseKey) {
-      console.warn("Missing Supabase credentials, using default system prompt");
+      console.error("Missing Supabase credentials: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set");
       return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
@@ -27,75 +26,61 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     
     console.log(`Initialized Supabase client for promptId: "${promptId}"`);
     
-    // Try up to 3 times to fetch the prompt with exponential backoff
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        // Try different prompt IDs if specific one isn't found
-        let promptData = null;
-        let promptError = null;
-        
-        // First try with the exact ID
-        const result = await supabase
+    // First try with the exact ID (prioritize summarization)
+    const result = await supabase
+      .from('system_prompts')
+      .select('content')
+      .eq('id', promptId)
+      .maybeSingle();
+    
+    if (result.error) {
+      console.error(`Error fetching system prompt '${promptId}':`, result.error.message);
+      
+      // Try with alternative ID if the first one fails
+      if (promptId !== 'summary') {
+        console.log(`Trying fallback prompt 'summary'...`);
+        const fallbackResult = await supabase
           .from('system_prompts')
           .select('content')
-          .eq('id', promptId)
+          .eq('id', 'summary')
           .maybeSingle();
         
-        promptData = result.data;
-        promptError = result.error;
-        
-        if (promptError) {
-          console.warn(`Attempt ${attempt}: Error fetching system prompt:`, promptError.message);
-          if (attempt < 3) {
-            const delay = Math.pow(2, attempt) * 500; // Exponential backoff
-            console.log(`Retrying in ${delay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, delay));
-            continue;
-          }
-          throw promptError;
+        if (!fallbackResult.error && fallbackResult.data?.content) {
+          console.log(`Successfully retrieved fallback prompt 'summary'`);
+          return fallbackResult.data.content;
         }
-        
-        if (promptData?.content) {
-          console.log(`Successfully retrieved prompt '${promptId}' from database (${promptData.content.length} chars)`);
-          return promptData.content;
-        } else {
-          console.warn(`No prompt found with ID '${promptId}', trying alternate IDs...`);
-          
-          // Try fallback IDs if the specific one wasn't found
-          const fallbackIds = ['summarization', 'summary'];
-          
-          for (const fallbackId of fallbackIds) {
-            if (fallbackId === promptId) continue;
-            
-            console.log(`Trying fallback ID: "${fallbackId}"`);
-            
-            const fallbackResult = await supabase
-              .from('system_prompts')
-              .select('content')
-              .eq('id', fallbackId)
-              .maybeSingle();
-              
-            if (!fallbackResult.error && fallbackResult.data?.content) {
-              console.log(`Using fallback '${fallbackId}' prompt instead of '${promptId}'`);
-              return fallbackResult.data.content;
-            }
-          }
-          
-          console.warn("No suitable prompt found in database, using default system prompt");
-          return DEFAULT_SUMMARIZATION_PROMPT;
-        }
-      } catch (fetchError) {
-        if (attempt >= 3) {
-          console.error("All retry attempts failed, using default system prompt");
-          return DEFAULT_SUMMARIZATION_PROMPT;
-        }
-        const delay = Math.pow(2, attempt) * 500; // Exponential backoff
-        console.log(`Fetch attempt ${attempt} failed, retrying in ${delay}ms...`);
-        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+      
+      console.warn(`Could not retrieve any prompt from database, using default`);
+      return DEFAULT_SUMMARIZATION_PROMPT;
+    }
+    
+    if (result.data?.content) {
+      console.log(`Successfully retrieved prompt '${promptId}' from database (${result.data.content.length} chars)`);
+      return result.data.content;
+    } 
+    
+    // If no data was found with the exact ID, try alternatives
+    console.log(`No prompt found with ID '${promptId}', trying alternative IDs...`);
+    
+    const alternativeIds = ['summarization', 'summary'];
+    for (const altId of alternativeIds) {
+      if (altId === promptId) continue; // Skip if we already tried this ID
+      
+      console.log(`Trying alternative ID: '${altId}'...`);
+      const altResult = await supabase
+        .from('system_prompts')
+        .select('content')
+        .eq('id', altId)
+        .maybeSingle();
+      
+      if (!altResult.error && altResult.data?.content) {
+        console.log(`Successfully retrieved alternative prompt '${altId}'`);
+        return altResult.data.content;
       }
     }
     
-    // Fallback if all retries fail
+    console.warn("No suitable prompt found in database, using default system prompt");
     return DEFAULT_SUMMARIZATION_PROMPT;
   } catch (error) {
     console.error("Critical error in getSystemPrompt:", error);
