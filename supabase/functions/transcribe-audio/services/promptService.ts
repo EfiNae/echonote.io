@@ -1,58 +1,38 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.5.0';
 
-// Default system prompt to use only if database fetch fails completely
+// Initialize Supabase client
+const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
+const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
+const supabase = createClient(supabaseUrl, supabaseKey);
+
+// Default system prompt to use if database fetch fails
 const DEFAULT_SUMMARIZATION_PROMPT = 
   "You are an AI assistant that summarizes transcribed text into key points. Format the summary as structured notes with key concepts, decisions, action items, and important discussion points.";
 
 export async function getSystemPrompt(promptId: string = 'summarization'): Promise<string> {
   try {
-    console.log(`Fetching system prompt '${promptId}' from database...`);
-    
-    const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
-    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
-    
-    if (!supabaseUrl || !supabaseKey) {
-      console.error("Missing Supabase credentials: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set");
-      throw new Error("Missing Supabase credentials");
-    }
-    
-    // Create client with explicit options and no auth persistence
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      }
-    });
-    
-    console.log(`Initialized Supabase client for promptId: "${promptId}"`);
-    
-    // Direct query for the exact prompt ID - no fallbacks
-    const result = await supabase
+    console.log("Fetching system prompt from database");
+    const { data: promptData, error: promptError } = await supabase
       .from('system_prompts')
       .select('content')
       .eq('id', promptId)
       .single();
     
-    if (result.error) {
-      console.error(`Error fetching system prompt '${promptId}':`, result.error.message);
-      throw new Error(`Failed to retrieve prompt: ${result.error.message}`);
+    if (promptError) {
+      console.warn("Error fetching system prompt:", promptError.message);
+      console.log("Using default system prompt");
+      return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    if (!result.data?.content) {
-      console.error(`No content found for prompt '${promptId}'`);
-      throw new Error(`No content found for prompt '${promptId}'`);
-    }
+    console.log("Using system prompt:", {
+      promptLength: promptData.content.length,
+      promptFirstFewWords: promptData.content.substring(0, 50) + "..."
+    });
     
-    console.log(`Successfully retrieved prompt '${promptId}' from database (${result.data.content.length} chars)`);
-    console.log(`PROMPT_CONTENT_PREVIEW: ${result.data.content.substring(0, 100)}...`);
-    console.log(`PROMPT_CONTENT_LENGTH: ${result.data.content.length} characters`);
-    
-    return result.data.content;
+    return promptData.content;
   } catch (error) {
-    console.error("Critical error in getSystemPrompt:", error);
-    // Only use default as last resort
-    console.warn("CRITICAL: Using default system prompt due to database error");
+    console.error("Error fetching system prompt:", error);
     return DEFAULT_SUMMARIZATION_PROMPT;
   }
 }

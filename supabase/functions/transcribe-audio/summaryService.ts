@@ -48,38 +48,30 @@ async function generateTitle(transcription: string, language: string): Promise<s
     ? transcription.substring(0, 1500) + "..." + transcription.substring(transcription.length - 1500) 
     : transcription;
   
-  try {
-    // Fetch the title generation prompt directly
-    const systemPrompt = await getSystemPrompt('title_generation');
-    console.log(`Using title generation prompt (${systemPrompt.length} chars)`);
-    
-    const { languageInstruction } = getLanguageInstructions(language);
-    
-    const messages = [
-      {
-        role: "system",
-        content: `${systemPrompt}`
-      },
-      {
-        role: "user",
-        content: `Generate a concise, informative title (5-8 words) for this transcription. The title should capture the main topic and purpose. ${languageInstruction}\n\nTranscription:\n${titleContent}`
-      }
-    ];
-    
-    // Use the GPT-4 model for title generation
-    const titleText = await callOpenAIChatCompletion("gpt-4o-mini", messages);
-    
-    // Clean up the title (remove quotes if present)
-    let cleanTitle = titleText.replace(/^["']|["']$/g, '').trim();
-    
-    // Limit title length
-    if (cleanTitle.length > 100) {
-      cleanTitle = cleanTitle.substring(0, 97) + '...';
+  const systemPrompt = await getSystemPrompt('title_generation');
+  const { languageInstruction } = getLanguageInstructions(language);
+  
+  const messages = [
+    {
+      role: "system",
+      content: `${systemPrompt}`
+    },
+    {
+      role: "user",
+      content: `Generate a concise, informative title (5-8 words) for this transcription. The title should capture the main topic and purpose. ${languageInstruction}\n\nTranscription:\n${titleContent}`
     }
-    
-    return cleanTitle;
-  } catch (error) {
-    console.error("Error generating title:", error);
-    return `Transcription ${new Date().toLocaleDateString()}`;
+  ];
+  
+  // Use the GPT-4 model for title generation
+  const titleText = await callOpenAIChatCompletion("gpt-4o-mini", messages);
+  
+  // Clean up the title (remove quotes if present)
+  let cleanTitle = titleText.replace(/^["']|["']$/g, '').trim();
+  
+  // Limit title length
+  if (cleanTitle.length > 100) {
+    cleanTitle = cleanTitle.substring(0, 97) + '...';
   }
+  
+  return cleanTitle;
 }
