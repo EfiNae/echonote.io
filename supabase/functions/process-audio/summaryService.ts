@@ -10,16 +10,15 @@ import { generateSummary } from "./services/openaiClient.ts";
  */
 export async function createSummaryWithTitle(transcription: string, language: string = "en"): Promise<{ summary: string; title: string }> {
   try {
-    // Get the appropriate system prompt
+    // Get the appropriate system prompt - directly fetch the prompt we need
     let prompt;
     try {
       prompt = await getSystemPrompt("summary");
       console.log(`Retrieved system prompt for summary (${prompt.length} chars)`);
+      console.log(`PROMPT_PREVIEW: ${prompt.substring(0, 100)}...`);
     } catch (promptError) {
       console.error("Error getting system prompt:", promptError);
-      // Use a default prompt if the custom one can't be fetched
-      prompt = `You are a professional transcriptionist. Create a comprehensive summary with bullet points of the following transcription, highlighting key points, action items, and important discussions. Also create a title for this transcription.`;
-      console.log("Using default summary prompt due to error");
+      throw new Error(`Failed to get summary prompt: ${promptError.message}`);
     }
     
     // Generate the summary using OpenAI with retry logic
@@ -29,6 +28,7 @@ export async function createSummaryWithTitle(transcription: string, language: st
     
     while (attemptCount < maxAttempts) {
       try {
+        console.log(`Generating summary, attempt ${attemptCount + 1}/${maxAttempts}`);
         const { summary, title } = await generateSummary(transcription, prompt, language);
         return { summary, title };
       } catch (summaryError) {
@@ -49,15 +49,9 @@ export async function createSummaryWithTitle(transcription: string, language: st
       }
     }
     
-    // If all attempts failed, return a basic summary and title
-    console.error("Creating fallback summary due to persistent errors");
-    const fallbackTitle = `Transcription from ${new Date().toLocaleDateString()}`;
-    const fallbackSummary = `**Automatic summary could not be generated.**\n\nTranscription preview:\n\n${transcription.substring(0, 500)}...\n\n[Full transcription available below]`;
-    
-    return {
-      summary: fallbackSummary,
-      title: fallbackTitle
-    };
+    // If all attempts failed, provide detailed error
+    console.error("Creating error response due to persistent errors");
+    throw new Error(`Summary generation failed after ${maxAttempts} attempts: ${lastError?.message}`);
   } catch (error) {
     console.error("Critical error creating summary:", error);
     throw new Error(`Summary generation failed: ${error.message}`);

@@ -1,60 +1,10 @@
 
-import { supabaseClient } from './supabaseClient.ts';
+import { supabaseClient } from "./supabaseClient.ts";
 
-export async function getSystemPrompt(promptId: string): Promise<string> {
-  try {
-    console.log(`Fetching system prompt with ID: "${promptId}"`);
-    
-    // List of IDs to try in order of preference
-    const promptIdsToTry = [
-      promptId,
-      'meta_summary_generation',
-      'meta-summary',
-      'meta_summary',
-      'summary'
-    ];
-    
-    // Try each ID in order until one works
-    for (const id of promptIdsToTry) {
-      try {
-        console.log(`Trying to fetch prompt with ID: "${id}"`);
-        
-        const { data, error } = await supabaseClient
-          .from('system_prompts')
-          .select('content')
-          .eq('id', id)
-          .maybeSingle();
-          
-        if (error) {
-          console.warn(`Error fetching prompt with ID "${id}":`, error.message);
-          continue;
-        }
-        
-        if (data && data.content) {
-          console.log(`Successfully retrieved system prompt with ID "${id}" (${data.content.length} chars)`);
-          return data.content;
-        }
-        
-        console.log(`No content found for prompt ID "${id}", trying next ID...`);
-      } catch (err) {
-        console.warn(`Exception when fetching prompt with ID "${id}":`, err);
-        // Continue to next ID
-      }
-    }
-    
-    // If we got here, none of the IDs worked
-    console.warn(`No prompt found with any attempted IDs. Using fallback prompt.`);
-    return getFallbackPrompt();
-  } catch (error) {
-    console.error('Critical error in getSystemPrompt:', error);
-    console.warn('Using fallback prompt due to exception.');
-    return getFallbackPrompt();
-  }
-}
-
-function getFallbackPrompt(): string {
-  return `You are a Meta-Summary generator. Your task is to produce a comprehensive, well-organized synthesis of multiple summaries. 
-
+// Default system prompt to use only if database fetch fails completely
+const DEFAULT_META_SUMMARY_PROMPT = 
+  `You are a Meta-Summary generator. Your task is to produce a comprehensive, well-organized synthesis of multiple summaries.
+  
 INSTRUCTIONS:
 1. Analyze connections between the content and identify main themes.
 2. Create a cohesive narrative that captures all key insights.
@@ -65,7 +15,38 @@ INSTRUCTIONS:
 7. Preserve important technical details, statistics, and key quotes.
 8. Ensure your formatting is consistent throughout the document.
 9. Create a comprehensive summary that captures ALL key points from the summaries.
-10. Follow proper markdown formatting for clarity and readability.
+10. Follow proper markdown formatting for clarity and readability.`;
 
-The output should be structured with clear sections, bullet points where appropriate, and maintain the same level of detail and formality as the input summaries.`;
+export async function getSystemPrompt(promptId: string = 'meta_summary_generation'): Promise<string> {
+  try {
+    console.log(`Fetching system prompt '${promptId}' from database...`);
+    
+    // Direct query for the exact prompt ID
+    const { data, error } = await supabaseClient
+      .from('system_prompts')
+      .select('content')
+      .eq('id', promptId)
+      .single();
+    
+    if (error) {
+      console.error(`Error fetching system prompt '${promptId}':`, error.message);
+      throw new Error(`Failed to retrieve prompt: ${error.message}`);
+    }
+    
+    if (!data?.content) {
+      console.error(`No content found for prompt '${promptId}'`);
+      throw new Error(`No content found for prompt '${promptId}'`);
+    }
+    
+    console.log(`Successfully retrieved prompt '${promptId}' from database (${data.content.length} chars)`);
+    console.log(`PROMPT_CONTENT_PREVIEW: ${data.content.substring(0, 100)}...`);
+    console.log(`PROMPT_CONTENT_FULL: ${data.content}`);
+    
+    return data.content;
+  } catch (error) {
+    console.error("Critical error in getSystemPrompt:", error);
+    // Only use default as last resort
+    console.warn("CRITICAL: Using default meta-summary prompt due to database error");
+    return DEFAULT_META_SUMMARY_PROMPT;
+  }
 }

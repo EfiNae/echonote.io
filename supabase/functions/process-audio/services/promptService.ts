@@ -5,95 +5,54 @@
  * @returns The system prompt string
  */
 export async function getSystemPrompt(promptType: string): Promise<string> {
-  // For simplicity, we're using a hardcoded prompt
-  // In a production environment, these would be stored in a database
   try {
-    console.log(`Attempting to fetch ${promptType} prompt...`);
+    console.log(`Attempting to fetch ${promptType} prompt from database...`);
     
-    // First try to fetch from database, catching any errors
-    try {
-      // Import and initialize Supabase client with consistent approach
-      const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.39.3');
-      const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
-      const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
-      
-      if (!supabaseUrl || !supabaseKey) {
-        console.warn("Missing Supabase credentials, using fallback prompt");
-        return getFallbackPrompt(promptType);
-      }
-      
-      // Create client with explicit options and no auth persistence
-      const supabase = createClient(supabaseUrl, supabaseKey, {
-        auth: {
-          persistSession: false,
-          autoRefreshToken: false,
-        }
-      });
-      
-      console.log(`Initialized Supabase client, fetching prompt with id: "${promptType}"`);
-      
-      // Try different prompt IDs if the specific one isn't found
-      let promptData = null;
-      let promptError = null;
-      
-      // First try with the exact ID
-      const result = await supabase
-        .from('system_prompts')
-        .select('content')
-        .eq('id', promptType)
-        .maybeSingle();
-      
-      promptData = result.data;
-      promptError = result.error;
-      
-      // If not found, try with standardized ID
-      if (!promptData && promptType !== 'summary') {
-        console.log(`No prompt found with ID "${promptType}", trying "summary" as fallback...`);
-        
-        const fallbackResult = await supabase
-          .from('system_prompts')
-          .select('content')
-          .eq('id', 'summary')
-          .maybeSingle();
-          
-        promptData = fallbackResult.data;
-        promptError = fallbackResult.error;
-      }
-      
-      // Also try with "summarization" as another fallback
-      if (!promptData && promptType !== 'summarization') {
-        console.log(`Still no prompt found, trying "summarization" as final fallback...`);
-        
-        const finalFallbackResult = await supabase
-          .from('system_prompts')
-          .select('content')
-          .eq('id', 'summarization')
-          .maybeSingle();
-          
-        promptData = finalFallbackResult.data;
-        promptError = finalFallbackResult.error;
-      }
-      
-      if (promptError) {
-        console.error(`Database error when fetching prompt: ${promptError.message}`, promptError);
-        throw new Error(`Database error: ${promptError.message}`);
-      }
-      
-      if (promptData?.content) {
-        console.log(`Successfully retrieved prompt with ${promptData.content.length} chars`);
-        return promptData.content;
-      } else {
-        console.warn(`No prompt found with any attempted IDs, using fallback`);
-      }
-    } catch (dbError) {
-      console.error("Error fetching prompt from database:", dbError);
-      console.warn("Using fallback prompt due to database error");
+    // Import and initialize Supabase client
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.39.3');
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
+    
+    if (!supabaseUrl || !supabaseKey) {
+      console.error("Missing Supabase credentials: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set");
+      throw new Error("Missing Supabase credentials");
     }
     
-    // If we're still here, we need to use the fallback
-    return getFallbackPrompt(promptType);
+    // Create client with explicit options and no auth persistence
+    const supabase = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      }
+    });
+    
+    console.log(`Initialized Supabase client, fetching prompt with id: "${promptType}"`);
+    
+    // Direct query for the exact prompt ID - no fallbacks
+    const result = await supabase
+      .from('system_prompts')
+      .select('content')
+      .eq('id', promptType)
+      .single();
+    
+    if (result.error) {
+      console.error(`Error fetching system prompt '${promptType}':`, result.error.message);
+      throw new Error(`Failed to retrieve prompt: ${result.error.message}`);
+    }
+    
+    if (!result.data?.content) {
+      console.error(`No content found for prompt '${promptType}'`);
+      throw new Error(`No content found for prompt '${promptType}'`);
+    }
+    
+    console.log(`Successfully retrieved prompt '${promptType}' from database (${result.data.content.length} chars)`);
+    console.log(`PROMPT_CONTENT_PREVIEW: ${result.data.content.substring(0, 100)}...`);
+    console.log(`PROMPT_CONTENT_FULL: ${result.data.content}`);
+    
+    return result.data.content;
   } catch (error) {
     console.error("Critical error in getSystemPrompt:", error);
+    // Return a basic prompt as a fallback for critical errors
     return getFallbackPrompt(promptType);
   }
 }
@@ -148,4 +107,3 @@ INSTRUCTIONS:
   // Default general-purpose prompt
   return `You are a helpful assistant. Please analyze the provided text and create a concise summary.`;
 }
-

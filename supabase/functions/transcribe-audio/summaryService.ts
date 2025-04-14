@@ -49,7 +49,7 @@ async function generateTitle(transcription: string, language: string): Promise<s
     : transcription;
   
   try {
-    // Fetch the title generation prompt
+    // Fetch the title generation prompt directly
     const systemPrompt = await getSystemPrompt('title_generation');
     console.log(`Using title generation prompt (${systemPrompt.length} chars)`);
     

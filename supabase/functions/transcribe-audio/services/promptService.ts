@@ -1,7 +1,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
-// Default system prompt to use if database fetch fails
+// Default system prompt to use only if database fetch fails completely
 const DEFAULT_SUMMARIZATION_PROMPT = 
   "You are an AI assistant that summarizes transcribed text into key points. Format the summary as structured notes with key concepts, decisions, action items, and important discussion points.";
 
@@ -14,7 +14,7 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     
     if (!supabaseUrl || !supabaseKey) {
       console.error("Missing Supabase credentials: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set");
-      return DEFAULT_SUMMARIZATION_PROMPT;
+      throw new Error("Missing Supabase credentials");
     }
     
     // Create client with explicit options and no auth persistence
@@ -27,76 +27,32 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     
     console.log(`Initialized Supabase client for promptId: "${promptId}"`);
     
-    // First try with the exact ID (prioritize summarization)
+    // Direct query for the exact prompt ID - no fallbacks
     const result = await supabase
       .from('system_prompts')
       .select('content')
       .eq('id', promptId)
-      .maybeSingle();
+      .single();
     
     if (result.error) {
       console.error(`Error fetching system prompt '${promptId}':`, result.error.message);
-      
-      // Try with alternative ID if the first one fails
-      if (promptId !== 'summary') {
-        console.log(`Trying fallback prompt 'summary'...`);
-        const fallbackResult = await supabase
-          .from('system_prompts')
-          .select('content')
-          .eq('id', 'summary')
-          .maybeSingle();
-        
-        if (!fallbackResult.error && fallbackResult.data?.content) {
-          console.log(`Successfully retrieved fallback prompt 'summary'`);
-          // Log the first 100 chars of the prompt content for verification
-          console.log(`PROMPT_CONTENT_PREVIEW: ${fallbackResult.data.content.substring(0, 100)}...`);
-          console.log(`PROMPT_CONTENT_LENGTH: ${fallbackResult.data.content.length} characters`);
-          console.log(`PROMPT_CONTENT_FULL: ${fallbackResult.data.content}`);
-          return fallbackResult.data.content;
-        }
-      }
-      
-      console.warn(`Could not retrieve any prompt from database, using default`);
-      return DEFAULT_SUMMARIZATION_PROMPT;
+      throw new Error(`Failed to retrieve prompt: ${result.error.message}`);
     }
     
-    if (result.data?.content) {
-      console.log(`Successfully retrieved prompt '${promptId}' from database (${result.data.content.length} chars)`);
-      // Log detailed information about the retrieved prompt
-      console.log(`PROMPT_CONTENT_PREVIEW: ${result.data.content.substring(0, 100)}...`);
-      console.log(`PROMPT_CONTENT_LENGTH: ${result.data.content.length} characters`);
-      console.log(`PROMPT_CONTENT_FULL: ${result.data.content}`);
-      return result.data.content;
-    } 
-    
-    // If no data was found with the exact ID, try alternatives
-    console.log(`No prompt found with ID '${promptId}', trying alternative IDs...`);
-    
-    const alternativeIds = ['summarization', 'summary'];
-    for (const altId of alternativeIds) {
-      if (altId === promptId) continue; // Skip if we already tried this ID
-      
-      console.log(`Trying alternative ID: '${altId}'...`);
-      const altResult = await supabase
-        .from('system_prompts')
-        .select('content')
-        .eq('id', altId)
-        .maybeSingle();
-      
-      if (!altResult.error && altResult.data?.content) {
-        console.log(`Successfully retrieved alternative prompt '${altId}'`);
-        // Log the first 100 chars of the prompt content for verification
-        console.log(`PROMPT_CONTENT_PREVIEW: ${altResult.data.content.substring(0, 100)}...`);
-        console.log(`PROMPT_CONTENT_LENGTH: ${altResult.data.content.length} characters`);
-        console.log(`PROMPT_CONTENT_FULL: ${altResult.data.content}`);
-        return altResult.data.content;
-      }
+    if (!result.data?.content) {
+      console.error(`No content found for prompt '${promptId}'`);
+      throw new Error(`No content found for prompt '${promptId}'`);
     }
     
-    console.warn("No suitable prompt found in database, using default system prompt");
-    return DEFAULT_SUMMARIZATION_PROMPT;
+    console.log(`Successfully retrieved prompt '${promptId}' from database (${result.data.content.length} chars)`);
+    console.log(`PROMPT_CONTENT_PREVIEW: ${result.data.content.substring(0, 100)}...`);
+    console.log(`PROMPT_CONTENT_LENGTH: ${result.data.content.length} characters`);
+    
+    return result.data.content;
   } catch (error) {
     console.error("Critical error in getSystemPrompt:", error);
+    // Only use default as last resort
+    console.warn("CRITICAL: Using default system prompt due to database error");
     return DEFAULT_SUMMARIZATION_PROMPT;
   }
 }
