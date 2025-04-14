@@ -1,6 +1,5 @@
 
 import { useState, useEffect, useRef } from "react";
-import { cleanTitleText } from "@/utils/titleFormatting";
 
 interface EditableTitleProps {
   initialTitle: string;
@@ -10,19 +9,15 @@ interface EditableTitleProps {
 }
 
 const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: EditableTitleProps) => {
-  // Clean the title first to ensure no markdown or "Title:" prefix is displayed
-  const cleanTitle = initialTitle ? cleanTitleText(initialTitle) : '';
-  const [title, setTitle] = useState(cleanTitle);
+  const [title, setTitle] = useState(initialTitle);
   const titleRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
-    // Clean the title when it changes
-    const cleanedTitle = cleanTitleText(initialTitle);
-    setTitle(cleanedTitle);
+    setTitle(initialTitle);
     
     // Update the DOM content when initialTitle changes
     if (titleRef.current) {
-      titleRef.current.textContent = cleanedTitle;
+      titleRef.current.textContent = initialTitle;
     }
   }, [initialTitle]);
 
@@ -56,7 +51,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         data-placeholder={title ? "" : "Enter a title..."}
         style={{ outline: "none" }}
       >
-        {title}
+        {initialTitle}
       </div>
     </div>
   );

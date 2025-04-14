@@ -18,21 +18,9 @@ export async function callOpenAIChatCompletion(
   model: string,
   messages: Array<{ role: string; content: string }>,
   temperature: number = 0.3,
-  maxTokens: number = 5000
+  maxTokens: number = 5000  // Increased default from 4000 to 5000
 ): Promise<string> {
   try {
-    // Log the actual prompt being sent to OpenAI for debugging
-    const systemMessage = messages.find(msg => msg.role === "system");
-    if (systemMessage) {
-      console.log("Using system prompt for OpenAI call:", {
-        model,
-        promptPreview: systemMessage.content.substring(0, 100) + "...",
-        promptLength: systemMessage.content.length,
-        temperature,
-        maxTokens
-      });
-    }
-
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {

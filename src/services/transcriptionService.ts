@@ -1,14 +1,13 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
-import { cleanTitleText } from '@/utils/titleFormatting';
 
 export const transcribeAudio = async (
   audioData: string,
   profile: UserProfile,
   mimeType: string = 'audio/mpeg',
   originalMimeType: string = 'audio/mpeg'
-): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean; title: string }> => {
+): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
   console.log('Sending to transcription service', {
     base64Length: audioData.length,
     estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
@@ -44,17 +43,11 @@ export const transcribeAudio = async (
       data.summary = 'Summary generation failed. Please try again or manually review the transcription.';
     }
 
-    // Clean the title if provided, or use a default
-    const cleanTitle = data.title ? 
-      cleanTitleText(data.title) : 
-      `Meeting Note ${new Date().toLocaleString()}`;
-
     console.log('Transcription complete', {
       transcriptionLength: data.transcription.length,
       summaryLength: data.summary.length,
       language: data.language || 'en',
       isRTL: data.isRTL || false,
-      title: cleanTitle,
       model: data.processingDetails?.model || 'gpt-4o-mini',
       timestamp: new Date().toISOString()
     });
@@ -62,7 +55,6 @@ export const transcribeAudio = async (
     return {
       transcription: data.transcription,
       summary: data.summary,
-      title: cleanTitle,
       language: data.language || 'en',
       isRTL: data.isRTL || false
     };

@@ -1,7 +1,6 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
-import { cleanTitleText } from '@/utils/titleFormatting';
 
 export const createNote = async (
   profile: UserProfile,
@@ -23,8 +22,8 @@ export const createNote = async (
   });
 
   try {
-    // Clean the title before saving - remove markdown, "Title:" prefix, etc.
-    const noteTitle = title ? cleanTitleText(title) : `Meeting Note ${new Date().toLocaleString()}`;
+    // Use provided title or generate a default one
+    const noteTitle = title || `Meeting Note ${new Date().toLocaleString()}`;
 
     const { error } = await supabase
       .from('notes')
@@ -63,11 +62,6 @@ export const updateNote = async (
   }
 ): Promise<void> => {
   console.log('Updating note', { noteId, updates });
-  
-  // If title is being updated, clean it first
-  if (updates.title) {
-    updates.title = cleanTitleText(updates.title);
-  }
 
   try {
     const { error } = await supabase

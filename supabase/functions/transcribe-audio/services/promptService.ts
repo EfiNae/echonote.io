@@ -10,119 +10,49 @@ const supabase = createClient(supabaseUrl, supabaseKey);
 const DEFAULT_SUMMARIZATION_PROMPT = 
   "You are an AI assistant that summarizes transcribed text into key points. Format the summary as structured notes with key concepts, decisions, action items, and important discussion points.";
 
-export async function getSystemPrompt(promptId: string = 'summarization', language: string = 'en'): Promise<string> {
+export async function getSystemPrompt(promptId: string = 'summarization'): Promise<string> {
   try {
-    console.log(`[PROMPT SERVICE] Attempting to fetch system prompt '${promptId}' from database for language '${language}'`);
-    console.log(`[PROMPT SERVICE] Database URL: ${supabaseUrl.substring(0, 20)}...`); // Partially hide URL
-    
-    // Fetch the prompt with detailed logging
+    console.log("Fetching system prompt from database");
     const { data: promptData, error: promptError } = await supabase
       .from('system_prompts')
-      .select('content, id')
+      .select('content')
       .eq('id', promptId)
-      .maybeSingle();
-    
-    console.log(`[PROMPT SERVICE] Database query result:`, {
-      hasPromptData: !!promptData,
-      hasPromptError: !!promptError
-    });
+      .single();
     
     if (promptError) {
-      console.error(`[PROMPT SERVICE] Error fetching system prompt:`, promptError.message);
-      console.log(`[PROMPT SERVICE] Using default system prompt due to database error`);
-      return addLanguageInstruction(DEFAULT_SUMMARIZATION_PROMPT, language);
+      console.warn("Error fetching system prompt:", promptError.message);
+      console.log("Using default system prompt");
+      return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    if (!promptData) {
-      console.warn(`[PROMPT SERVICE] No prompt found with ID '${promptId}'`);
-      console.log(`[PROMPT SERVICE] Using default system prompt due to missing prompt record`);
-      return addLanguageInstruction(DEFAULT_SUMMARIZATION_PROMPT, language);
-    }
-    
-    if (!promptData.content || promptData.content.trim() === '') {
-      console.warn(`[PROMPT SERVICE] System prompt '${promptId}' exists but has empty content`);
-      console.log(`[PROMPT SERVICE] Using default system prompt due to empty content`);
-      return addLanguageInstruction(DEFAULT_SUMMARIZATION_PROMPT, language);
-    }
-    
-    console.log(`[PROMPT SERVICE] Successfully retrieved system prompt:`, {
-      promptId,
+    console.log("Using system prompt:", {
       promptLength: promptData.content.length,
-      promptFirstFewWords: promptData.content.substring(0, 200) + "...",
-      wholePrompt: promptData.content // Log the entire prompt for debugging
+      promptFirstFewWords: promptData.content.substring(0, 50) + "..."
     });
     
-    // Add language instruction to the prompt
-    return addLanguageInstruction(promptData.content, language);
+    return promptData.content;
   } catch (error) {
-    console.error(`[PROMPT SERVICE] Unexpected error fetching system prompt:`, error);
-    console.log(`[PROMPT SERVICE] Using default system prompt due to unexpected error`);
-    return addLanguageInstruction(DEFAULT_SUMMARIZATION_PROMPT, language);
+    console.error("Error fetching system prompt:", error);
+    return DEFAULT_SUMMARIZATION_PROMPT;
   }
 }
 
-/**
- * Adds language-specific instruction to the prompt
- * @param prompt The original system prompt
- * @param language The language code (e.g., 'en', 'he', 'ar')
- * @returns The prompt with added language instruction
- */
-function addLanguageInstruction(prompt: string, language: string): string {
-  // If the language is the default (English), no need to add instruction
-  if (!language || language === 'en') {
-    return prompt;
-  }
-  
-  let languageInstruction = "";
-  
-  // Add specific language instructions based on language code
-  switch (language) {
-    case 'he':
-      languageInstruction = "השיחה היא בעברית. סכם בעברית בלבד.\n\n";
-      break;
-    case 'ar':
-      languageInstruction = "المحادثة باللغة العربية. يرجى تلخيصها باللغة العربية فقط.\n\n";
-      break;
-    default:
-      // For other languages, use a generic instruction in English
-      const languageName = getLanguageName(language);
-      languageInstruction = `The conversation is in ${languageName}. Please summarize in ${languageName} only.\n\n`;
-  }
-  
-  console.log(`[PROMPT SERVICE] Adding language instruction for ${language}: "${languageInstruction.trim()}"`);
-  
-  return languageInstruction + prompt;
-}
-
-/**
- * Get the language name from language code
- * @param languageCode The ISO language code
- * @returns The language name in English
- */
-function getLanguageName(languageCode: string): string {
-  const languageMap: Record<string, string> = {
-    'en': 'English',
-    'he': 'Hebrew',
-    'ar': 'Arabic',
-    'es': 'Spanish',
-    'fr': 'French',
-    'de': 'German',
-    'it': 'Italian',
-    'ja': 'Japanese',
-    'ko': 'Korean',
-    'pt': 'Portuguese',
-    'ru': 'Russian',
-    'zh': 'Chinese'
-  };
-  
-  return languageMap[languageCode] || languageCode;
-}
-
-// These functions are no longer used, but kept for backward compatibility
-// They will be removed in code simplification phase 2
 export function getFormattingInstructions(): string {
-  console.log(`[PROMPT SERVICE] WARNING: getFormattingInstructions() called but no longer used`);
-  return "";
+  return `
+Follow these formatting rules strictly:
+1. Organize the summary into distinct sections with clear headers.
+2. Each section should have a descriptive title followed by bullet points.
+3. Use bullet points (•) for all list items.
+4. Keep related information grouped under the same section.
+5. Make sections for different topics or aspects discussed.
+6. Bold important terms or phrases using ** or __ markdown.
+7. Use a hierarchical structure with main points and sub-points where appropriate.
+8. Format is CRITICAL - maintain consistent spacing and indentation.
+9. Create a COMPREHENSIVE summary that captures ALL key points from the transcription.
+10. DO NOT truncate your response - ensure all relevant information is captured and formatted properly.
+11. NEVER EVER end a section abruptly - always complete your thoughts and sections.
+12. CRITICALLY IMPORTANT: if you don't have enough tokens to complete the summary properly, shorten it but make sure it remains complete and well-structured.
+`;
 }
 
 export function getLanguageInstructions(language: string): {
@@ -130,11 +60,12 @@ export function getLanguageInstructions(language: string): {
   directionInstruction: string;
   isRTL: boolean;
 } {
-  console.log(`[PROMPT SERVICE] WARNING: getLanguageInstructions() called but no longer used`);
-  const isRTL = ['he', 'ar', 'fa', 'ur'].includes(language);
-  return { 
-    languageInstruction: "", 
-    directionInstruction: "", 
-    isRTL 
-  };
+  const languageInstruction = `You MUST provide your summary in ${language} language ONLY. DO NOT translate to English.`;
+  
+  // Determine if it's RTL language
+  const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
+  const isRTL = rtlLanguages.includes(language);
+  const directionInstruction = isRTL ? "Format the text for right-to-left reading." : "";
+  
+  return { languageInstruction, directionInstruction, isRTL };
 }
