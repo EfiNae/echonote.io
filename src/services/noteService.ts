@@ -1,6 +1,7 @@
 
 import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
+import { cleanTitleText } from '@/utils/titleFormatting';
 
 export const createNote = async (
   profile: UserProfile,
@@ -85,30 +86,3 @@ export const updateNote = async (
     throw error;
   }
 };
-
-/**
- * Cleans title text by removing markdown formatting and prefixes
- * @param titleText The raw title text
- * @returns A clean plain text title
- */
-function cleanTitleText(titleText: string): string {
-  if (!titleText) {
-    return `Meeting Note ${new Date().toLocaleString()}`;
-  }
-  
-  // Remove any markdown formatting (**, ##, etc.)
-  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
-  
-  // Remove any "Title:" prefix if present
-  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
-  
-  // Trim any extra whitespace
-  cleanedTitle = cleanedTitle.trim();
-  
-  // If the title is empty after cleaning, provide a default
-  if (!cleanedTitle) {
-    cleanedTitle = `Meeting Note ${new Date().toLocaleString()}`;
-  }
-  
-  return cleanedTitle;
-}

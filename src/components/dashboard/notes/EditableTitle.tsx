@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useRef } from "react";
+import { cleanTitleText } from "@/utils/titleFormatting";
 
 interface EditableTitleProps {
   initialTitle: string;
@@ -60,27 +61,5 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
     </div>
   );
 };
-
-/**
- * Cleans title text by removing markdown formatting and prefixes
- * @param titleText The raw title text
- * @returns A clean plain text title
- */
-function cleanTitleText(titleText: string): string {
-  if (!titleText) {
-    return '';
-  }
-  
-  // Remove any markdown formatting (**, ##, etc.)
-  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
-  
-  // Remove any "Title:" prefix if present
-  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
-  
-  // Trim any extra whitespace
-  cleanedTitle = cleanedTitle.trim();
-  
-  return cleanedTitle;
-}
 
 export default EditableTitle;

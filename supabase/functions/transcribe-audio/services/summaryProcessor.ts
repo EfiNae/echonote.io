@@ -1,7 +1,7 @@
 
 import { chunkTranscription, isCompleteSummary } from "../utils/transcriptionUtils.ts";
 import { callOpenAIChatCompletion } from "./openaiClient.ts";
-import { getSystemPrompt, getFormattingInstructions, getLanguageInstructions } from "./promptService.ts";
+import { getSystemPrompt } from "./promptService.ts";
 
 // Process a single chunk of transcription
 export async function processSingleChunk(
@@ -13,7 +13,7 @@ export async function processSingleChunk(
   console.log(`[SUMMARY PROCESSOR] Processing chunk ${chunkIndex+1}/${totalChunks} (${chunk.length} chars)`);
   
   // Fetch the prompt from the database
-  const systemPrompt = await getSystemPrompt('summarization');
+  const systemPrompt = await getSystemPrompt('summarization', language);
   console.log(`[SUMMARY PROCESSOR] Retrieved system prompt:`, {
     id: 'summarization',
     fullPromptFirstParagraph: systemPrompt.split('\n\n')[0],
@@ -46,7 +46,7 @@ export async function combineChunkSummaries(
   console.log("Combining chunk summaries into a cohesive final summary");
   
   // Fetch the prompt from the database
-  const systemPrompt = await getSystemPrompt('summarization');
+  const systemPrompt = await getSystemPrompt('summarization', language);
   console.log(`Retrieved system prompt for combining summaries (length: ${systemPrompt.length})`);
   
   const messages = [
@@ -71,7 +71,7 @@ export async function retrySummarization(
   console.log("Summary appears incomplete, retrying with more focused prompt...");
   
   // Fetch the prompt from the database
-  const systemPrompt = await getSystemPrompt('summarization');
+  const systemPrompt = await getSystemPrompt('summarization', language);
   console.log(`Retrieved system prompt for retry summarization (length: ${systemPrompt.length})`);
   
   const messages = [
