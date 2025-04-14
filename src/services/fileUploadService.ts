@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { UserProfile } from '@/types/notes';
 
 // Maximum number of retries for API calls
-const MAX_RETRIES = 3;
+const MAX_RETRIES = 2;
 // Delay between retries in milliseconds
 const RETRY_DELAY = 3000;
 
@@ -15,7 +15,7 @@ const RETRY_DELAY = 3000;
  */
 export const handleFileTranscription = async (
   audioFile: File,
-  profile: UserProfile | null
+  profile: UserProfile
 ) => {
   try {
     console.log('Converting audio blob to base64...', {
@@ -73,8 +73,8 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     } 
-    // For larger files (8MB to 50MB), use the chunk-based processing approach
-    else if (fileSizeInMB <= 50) {
+    // For larger files (8MB to 60MB), use the chunk-based processing approach
+    else if (fileSizeInMB <= 60) {
       console.log('File is too large for direct processing, using chunked approach');
       
       // Call the process-audio function designed for larger files
@@ -97,9 +97,9 @@ export const handleFileTranscription = async (
 
       return processTranscriptionResult(data);
     }
-    // For files larger than 50MB, reject the upload
+    // For files larger than 60MB, reject the upload
     else {
-      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 50MB.`);
+      throw new Error(`File is too large (${fileSizeInMB.toFixed(2)}MB). Maximum allowed size is 60MB.`);
     }
   } catch (error) {
     console.error('Error transcribing audio:', error);

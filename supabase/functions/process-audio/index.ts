@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { handleAudioProcessing, validateRequestSize, getCorsHeaders } from "./services/requestHandler.ts";
 
 // Maximum execution time (increased for large files)
-const FUNCTION_TIMEOUT = 90 * 1000; // 90 seconds
+const FUNCTION_TIMEOUT = 60 * 1000; // 60 seconds
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders();

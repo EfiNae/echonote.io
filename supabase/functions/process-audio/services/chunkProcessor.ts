@@ -10,15 +10,15 @@ import { transcribeWithWhisper } from "../whisperService.ts";
  * @param maxChunkSize Maximum size per chunk in bytes
  * @returns Array of base64 string chunks
  */
-export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 2 * 1024 * 1024): string[] {
+export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 3 * 1024 * 1024): string[] {
   // Base64 uses about 4 characters to represent 3 bytes
   // So we need to adjust the chunk size accordingly
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
   // Create chunks with some overlap to avoid losing words between chunks
   const chunks = [];
-  // Use a 15% overlap between chunks to prevent words being cut off
-  const overlapChars = Math.floor(charactersPerChunk * 0.15);
+  // Use a 10% overlap between chunks to prevent words being cut off
+  const overlapChars = Math.floor(charactersPerChunk * 0.1);
   
   let startPos = 0;
   while (startPos < base64Data.length) {
@@ -54,15 +54,13 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
     
     // Add retries for each chunk
     let retries = 0;
-    const maxRetries = 3;
+    const maxRetries = 2;
     let success = false;
     
     while (!success && retries <= maxRetries) {
       try {
         if (retries > 0) {
           console.log(`Retry #${retries} for chunk ${i+1}`);
-          // Add a short delay between retries to avoid overwhelming the API
-          await new Promise(resolve => setTimeout(resolve, 1000 * retries));
         }
         
         const { text: chunkTranscription, language } = await transcribeWithWhisper(chunks[i], fileType);
@@ -91,12 +89,10 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
           console.warn(`Failed to process chunk ${i+1} after ${maxRetries+1} attempts. Continuing with next chunk.`);
           break;
         }
+        
+        // Wait a short time before retrying
+        await new Promise(resolve => setTimeout(resolve, 1000));
       }
-    }
-    
-    // Add a small delay between chunk processing to avoid rate limits
-    if (i < chunks.length - 1) {
-      await new Promise(resolve => setTimeout(resolve, 500));
     }
   }
   
