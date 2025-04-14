@@ -20,7 +20,6 @@ export async function processSingleChunk(
     promptLength: systemPrompt.length
   });
   
-  // Rest of the existing function remains the same
   const formattingInstructions = getFormattingInstructions();
   const { languageInstruction, directionInstruction } = getLanguageInstructions(language);
   
