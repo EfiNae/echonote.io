@@ -10,11 +10,12 @@ export async function processSingleChunk(
   chunkIndex: number = 0,
   totalChunks: number = 1
 ): Promise<string> {
-  console.log(`Processing chunk ${chunkIndex+1}/${totalChunks} (${chunk.length} chars)`);
+  console.log(`[SUMMARY PROCESSOR] Processing chunk ${chunkIndex+1}/${totalChunks} (${chunk.length} chars)`);
   
   // Fetch the prompt from the database
   const systemPrompt = await getSystemPrompt();
-  console.log(`Retrieved system prompt for summarization (length: ${systemPrompt.length})`);
+  console.log(`[SUMMARY PROCESSOR] Retrieved system prompt for summarization (length: ${systemPrompt.length})`);
+  console.log(`[SUMMARY PROCESSOR] Prompt preview: ${systemPrompt.substring(0, 100)}...`);
   
   const formattingInstructions = getFormattingInstructions();
   const { languageInstruction, directionInstruction } = getLanguageInstructions(language);

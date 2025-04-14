@@ -12,35 +12,43 @@ const DEFAULT_SUMMARIZATION_PROMPT =
 
 export async function getSystemPrompt(promptId: string = 'summarization'): Promise<string> {
   try {
-    console.log(`Fetching system prompt '${promptId}' from database`);
+    console.log(`[PROMPT SERVICE] Attempting to fetch system prompt '${promptId}' from database`);
+    
+    // Fetch the prompt with detailed logging
     const { data: promptData, error: promptError } = await supabase
       .from('system_prompts')
-      .select('content')
+      .select('content, id')
       .eq('id', promptId)
-      .single();
+      .maybeSingle();
     
     if (promptError) {
-      console.error("Error fetching system prompt:", promptError.message);
-      console.log("Using default system prompt due to database error");
+      console.error(`[PROMPT SERVICE] Error fetching system prompt:`, promptError.message);
+      console.log(`[PROMPT SERVICE] Using default system prompt due to database error`);
       return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    if (!promptData || !promptData.content || promptData.content.trim() === '') {
-      console.warn(`System prompt '${promptId}' exists but has empty content`);
-      console.log("Using default system prompt due to empty content");
+    if (!promptData) {
+      console.warn(`[PROMPT SERVICE] No prompt found with ID '${promptId}'`);
+      console.log(`[PROMPT SERVICE] Using default system prompt due to missing prompt record`);
       return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    console.log("Successfully retrieved system prompt:", {
+    if (!promptData.content || promptData.content.trim() === '') {
+      console.warn(`[PROMPT SERVICE] System prompt '${promptId}' exists but has empty content`);
+      console.log(`[PROMPT SERVICE] Using default system prompt due to empty content`);
+      return DEFAULT_SUMMARIZATION_PROMPT;
+    }
+    
+    console.log(`[PROMPT SERVICE] Successfully retrieved system prompt:`, {
       promptId,
       promptLength: promptData.content.length,
-      promptFirstFewWords: promptData.content.substring(0, 50) + "..."
+      promptFirstFewWords: promptData.content.substring(0, 100) + "..."
     });
     
     return promptData.content;
   } catch (error) {
-    console.error("Unexpected error fetching system prompt:", error);
-    console.log("Using default system prompt due to unexpected error");
+    console.error(`[PROMPT SERVICE] Unexpected error fetching system prompt:`, error);
+    console.log(`[PROMPT SERVICE] Using default system prompt due to unexpected error`);
     return DEFAULT_SUMMARIZATION_PROMPT;
   }
 }

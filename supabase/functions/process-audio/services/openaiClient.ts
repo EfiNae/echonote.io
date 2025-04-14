@@ -17,9 +17,11 @@ export async function generateSummary(
   if (!OPENAI_API_KEY) {
     throw new Error("OPENAI_API_KEY is not set");
   }
-
-  console.log(`Generating summary using GPT-4o-mini for ${language} content`);
-  console.log(`Using system prompt (first 100 chars): ${systemPrompt.substring(0, 100)}...`);
+  
+  // Log the actual prompt being used for summarization
+  console.log(`[OPENAI CLIENT] Generating summary using GPT-4o-mini for ${language} content`);
+  console.log(`[OPENAI CLIENT] System prompt being used (first 150 chars): ${systemPrompt.substring(0, 150)}...`);
+  console.log(`[OPENAI CLIENT] System prompt length: ${systemPrompt.length} characters`);
   
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -41,7 +43,7 @@ export async function generateSummary(
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error("OpenAI API error:", errorText);
+      console.error("[OPENAI CLIENT] OpenAI API error:", errorText);
       throw new Error(`Summary generation failed: ${response.status} ${errorText}`);
     }
 
@@ -57,7 +59,7 @@ export async function generateSummary(
     
     return { summary, title };
   } catch (error) {
-    console.error("Error in OpenAI summary generation:", error);
+    console.error("[OPENAI CLIENT] Error in OpenAI summary generation:", error);
     throw error;
   }
 }

@@ -5,17 +5,17 @@ import { chunkTranscription, isCompleteSummary } from "./utils/transcriptionUtil
 import { processSingleChunk, combineChunkSummaries, retrySummarization } from "./services/summaryProcessor.ts";
 
 export async function createSummaryWithTitle(transcription: string, language: string = 'en'): Promise<{ summary: string, title: string }> {
-  console.log(`Creating summary with title for ${transcription.length} chars of text in ${language} language`);
+  console.log(`[SUMMARY SERVICE] Creating summary with title for ${transcription.length} chars of text in ${language} language`);
   
   // Generate title separately from summary
   const title = await generateTitle(transcription, language);
-  console.log(`Generated title: "${title}"`);
+  console.log(`[SUMMARY SERVICE] Generated title: "${title}"`);
   
   // For very long transcriptions, chunk them and process separately
   let summary: string;
   if (transcription.length > 10000) {
     const chunks = chunkTranscription(transcription, 10000);
-    console.log(`Processing ${chunks.length} chunks of transcription`);
+    console.log(`[SUMMARY SERVICE] Processing ${chunks.length} chunks of transcription`);
     
     // Process each chunk
     const chunkSummaries = await Promise.all(
@@ -33,7 +33,7 @@ export async function createSummaryWithTitle(transcription: string, language: st
   
   // Check if summary seems incomplete
   if (!isCompleteSummary(summary)) {
-    console.log("Summary appears incomplete, retrying...");
+    console.log("[SUMMARY SERVICE] Summary appears incomplete, retrying...");
     summary = await retrySummarization(transcription, language);
   }
   
@@ -41,7 +41,7 @@ export async function createSummaryWithTitle(transcription: string, language: st
 }
 
 async function generateTitle(transcription: string, language: string): Promise<string> {
-  console.log("Generating title from transcription");
+  console.log("[SUMMARY SERVICE] Generating title from transcription");
 
   // Use a smaller portion of the transcription for title generation
   const titleContent = transcription.length > 3000 
@@ -50,7 +50,8 @@ async function generateTitle(transcription: string, language: string): Promise<s
   
   // Get the system prompt from the database for title generation
   const systemPrompt = await getSystemPrompt('title_generation');
-  console.log(`Retrieved system prompt for title generation (length: ${systemPrompt.length})`);
+  console.log(`[SUMMARY SERVICE] Retrieved system prompt for title generation (length: ${systemPrompt.length})`);
+  console.log(`[SUMMARY SERVICE] Title prompt preview: ${systemPrompt.substring(0, 100)}...`);
   
   const { languageInstruction } = getLanguageInstructions(language);
   
