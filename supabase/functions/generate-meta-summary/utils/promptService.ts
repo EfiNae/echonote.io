@@ -6,44 +6,50 @@ export async function getSystemPrompt(promptId: string): Promise<string> {
     console.log(`Fetching system prompt with ID: "${promptId}"`);
     
     // First try the exact ID that was passed
-    let { data, error } = await supabaseClient
-      .from('system_prompts')
-      .select('content')
-      .eq('id', promptId)
-      .single();
-
-    // If not found with the exact ID, try the standardized ID format
-    if (error || !data) {
-      console.log(`No prompt found with ID "${promptId}", trying "meta_summary_generation"...`);
-      
-      // Try the standard ID format
-      ({ data, error } = await supabaseClient
+    try {
+      let { data, error } = await supabaseClient
         .from('system_prompts')
         .select('content')
-        .eq('id', 'meta_summary_generation')
-        .single());
-    }
+        .eq('id', promptId)
+        .maybeSingle();
 
-    // If still not found, try another alternative ID format
-    if (error || !data) {
-      console.log('Trying alternative ID format "meta-summary"...');
-      
-      ({ data, error } = await supabaseClient
-        .from('system_prompts')
-        .select('content')
-        .eq('id', 'meta-summary')
-        .single());
-    }
+      // If not found with the exact ID, try the standardized ID format
+      if (error || !data) {
+        console.log(`No prompt found with ID "${promptId}", trying "meta_summary_generation"...`);
+        
+        // Try the standard ID format
+        ({ data, error } = await supabaseClient
+          .from('system_prompts')
+          .select('content')
+          .eq('id', 'meta_summary_generation')
+          .maybeSingle());
+      }
 
-    if (error || !data || !data.content) {
-      console.warn(`No prompt found with any attempted IDs. Using fallback prompt.`);
+      // If still not found, try another alternative ID format
+      if (error || !data) {
+        console.log('Trying alternative ID format "meta-summary"...');
+        
+        ({ data, error } = await supabaseClient
+          .from('system_prompts')
+          .select('content')
+          .eq('id', 'meta-summary')
+          .maybeSingle());
+      }
+
+      if (error || !data || !data.content) {
+        console.warn(`No prompt found with any attempted IDs. Using fallback prompt.`);
+        return getFallbackPrompt();
+      }
+
+      console.log(`Successfully retrieved system prompt (${data.content.length} chars)`);
+      return data.content;
+    } catch (dbError) {
+      console.error("Database error in getSystemPrompt:", dbError);
+      console.warn("Using fallback prompt due to database error");
       return getFallbackPrompt();
     }
-
-    console.log(`Successfully retrieved system prompt (${data.content.length} chars)`);
-    return data.content;
   } catch (error) {
-    console.error('Error in getSystemPrompt:', error);
+    console.error('Critical error in getSystemPrompt:', error);
     console.warn('Using fallback prompt due to exception.');
     return getFallbackPrompt();
   }
