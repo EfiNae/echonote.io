@@ -1,4 +1,3 @@
-
 import { chunkTranscription, isCompleteSummary } from "../utils/transcriptionUtils.ts";
 import { callOpenAIChatCompletion } from "./openaiClient.ts";
 import { getSystemPrompt, getFormattingInstructions, getLanguageInstructions } from "./promptService.ts";
@@ -13,10 +12,15 @@ export async function processSingleChunk(
   console.log(`[SUMMARY PROCESSOR] Processing chunk ${chunkIndex+1}/${totalChunks} (${chunk.length} chars)`);
   
   // Fetch the prompt from the database
-  const systemPrompt = await getSystemPrompt();
-  console.log(`[SUMMARY PROCESSOR] Retrieved system prompt for summarization (length: ${systemPrompt.length})`);
-  console.log(`[SUMMARY PROCESSOR] Prompt preview: ${systemPrompt.substring(0, 100)}...`);
+  const systemPrompt = await getSystemPrompt('summarization');
+  console.log(`[SUMMARY PROCESSOR] Retrieved system prompt:`, {
+    id: 'summarization',
+    fullPromptFirstParagraph: systemPrompt.split('\n\n')[0],
+    firstFewWords: systemPrompt.substring(0, 300) + "...",
+    promptLength: systemPrompt.length
+  });
   
+  // Rest of the existing function remains the same
   const formattingInstructions = getFormattingInstructions();
   const { languageInstruction, directionInstruction } = getLanguageInstructions(language);
   

@@ -1,4 +1,3 @@
-
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.5.0';
 
 // Initialize Supabase client
@@ -13,6 +12,7 @@ const DEFAULT_SUMMARIZATION_PROMPT =
 export async function getSystemPrompt(promptId: string = 'summarization'): Promise<string> {
   try {
     console.log(`[PROMPT SERVICE] Attempting to fetch system prompt '${promptId}' from database`);
+    console.log(`[PROMPT SERVICE] Database URL: ${supabaseUrl.substring(0, 20)}...`); // Partially hide URL
     
     // Fetch the prompt with detailed logging
     const { data: promptData, error: promptError } = await supabase
@@ -20,6 +20,11 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
       .select('content, id')
       .eq('id', promptId)
       .maybeSingle();
+    
+    console.log(`[PROMPT SERVICE] Database query result:`, {
+      hasPromptData: !!promptData,
+      hasPromptError: !!promptError
+    });
     
     if (promptError) {
       console.error(`[PROMPT SERVICE] Error fetching system prompt:`, promptError.message);
@@ -42,7 +47,7 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     console.log(`[PROMPT SERVICE] Successfully retrieved system prompt:`, {
       promptId,
       promptLength: promptData.content.length,
-      promptFirstFewWords: promptData.content.substring(0, 100) + "..."
+      promptFirstFewWords: promptData.content.substring(0, 200) + "..."
     });
     
     return promptData.content;
