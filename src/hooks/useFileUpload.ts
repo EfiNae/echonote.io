@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -9,7 +10,7 @@ import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
 // Maximum file size in MB
-const MAX_FILE_SIZE_MB = 60; // CHANGE 3: Increased from 40MB to 60MB
+const MAX_FILE_SIZE_MB = 50; // Reduced from 60MB to 50MB to match edge function limitation
 
 export const useFileUpload = (
   profile: UserProfile | null,
@@ -52,7 +53,7 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size against MAX_FILE_SIZE_MB (60MB)
+      // Check file size against MAX_FILE_SIZE_MB (50MB)
       if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",

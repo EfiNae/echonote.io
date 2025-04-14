@@ -1,7 +1,7 @@
 
 # A string used to distinguish different Supabase projects on the same host. Defaults to the working
 # directory name when running `supabase init`.
-project_id = "fcsgjkojljmwwbeohdup"
+project_id = "EchoNote"
 
 [api]
 # Port to use for the API URL.
@@ -44,7 +44,7 @@ file_size_limit = "50MiB"
 site_url = "http://localhost:3000"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
 additional_redirect_urls = ["https://localhost:3000"]
-# How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 seconds (one
+# How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 seconds (1
 # week).
 jwt_expiry = 3600
 # Allow/disallow new user signups to your project.
@@ -59,32 +59,24 @@ double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
 enable_confirmations = false
 
-# Use an external OAuth provider. The full list of providers are: "apple", "azure", "bitbucket",
-# "discord", "facebook", "github", "gitlab", "google", "keycloak", "linkedin", "notion", "twitch",
-# "twitter", "slack", "spotify", "workos", "zoom".
-[auth.external.apple]
-enabled = false
-client_id = ""
-secret = ""
-# Overrides the default auth redirectUrl.
-redirect_uri = ""
-# Overrides the default auth provider URL. Used to support self-hosted gitlab, single-tenant Azure,
-# or any other third-party OIDC providers.
-url = ""
+# Configure Storage
+[storage.upload_api]
+path = "upload"
 
-[analytics]
-enabled = false
-port = 54327
-vector_port = 54328
-# Setup BigQuery project to enable log viewer on local development stack.
-# See: https://supabase.com/docs/guides/getting-started/local-development#enabling-local-logging
-gcp_project_id = ""
-gcp_project_number = ""
-gcp_jwt_path = "supabase/gcloud.json"
-
-# Functions API configuration - removing the direct port setting
+# Custom domain configuration
 [functions]
+# Timeout in seconds for a function to return a response before it's aborted.
+timeout = 90
 
-# Individual function configuration
-[functions.generate-meta-summary]
-verify_jwt = true
+# Define function specific configurations
+[functions.process-audio]
+memory = 1024 # Allocate 1GB of memory to this function
+timeout = 90  # 90 seconds timeout
+
+[functions.transcribe-audio]
+memory = 512  # Allocate 512MB of memory to this function
+timeout = 60  # 60 seconds timeout
+
+[functions.convert-audio]
+memory = 512  # Allocate 512MB of memory to this function
+timeout = 30  # 30 seconds timeout

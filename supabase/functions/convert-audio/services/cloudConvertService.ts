@@ -1,3 +1,4 @@
+
 import { corsHeaders } from '../utils/corsHeaders.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -30,7 +31,7 @@ export const createClientSideJob = async (
         engine: 'ffmpeg',
         preset: 'mp3',
         audio_codec: 'mp3',
-        audio_bitrate: 96, // Increased from 64 to 96 kbps for better quality
+        audio_bitrate: 128, // Increased to 128 kbps for better quality
         audio_channels: 1,  // Keep mono for speech recognition
         audio_normalize: true // Enable normalization for better speech recognition
       },
