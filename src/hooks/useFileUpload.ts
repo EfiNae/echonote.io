@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
@@ -9,8 +8,8 @@ import {
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
-// Maximum file size in MB - matching the limit in config.toml
-const MAX_FILE_SIZE_MB = 100;
+// Maximum file size in MB
+const MAX_FILE_SIZE_MB = 60; // CHANGE 3: Increased from 40MB to 60MB
 
 export const useFileUpload = (
   profile: UserProfile | null,
@@ -53,7 +52,7 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size against MAX_FILE_SIZE_MB (100MB)
+      // Check file size against MAX_FILE_SIZE_MB (60MB)
       if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",
@@ -191,10 +190,8 @@ export const useFileUpload = (
             transcriptionError.message?.includes('exceeds') ||
             transcriptionError.message?.includes('exceeded')) {
           throw new Error(`The file is too large for our transcription service. Maximum allowed size is ${MAX_FILE_SIZE_MB}MB.`);
-        } else if (transcriptionError.message?.includes('timeout') || transcriptionError.message?.includes('timed out')) {
-          throw new Error('The transcription process timed out. This might be due to server load or file size. Please try again with a smaller file or try later.');
-        } else if (transcriptionError.message?.includes('memory limit') || transcriptionError.message?.includes('Memory limit')) {
-          throw new Error('The server reached its memory limit while processing this file. Please try a smaller file or compress your audio before uploading.');
+        } else if (transcriptionError.message?.includes('timeout')) {
+          throw new Error('The transcription process timed out. This might be due to server load. Please try again with a smaller file or try later.');
         } else if (transcriptionError.message?.includes('Failed to fetch') || transcriptionError.message?.includes('network')) {
           throw new Error('Network connection error during transcription. Please check your internet connection and try again.');
         } else {

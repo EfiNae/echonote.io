@@ -1,4 +1,3 @@
-
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
 import { transcribeWithWhisper } from "./whisperService.ts";
 import { createSummaryWithTitle } from "./summaryService.ts";
@@ -9,8 +8,8 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-// Set maximum allowed payload size (in bytes) - increased to 100MB
-const MAX_PAYLOAD_SIZE = 100 * 1024 * 1024;
+// Set maximum allowed payload size (in bytes) - increased to 60MB
+const MAX_PAYLOAD_SIZE = 60 * 1024 * 1024; // CHANGE 3: Increased from 40MB to 60MB
 
 serve(async (req) => {
   // Handle CORS preflight requests

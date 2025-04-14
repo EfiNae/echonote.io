@@ -55,7 +55,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
       <div>
         <h3 className="text-lg font-medium mb-2 dark:text-white">Upload Audio File</h3>
         <p className="text-sm text-gray-500 dark:text-gray-300 mb-4">
-          Upload an audio file to transcribe and summarize. <span className="text-amber-600 font-medium">Files should be under 100MB for best results.</span>
+          Upload an audio file to transcribe and summarize. <span className="text-amber-600 font-medium">Files should be under 40MB for best results.</span>
         </p>
         
         {isCheckingApiKey ? (
@@ -105,16 +105,11 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           jobErrorDetails={jobErrorDetails}
         />
 
-        {selectedFile && (
+        {selectedFile && selectedFile.size > 20 * 1024 * 1024 && (
           <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-md text-amber-700 text-sm">
-            <strong>Note:</strong> This file is {(selectedFile.size / 1024 / 1024).toFixed(1)}MB. 
-            {selectedFile.size > 80 * 1024 * 1024 ? (
-              <span className="font-bold"> This file is very large and may take significantly longer to process or might fail. Consider using a smaller file if possible.</span>
-            ) : selectedFile.size > 40 * 1024 * 1024 ? (
-              <span> This file is relatively large. Larger files may take longer to process.</span>
-            ) : (
-              <span> The file will be compressed and converted to MP3 format before processing to optimize for quality and size.</span>
-            )}
+            <strong>Note:</strong> This file is relatively large ({(selectedFile.size / 1024 / 1024).toFixed(1)}MB). 
+            Larger files may take longer to process. The file will be compressed and converted to MP3 format 
+            before processing to optimize for quality and size.
           </div>
         )}
       </div>

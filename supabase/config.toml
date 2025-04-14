@@ -36,7 +36,7 @@ pop3_port = 54326
 
 [storage]
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "100MiB"
+file_size_limit = "50MiB"
 
 [auth]
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
@@ -82,21 +82,9 @@ gcp_project_id = ""
 gcp_project_number = ""
 gcp_jwt_path = "supabase/gcloud.json"
 
-# Functions API configuration - increase memory and timeout for process-audio
+# Functions API configuration - removing the direct port setting
 [functions]
 
 # Individual function configuration
 [functions.generate-meta-summary]
 verify_jwt = true
-
-# Significantly increase memory for the process-audio function to 6144MB (6GB)
-[functions.process-audio]
-memory_size = 6144
-verify_jwt = true
-timeout_seconds = 90
-
-# Also increase resource for transcribe-audio function
-[functions.transcribe-audio]
-memory_size = 2048
-verify_jwt = true
-timeout_seconds = 90
