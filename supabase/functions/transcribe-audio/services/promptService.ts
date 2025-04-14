@@ -1,3 +1,4 @@
+
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 // Default system prompt to use if database fetch fails
@@ -47,6 +48,10 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
         
         if (!fallbackResult.error && fallbackResult.data?.content) {
           console.log(`Successfully retrieved fallback prompt 'summary'`);
+          // Log the first 100 chars of the prompt content for verification
+          console.log(`PROMPT_CONTENT_PREVIEW: ${fallbackResult.data.content.substring(0, 100)}...`);
+          console.log(`PROMPT_CONTENT_LENGTH: ${fallbackResult.data.content.length} characters`);
+          console.log(`PROMPT_CONTENT_FULL: ${fallbackResult.data.content}`);
           return fallbackResult.data.content;
         }
       }
@@ -57,6 +62,10 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
     
     if (result.data?.content) {
       console.log(`Successfully retrieved prompt '${promptId}' from database (${result.data.content.length} chars)`);
+      // Log detailed information about the retrieved prompt
+      console.log(`PROMPT_CONTENT_PREVIEW: ${result.data.content.substring(0, 100)}...`);
+      console.log(`PROMPT_CONTENT_LENGTH: ${result.data.content.length} characters`);
+      console.log(`PROMPT_CONTENT_FULL: ${result.data.content}`);
       return result.data.content;
     } 
     
@@ -76,6 +85,10 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
       
       if (!altResult.error && altResult.data?.content) {
         console.log(`Successfully retrieved alternative prompt '${altId}'`);
+        // Log the first 100 chars of the prompt content for verification
+        console.log(`PROMPT_CONTENT_PREVIEW: ${altResult.data.content.substring(0, 100)}...`);
+        console.log(`PROMPT_CONTENT_LENGTH: ${altResult.data.content.length} characters`);
+        console.log(`PROMPT_CONTENT_FULL: ${altResult.data.content}`);
         return altResult.data.content;
       }
     }
