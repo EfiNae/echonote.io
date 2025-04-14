@@ -10,15 +10,15 @@ import { transcribeWithWhisper } from "../whisperService.ts";
  * @param maxChunkSize Maximum size per chunk in bytes
  * @returns Array of base64 string chunks
  */
-export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 3 * 1024 * 1024): string[] {
+export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 2 * 1024 * 1024): string[] {
   // Base64 uses about 4 characters to represent 3 bytes
-  // So we need to adjust the chunk size accordingly
+  // Using smaller chunks (2MB instead of 3MB) to reduce memory pressure
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
   // Create chunks with some overlap to avoid losing words between chunks
   const chunks = [];
-  // Use a 10% overlap between chunks to prevent words being cut off
-  const overlapChars = Math.floor(charactersPerChunk * 0.1);
+  // Increase overlap to 15% to ensure no words get cut off between chunks
+  const overlapChars = Math.floor(charactersPerChunk * 0.15);
   
   let startPos = 0;
   while (startPos < base64Data.length) {
@@ -48,20 +48,26 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
   let detectedLanguage = 'en';
   let failedChunks = 0;
   
-  // Process chunks sequentially to avoid overwhelming the Whisper API
+  // To avoid memory issues, process chunks sequentially and limit concurrency
   for (let i = 0; i < chunks.length; i++) {
     console.log(`Processing chunk ${i+1}/${chunks.length} (${chunks[i].length} chars)`);
     
     // Add retries for each chunk
     let retries = 0;
-    const maxRetries = 2;
+    const maxRetries = 3; // Increased from 2
     let success = false;
     
     while (!success && retries <= maxRetries) {
       try {
         if (retries > 0) {
           console.log(`Retry #${retries} for chunk ${i+1}`);
+          // Add a small delay between retries to allow resources to free up
+          await new Promise(resolve => setTimeout(resolve, 2000));
         }
+        
+        // Track memory usage before transcription
+        const memoryStats = Deno.memoryUsage();
+        console.log(`Memory before chunk ${i+1}: RSS=${Math.round(memoryStats.rss/1024/1024)}MB, Heap=${Math.round(memoryStats.heapUsed/1024/1024)}/${Math.round(memoryStats.heapTotal/1024/1024)}MB`);
         
         const { text: chunkTranscription, language } = await transcribeWithWhisper(chunks[i], fileType);
         
@@ -76,6 +82,9 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
           }
           
           success = true;
+          
+          // Force garbage collection between chunks
+          chunks[i] = ''; // Clear the processed chunk
         } else {
           throw new Error("Empty transcription received from Whisper API");
         }
@@ -89,9 +98,6 @@ export async function processAllChunks(chunks: string[], fileType: string): Prom
           console.warn(`Failed to process chunk ${i+1} after ${maxRetries+1} attempts. Continuing with next chunk.`);
           break;
         }
-        
-        // Wait a short time before retrying
-        await new Promise(resolve => setTimeout(resolve, 1000));
       }
     }
   }

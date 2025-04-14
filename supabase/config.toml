@@ -82,9 +82,15 @@ gcp_project_id = ""
 gcp_project_number = ""
 gcp_jwt_path = "supabase/gcloud.json"
 
-# Functions API configuration - removing the direct port setting
+# Functions API configuration - increase memory and timeout for process-audio
 [functions]
 
 # Individual function configuration
 [functions.generate-meta-summary]
 verify_jwt = true
+
+# Increase memory and timeout for the process-audio function
+[functions.process-audio]
+memory_size = 1024
+verify_jwt = true
+timeout_seconds = 60

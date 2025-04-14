@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { handleAudioProcessing, validateRequestSize, getCorsHeaders } from "./services/requestHandler.ts";
 
 // Maximum execution time (increased for large files)
-const FUNCTION_TIMEOUT = 60 * 1000; // 60 seconds
+const FUNCTION_TIMEOUT = 57 * 1000; // 57 seconds, allowing some buffer for response
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders();
@@ -66,6 +66,9 @@ serve(async (req) => {
       statusCode = 413; // Payload Too Large
     } else if (errorMessage.includes("timed out")) {
       statusCode = 408; // Request Timeout
+    } else if (errorMessage.includes("Memory limit")) {
+      statusCode = 507; // Insufficient Storage
+      errorMessage = "Memory limit exceeded. Please try with a smaller file or contact support."
     } else if (errorMessage.includes("Missing audio data") || errorMessage.includes("Invalid")) {
       statusCode = 400; // Bad Request
     }
@@ -74,8 +77,8 @@ serve(async (req) => {
       JSON.stringify({ 
         error: errorMessage,
         errorDetails: {
-          stack: error.stack,
-          name: error.name
+          name: error.name,
+          message: error.message
         }
       }),
       { 

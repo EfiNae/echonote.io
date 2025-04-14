@@ -8,11 +8,11 @@ import { createSummaryWithTitle } from "../summaryService.ts";
 import { extractRepresentativeSample } from "./sampleExtractor.ts";
 import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
 
-// Maximum total payload size (60MB)
-const MAX_TOTAL_SIZE = 60 * 1024 * 1024;
+// Maximum total payload size (50MB)
+const MAX_TOTAL_SIZE = 50 * 1024 * 1024;
 
-// Smaller chunk size for better reliability (3MB instead of 5MB)
-const CHUNK_SIZE = 3 * 1024 * 1024;
+// Even smaller chunk size for better reliability (2MB instead of 3MB)
+const CHUNK_SIZE = 2 * 1024 * 1024;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -33,8 +33,9 @@ export async function handleAudioProcessing(requestData: any) {
     }
 
     // Check total audio data size
+    const estimatedSizeMB = (audioData.length * 0.75 / (1024 * 1024)).toFixed(2);
     if (audioData.length * 0.75 > MAX_TOTAL_SIZE) {
-      console.error(`Audio data too large: ${(audioData.length * 0.75 / (1024 * 1024)).toFixed(2)}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
+      console.error(`Audio data too large: ${estimatedSizeMB}MB exceeds ${MAX_TOTAL_SIZE / (1024 * 1024)}MB limit`);
       throw new Error(`Audio data too large. Maximum size is ${MAX_TOTAL_SIZE / (1024 * 1024)}MB.`);
     }
 
@@ -42,14 +43,18 @@ export async function handleAudioProcessing(requestData: any) {
     console.log("Processing large audio file:", {
       fileType: fileType,
       originalType: originalMimeType,
-      dataLength: audioData.length,
-      estimatedSizeMB: (audioData.length * 0.75 / 1024 / 1024).toFixed(2),
+      estimatedSizeMB: estimatedSizeMB,
       hasUserContext: !!userContext
     });
 
     // Split into smaller chunks for better reliability
+    console.log(`Splitting audio data into chunks of ${CHUNK_SIZE / (1024 * 1024)}MB`);
     const chunks = splitBase64IntoChunks(audioData, CHUNK_SIZE);
-    console.log(`Processing ${chunks.length} chunks (${CHUNK_SIZE / (1024 * 1024)}MB per chunk)`);
+    console.log(`Audio split into ${chunks.length} chunks`);
+    
+    // Track memory after splitting
+    const memoryAfterSplit = Deno.memoryUsage();
+    console.log(`Memory after splitting: RSS=${Math.round(memoryAfterSplit.rss/1024/1024)}MB, Heap=${Math.round(memoryAfterSplit.heapUsed/1024/1024)}/${Math.round(memoryAfterSplit.heapTotal/1024/1024)}MB`);
     
     try {
       // Process the first chunk to get a sample transcription
@@ -62,10 +67,17 @@ export async function handleAudioProcessing(requestData: any) {
       });
       
       // Generate a title based on this sample
+      console.log("Generating title from sample");
       const { title } = await createSummaryWithTitle(sampleTranscription, language);
+      console.log(`Title generated: "${title}"`);
       
       // Now process all chunks and combine transcriptions
+      console.log("Processing all audio chunks");
       const { fullTranscription, language: detectedLanguage } = await processAllChunks(chunks, fileType);
+      
+      // Track memory after processing all chunks
+      const memoryAfterChunks = Deno.memoryUsage();
+      console.log(`Memory after processing chunks: RSS=${Math.round(memoryAfterChunks.rss/1024/1024)}MB, Heap=${Math.round(memoryAfterChunks.heapUsed/1024/1024)}/${Math.round(memoryAfterChunks.heapTotal/1024/1024)}MB`);
       
       // Verify that we actually got a transcription
       if (!fullTranscription || fullTranscription.trim().length === 0) {
@@ -79,7 +91,7 @@ export async function handleAudioProcessing(requestData: any) {
       
       // For very long transcriptions, send a representative sample to the summarization service
       // This helps reduce token usage while maintaining quality of the summary
-      const transcriptionForSummary = fullTranscription.length > 15000 
+      const transcriptionForSummary = fullTranscription.length > 12000 
         ? extractRepresentativeSample(fullTranscription)
         : fullTranscription;
       
@@ -93,6 +105,10 @@ export async function handleAudioProcessing(requestData: any) {
         console.log("Summary completed successfully", { 
           summaryLength: summary.length
         });
+        
+        // Track memory after summary
+        const memoryAfterSummary = Deno.memoryUsage();
+        console.log(`Memory after summary: RSS=${Math.round(memoryAfterSummary.rss/1024/1024)}MB, Heap=${Math.round(memoryAfterSummary.heapUsed/1024/1024)}/${Math.round(memoryAfterSummary.heapTotal/1024/1024)}MB`);
       } catch (summaryError) {
         console.error("Error in summary generation:", summaryError);
         summary = `[Summary could not be completed. Reason: ${summaryError.message}]
@@ -122,6 +138,8 @@ ${fullTranscription.substring(0, 500)}...`;
         const rtlLanguages = ['he', 'ar', 'fa', 'ur'];
         isRTL = rtlLanguages.includes(detectedLanguage);
       }
+      
+      console.log("Processing complete, returning results");
 
       return {
         transcription: fullTranscription,
