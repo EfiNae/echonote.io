@@ -9,15 +9,19 @@ interface EditableTitleProps {
 }
 
 const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: EditableTitleProps) => {
-  const [title, setTitle] = useState(initialTitle);
+  // Clean the title first to ensure no markdown or "Title:" prefix is displayed
+  const cleanTitle = initialTitle ? cleanTitleText(initialTitle) : '';
+  const [title, setTitle] = useState(cleanTitle);
   const titleRef = useRef<HTMLDivElement>(null);
   
   useEffect(() => {
-    setTitle(initialTitle);
+    // Clean the title when it changes
+    const cleanedTitle = cleanTitleText(initialTitle);
+    setTitle(cleanedTitle);
     
     // Update the DOM content when initialTitle changes
     if (titleRef.current) {
-      titleRef.current.textContent = initialTitle;
+      titleRef.current.textContent = cleanedTitle;
     }
   }, [initialTitle]);
 
@@ -51,10 +55,32 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         data-placeholder={title ? "" : "Enter a title..."}
         style={{ outline: "none" }}
       >
-        {initialTitle}
+        {title}
       </div>
     </div>
   );
 };
+
+/**
+ * Cleans title text by removing markdown formatting and prefixes
+ * @param titleText The raw title text
+ * @returns A clean plain text title
+ */
+function cleanTitleText(titleText: string): string {
+  if (!titleText) {
+    return '';
+  }
+  
+  // Remove any markdown formatting (**, ##, etc.)
+  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
+  
+  // Remove any "Title:" prefix if present
+  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
+  
+  // Trim any extra whitespace
+  cleanedTitle = cleanedTitle.trim();
+  
+  return cleanedTitle;
+}
 
 export default EditableTitle;

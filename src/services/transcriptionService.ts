@@ -7,7 +7,7 @@ export const transcribeAudio = async (
   profile: UserProfile,
   mimeType: string = 'audio/mpeg',
   originalMimeType: string = 'audio/mpeg'
-): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean }> => {
+): Promise<{ transcription: string; summary: string; language: string; isRTL: boolean; title: string }> => {
   console.log('Sending to transcription service', {
     base64Length: audioData.length,
     estimatedSize: `${(audioData.length * 0.75 / 1024 / 1024).toFixed(2)}MB`,
@@ -43,11 +43,17 @@ export const transcribeAudio = async (
       data.summary = 'Summary generation failed. Please try again or manually review the transcription.';
     }
 
+    // Clean the title if provided, or use a default
+    const cleanTitle = data.title ? 
+      cleanTitleText(data.title) : 
+      `Meeting Note ${new Date().toLocaleString()}`;
+
     console.log('Transcription complete', {
       transcriptionLength: data.transcription.length,
       summaryLength: data.summary.length,
       language: data.language || 'en',
       isRTL: data.isRTL || false,
+      title: cleanTitle,
       model: data.processingDetails?.model || 'gpt-4o-mini',
       timestamp: new Date().toISOString()
     });
@@ -55,6 +61,7 @@ export const transcribeAudio = async (
     return {
       transcription: data.transcription,
       summary: data.summary,
+      title: cleanTitle,
       language: data.language || 'en',
       isRTL: data.isRTL || false
     };
@@ -63,3 +70,30 @@ export const transcribeAudio = async (
     throw new Error(`Transcription failed: ${error.message || 'Unknown error'}`);
   }
 };
+
+/**
+ * Cleans title text by removing markdown formatting and prefixes
+ * @param titleText The raw title text
+ * @returns A clean plain text title
+ */
+function cleanTitleText(titleText: string): string {
+  if (!titleText) {
+    return `Meeting Note ${new Date().toLocaleString()}`;
+  }
+  
+  // Remove any markdown formatting (**, ##, etc.)
+  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
+  
+  // Remove any "Title:" prefix if present
+  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
+  
+  // Trim any extra whitespace
+  cleanedTitle = cleanedTitle.trim();
+  
+  // If the title is empty after cleaning, provide a default
+  if (!cleanedTitle) {
+    cleanedTitle = `Meeting Note ${new Date().toLocaleString()}`;
+  }
+  
+  return cleanedTitle;
+}

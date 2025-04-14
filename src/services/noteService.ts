@@ -22,8 +22,8 @@ export const createNote = async (
   });
 
   try {
-    // Use provided title or generate a default one
-    const noteTitle = title || `Meeting Note ${new Date().toLocaleString()}`;
+    // Clean the title before saving - remove markdown, "Title:" prefix, etc.
+    const noteTitle = title ? cleanTitleText(title) : `Meeting Note ${new Date().toLocaleString()}`;
 
     const { error } = await supabase
       .from('notes')
@@ -62,6 +62,11 @@ export const updateNote = async (
   }
 ): Promise<void> => {
   console.log('Updating note', { noteId, updates });
+  
+  // If title is being updated, clean it first
+  if (updates.title) {
+    updates.title = cleanTitleText(updates.title);
+  }
 
   try {
     const { error } = await supabase
@@ -80,3 +85,30 @@ export const updateNote = async (
     throw error;
   }
 };
+
+/**
+ * Cleans title text by removing markdown formatting and prefixes
+ * @param titleText The raw title text
+ * @returns A clean plain text title
+ */
+function cleanTitleText(titleText: string): string {
+  if (!titleText) {
+    return `Meeting Note ${new Date().toLocaleString()}`;
+  }
+  
+  // Remove any markdown formatting (**, ##, etc.)
+  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
+  
+  // Remove any "Title:" prefix if present
+  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
+  
+  // Trim any extra whitespace
+  cleanedTitle = cleanedTitle.trim();
+  
+  // If the title is empty after cleaning, provide a default
+  if (!cleanedTitle) {
+    cleanedTitle = `Meeting Note ${new Date().toLocaleString()}`;
+  }
+  
+  return cleanedTitle;
+}

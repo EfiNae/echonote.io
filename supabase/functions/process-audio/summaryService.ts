@@ -10,22 +10,22 @@ import { generateSummary } from "./services/openaiClient.ts";
  */
 export async function createSummaryWithTitle(transcription: string, language: string = "en"): Promise<{ summary: string; title: string }> {
   try {
-    // Get the appropriate system prompt from the database
-    console.log("Fetching summarization prompt from database");
-    const prompt = await getSystemPrompt("summarization");
-    console.log(`Retrieved system prompt for summarization (length: ${prompt.length})`);
+    // Get the appropriate system prompt from the database with language instruction
+    console.log(`[SUMMARY SERVICE] Fetching summarization prompt from database for language: ${language}`);
+    const prompt = await getSystemPrompt("summarization", language);
+    console.log(`[SUMMARY SERVICE] Retrieved system prompt for summarization (length: ${prompt.length})`);
     
-    // Generate the summary using OpenAI
-    console.log("Sending text to OpenAI for summarization");
+    // Generate the summary using OpenAI with language-specific prompt
+    console.log(`[SUMMARY SERVICE] Sending text to OpenAI for summarization in ${language} language`);
     const { summary, title } = await generateSummary(transcription, prompt, language);
-    console.log(`Generated summary (${summary.length} chars) and title: "${title}"`);
+    console.log(`[SUMMARY SERVICE] Generated summary (${summary.length} chars) and title: "${title}"`);
     
     return {
       summary,
       title
     };
   } catch (error) {
-    console.error("Error creating summary:", error);
+    console.error("[SUMMARY SERVICE] Error creating summary:", error);
     throw new Error(`Summary generation failed: ${error.message}`);
   }
 }

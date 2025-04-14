@@ -35,7 +35,7 @@ export async function generateSummary(
         model: "gpt-4o-mini",
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: `Language: ${language}\n\nTranscription:\n${transcription}` }
+          { role: "user", content: `Transcription:\n${transcription}` }
         ],
         temperature: 0.3,
         max_tokens: 5000
@@ -52,15 +52,50 @@ export async function generateSummary(
     const aiResponse = result.choices[0].message.content;
     
     // Parse the AI response to extract summary and title
-    const titleMatch = aiResponse.match(/TITLE:\s*(.*?)(?:\n|$)/);
-    const summaryMatch = aiResponse.match(/SUMMARY:\s*([\s\S]*?)(?:$)/);
+    const titleMatch = aiResponse.match(/TITLE:\s*(.*?)(?:\n|$)/i);
+    const summaryMatch = aiResponse.match(/SUMMARY:\s*([\s\S]*?)(?:$)/i);
     
-    const title = titleMatch ? titleMatch[1].trim() : `Meeting Note ${new Date().toLocaleString()}`;
+    // Extract and clean title from response
+    let title = "";
+    if (titleMatch && titleMatch[1]) {
+      // Clean title by removing markdown and "Title:" prefix
+      title = cleanTitle(titleMatch[1].trim());
+    } else {
+      title = `Meeting Note ${new Date().toLocaleString()}`;
+    }
+    
     const summary = summaryMatch ? summaryMatch[1].trim() : aiResponse;
+    
+    console.log(`[OPENAI CLIENT] Successfully extracted title "${title}" and summary (${summary.length} chars)`);
     
     return { summary, title };
   } catch (error) {
     console.error("[OPENAI CLIENT] Error in OpenAI summary generation:", error);
     throw error;
   }
+}
+
+/**
+ * Cleans title text by removing markdown formatting and prefixes
+ * @param titleText The raw title text from the AI
+ * @returns A clean, plain text title
+ */
+function cleanTitle(titleText: string): string {
+  // Remove any markdown formatting (**, ##, etc.)
+  let cleanedTitle = titleText.replace(/(\*\*|\*|__|_|##|#)/g, '');
+  
+  // Remove any "Title:" prefix if present
+  cleanedTitle = cleanedTitle.replace(/^Title:\s*/i, '');
+  
+  // Trim any extra whitespace
+  cleanedTitle = cleanedTitle.trim();
+  
+  // If the title is empty after cleaning, provide a default
+  if (!cleanedTitle) {
+    cleanedTitle = `Meeting Note ${new Date().toLocaleString()}`;
+  }
+  
+  console.log(`[OPENAI CLIENT] Cleaned title: "${cleanedTitle}" (original: "${titleText}")`);
+  
+  return cleanedTitle;
 }
