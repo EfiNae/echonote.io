@@ -89,9 +89,9 @@ gcp_jwt_path = "supabase/gcloud.json"
 [functions.generate-meta-summary]
 verify_jwt = true
 
-# Increase memory and timeout for the process-audio function
+# Significantly increase memory for the process-audio function to 6144MB (6GB)
 [functions.process-audio]
-memory_size = 4096
+memory_size = 6144
 verify_jwt = true
 timeout_seconds = 90
 
