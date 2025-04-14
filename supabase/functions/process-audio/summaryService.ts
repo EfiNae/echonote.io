@@ -10,11 +10,15 @@ import { generateSummary } from "./services/openaiClient.ts";
  */
 export async function createSummaryWithTitle(transcription: string, language: string = "en"): Promise<{ summary: string; title: string }> {
   try {
-    // Get the appropriate system prompt
-    const prompt = await getSystemPrompt("summary");
+    // Get the appropriate system prompt from the database
+    console.log("Fetching summarization prompt from database");
+    const prompt = await getSystemPrompt("summarization");
+    console.log(`Retrieved system prompt for summarization (length: ${prompt.length})`);
     
     // Generate the summary using OpenAI
+    console.log("Sending text to OpenAI for summarization");
     const { summary, title } = await generateSummary(transcription, prompt, language);
+    console.log(`Generated summary (${summary.length} chars) and title: "${title}"`);
     
     return {
       summary,

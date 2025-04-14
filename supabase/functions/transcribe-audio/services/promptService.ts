@@ -12,7 +12,7 @@ const DEFAULT_SUMMARIZATION_PROMPT =
 
 export async function getSystemPrompt(promptId: string = 'summarization'): Promise<string> {
   try {
-    console.log("Fetching system prompt from database");
+    console.log(`Fetching system prompt '${promptId}' from database`);
     const { data: promptData, error: promptError } = await supabase
       .from('system_prompts')
       .select('content')
@@ -20,19 +20,27 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
       .single();
     
     if (promptError) {
-      console.warn("Error fetching system prompt:", promptError.message);
-      console.log("Using default system prompt");
+      console.error("Error fetching system prompt:", promptError.message);
+      console.log("Using default system prompt due to database error");
       return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    console.log("Using system prompt:", {
+    if (!promptData || !promptData.content || promptData.content.trim() === '') {
+      console.warn(`System prompt '${promptId}' exists but has empty content`);
+      console.log("Using default system prompt due to empty content");
+      return DEFAULT_SUMMARIZATION_PROMPT;
+    }
+    
+    console.log("Successfully retrieved system prompt:", {
+      promptId,
       promptLength: promptData.content.length,
       promptFirstFewWords: promptData.content.substring(0, 50) + "..."
     });
     
     return promptData.content;
   } catch (error) {
-    console.error("Error fetching system prompt:", error);
+    console.error("Unexpected error fetching system prompt:", error);
+    console.log("Using default system prompt due to unexpected error");
     return DEFAULT_SUMMARIZATION_PROMPT;
   }
 }

@@ -19,6 +19,7 @@ export async function generateSummary(
   }
 
   console.log(`Generating summary using GPT-4o-mini for ${language} content`);
+  console.log(`Using system prompt (first 100 chars): ${systemPrompt.substring(0, 100)}...`);
   
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -34,7 +35,7 @@ export async function generateSummary(
           { role: "user", content: `Language: ${language}\n\nTranscription:\n${transcription}` }
         ],
         temperature: 0.3,
-        max_tokens: 5000  // UPDATED: Increased from 1500 to 5000 tokens
+        max_tokens: 5000
       })
     });
 

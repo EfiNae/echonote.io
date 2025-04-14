@@ -48,7 +48,10 @@ async function generateTitle(transcription: string, language: string): Promise<s
     ? transcription.substring(0, 1500) + "..." + transcription.substring(transcription.length - 1500) 
     : transcription;
   
+  // Get the system prompt from the database for title generation
   const systemPrompt = await getSystemPrompt('title_generation');
+  console.log(`Retrieved system prompt for title generation (length: ${systemPrompt.length})`);
+  
   const { languageInstruction } = getLanguageInstructions(language);
   
   const messages = [
