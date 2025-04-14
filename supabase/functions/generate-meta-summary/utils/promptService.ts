@@ -5,49 +5,46 @@ export async function getSystemPrompt(promptId: string): Promise<string> {
   try {
     console.log(`Fetching system prompt with ID: "${promptId}"`);
     
-    // First try the exact ID that was passed
-    try {
-      let { data, error } = await supabaseClient
-        .from('system_prompts')
-        .select('content')
-        .eq('id', promptId)
-        .maybeSingle();
-
-      // If not found with the exact ID, try the standardized ID format
-      if (error || !data) {
-        console.log(`No prompt found with ID "${promptId}", trying "meta_summary_generation"...`);
+    // List of IDs to try in order of preference
+    const promptIdsToTry = [
+      promptId,
+      'meta_summary_generation',
+      'meta-summary',
+      'meta_summary',
+      'summary'
+    ];
+    
+    // Try each ID in order until one works
+    for (const id of promptIdsToTry) {
+      try {
+        console.log(`Trying to fetch prompt with ID: "${id}"`);
         
-        // Try the standard ID format
-        ({ data, error } = await supabaseClient
+        const { data, error } = await supabaseClient
           .from('system_prompts')
           .select('content')
-          .eq('id', 'meta_summary_generation')
-          .maybeSingle());
-      }
-
-      // If still not found, try another alternative ID format
-      if (error || !data) {
-        console.log('Trying alternative ID format "meta-summary"...');
+          .eq('id', id)
+          .maybeSingle();
+          
+        if (error) {
+          console.warn(`Error fetching prompt with ID "${id}":`, error.message);
+          continue;
+        }
         
-        ({ data, error } = await supabaseClient
-          .from('system_prompts')
-          .select('content')
-          .eq('id', 'meta-summary')
-          .maybeSingle());
+        if (data && data.content) {
+          console.log(`Successfully retrieved system prompt with ID "${id}" (${data.content.length} chars)`);
+          return data.content;
+        }
+        
+        console.log(`No content found for prompt ID "${id}", trying next ID...`);
+      } catch (err) {
+        console.warn(`Exception when fetching prompt with ID "${id}":`, err);
+        // Continue to next ID
       }
-
-      if (error || !data || !data.content) {
-        console.warn(`No prompt found with any attempted IDs. Using fallback prompt.`);
-        return getFallbackPrompt();
-      }
-
-      console.log(`Successfully retrieved system prompt (${data.content.length} chars)`);
-      return data.content;
-    } catch (dbError) {
-      console.error("Database error in getSystemPrompt:", dbError);
-      console.warn("Using fallback prompt due to database error");
-      return getFallbackPrompt();
     }
+    
+    // If we got here, none of the IDs worked
+    console.warn(`No prompt found with any attempted IDs. Using fallback prompt.`);
+    return getFallbackPrompt();
   } catch (error) {
     console.error('Critical error in getSystemPrompt:', error);
     console.warn('Using fallback prompt due to exception.');

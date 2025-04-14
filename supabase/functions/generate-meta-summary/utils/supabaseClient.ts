@@ -1,5 +1,5 @@
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.31.0';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 // Get environment variables with safety checks
 const supabaseUrl = Deno.env.get('SUPABASE_URL');

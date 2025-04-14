@@ -1,9 +1,4 @@
-
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.5.0';
-
-// Initialize Supabase client
-const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
-const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
 // Default system prompt to use if database fetch fails
 const DEFAULT_SUMMARIZATION_PROMPT = 
@@ -13,21 +8,40 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
   try {
     console.log(`Fetching system prompt '${promptId}' from database...`);
     
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || '';
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || '';
+    
     if (!supabaseUrl || !supabaseKey) {
       console.warn("Missing Supabase credentials, using default system prompt");
       return DEFAULT_SUMMARIZATION_PROMPT;
     }
     
-    const supabase = createClient(supabaseUrl, supabaseKey);
+    // Create client with explicit options and no auth persistence
+    const supabase = createClient(supabaseUrl, supabaseKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      }
+    });
+    
+    console.log(`Initialized Supabase client for promptId: "${promptId}"`);
     
     // Try up to 3 times to fetch the prompt with exponential backoff
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const { data: promptData, error: promptError } = await supabase
+        // Try different prompt IDs if specific one isn't found
+        let promptData = null;
+        let promptError = null;
+        
+        // First try with the exact ID
+        const result = await supabase
           .from('system_prompts')
           .select('content')
           .eq('id', promptId)
           .maybeSingle();
+        
+        promptData = result.data;
+        promptError = result.error;
         
         if (promptError) {
           console.warn(`Attempt ${attempt}: Error fetching system prompt:`, promptError.message);
@@ -46,17 +60,23 @@ export async function getSystemPrompt(promptId: string = 'summarization'): Promi
         } else {
           console.warn(`No prompt found with ID '${promptId}', trying alternate IDs...`);
           
-          // Try fallback ID if the specific one wasn't found
-          if (promptId !== 'summarization') {
-            const { data: fallbackData, error: fallbackError } = await supabase
+          // Try fallback IDs if the specific one wasn't found
+          const fallbackIds = ['summarization', 'summary'];
+          
+          for (const fallbackId of fallbackIds) {
+            if (fallbackId === promptId) continue;
+            
+            console.log(`Trying fallback ID: "${fallbackId}"`);
+            
+            const fallbackResult = await supabase
               .from('system_prompts')
               .select('content')
-              .eq('id', 'summarization')
+              .eq('id', fallbackId)
               .maybeSingle();
               
-            if (!fallbackError && fallbackData?.content) {
-              console.log(`Using fallback 'summarization' prompt instead of '${promptId}'`);
-              return fallbackData.content;
+            if (!fallbackResult.error && fallbackResult.data?.content) {
+              console.log(`Using fallback '${fallbackId}' prompt instead of '${promptId}'`);
+              return fallbackResult.data.content;
             }
           }
           
