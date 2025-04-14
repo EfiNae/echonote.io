@@ -36,7 +36,7 @@ pop3_port = 54326
 
 [storage]
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+file_size_limit = "100MiB"
 
 [auth]
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
@@ -91,6 +91,12 @@ verify_jwt = true
 
 # Increase memory and timeout for the process-audio function
 [functions.process-audio]
-memory_size = 1024
+memory_size = 2048
 verify_jwt = true
-timeout_seconds = 60
+timeout_seconds = 90
+
+# Also increase resource for transcribe-audio function
+[functions.transcribe-audio]
+memory_size = 2048
+verify_jwt = true
+timeout_seconds = 90

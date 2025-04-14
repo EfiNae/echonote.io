@@ -8,11 +8,12 @@ import { createSummaryWithTitle } from "../summaryService.ts";
 import { extractRepresentativeSample } from "./sampleExtractor.ts";
 import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
 
-// Maximum total payload size (50MB)
-const MAX_TOTAL_SIZE = 50 * 1024 * 1024;
+// Maximum total payload size (100MB)
+const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
 
-// Even smaller chunk size for better reliability (2MB instead of 3MB)
-const CHUNK_SIZE = 2 * 1024 * 1024;
+// Even smaller chunk size for better reliability (1.5MB instead of 2MB)
+// Smaller chunks process more reliably with less memory usage
+const CHUNK_SIZE = 1.5 * 1024 * 1024;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

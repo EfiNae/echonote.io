@@ -3,7 +3,7 @@ import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 import { handleAudioProcessing, validateRequestSize, getCorsHeaders } from "./services/requestHandler.ts";
 
 // Maximum execution time (increased for large files)
-const FUNCTION_TIMEOUT = 57 * 1000; // 57 seconds, allowing some buffer for response
+const FUNCTION_TIMEOUT = 85 * 1000; // 85 seconds, allowing some buffer for response
 
 serve(async (req) => {
   const corsHeaders = getCorsHeaders();
@@ -39,6 +39,10 @@ serve(async (req) => {
       );
     }
     
+    // Log memory before processing
+    const memBefore = Deno.memoryUsage();
+    console.log(`Memory before processing: RSS=${Math.round(memBefore.rss/1024/1024)}MB, Heap=${Math.round(memBefore.heapUsed/1024/1024)}/${Math.round(memBefore.heapTotal/1024/1024)}MB`);
+    
     // Set up timeout for the function
     const timeoutPromise = new Promise((_, reject) => {
       setTimeout(() => reject(new Error(`Function execution timed out after ${FUNCTION_TIMEOUT/1000} seconds`)), FUNCTION_TIMEOUT);
@@ -49,6 +53,10 @@ serve(async (req) => {
       handleAudioProcessing(requestBody),
       timeoutPromise
     ]);
+    
+    // Log memory after processing
+    const memAfter = Deno.memoryUsage();
+    console.log(`Memory after processing: RSS=${Math.round(memAfter.rss/1024/1024)}MB, Heap=${Math.round(memAfter.heapUsed/1024/1024)}/${Math.round(memAfter.heapTotal/1024/1024)}MB`);
     
     return new Response(
       JSON.stringify(result),

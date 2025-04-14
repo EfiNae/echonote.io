@@ -10,7 +10,7 @@ import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
 
 // Maximum file size in MB - matching the limit in config.toml
-const MAX_FILE_SIZE_MB = 50;
+const MAX_FILE_SIZE_MB = 100;
 
 export const useFileUpload = (
   profile: UserProfile | null,
@@ -53,7 +53,7 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size against MAX_FILE_SIZE_MB (50MB)
+      // Check file size against MAX_FILE_SIZE_MB (100MB)
       if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",
