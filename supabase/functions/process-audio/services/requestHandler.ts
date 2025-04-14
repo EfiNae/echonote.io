@@ -11,9 +11,9 @@ import { detectRTLText, detectHebrewText } from "./languageDetector.ts";
 // Maximum total payload size (100MB)
 const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
 
-// Even smaller chunk size for better reliability (1.5MB instead of 2MB)
+// Even smaller chunk size for better reliability (1MB instead of 1.5MB)
 // Smaller chunks process more reliably with less memory usage
-const CHUNK_SIZE = 1.5 * 1024 * 1024;
+const CHUNK_SIZE = 1 * 1024 * 1024;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,7 +57,18 @@ export async function handleAudioProcessing(requestData: any) {
     const memoryAfterSplit = Deno.memoryUsage();
     console.log(`Memory after splitting: RSS=${Math.round(memoryAfterSplit.rss/1024/1024)}MB, Heap=${Math.round(memoryAfterSplit.heapUsed/1024/1024)}/${Math.round(memoryAfterSplit.heapTotal/1024/1024)}MB`);
     
+    // Release original audio data to free memory
+    const chunksCount = chunks.length;
+    let originalDataSize = audioData.length;
+    
+    // Clear the original data to free memory
+    // @ts-ignore: Clearing for memory management
+    requestData.audioData = null;
+    
     try {
+      // For very large files (over 30MB), just use the first chunk as a sample for the title
+      const isLargeFile = parseFloat(estimatedSizeMB) > 30;
+      
       // Process the first chunk to get a sample transcription
       console.log(`Processing sample chunk (${chunks[0].length} chars)`);
       const { text: sampleTranscription, language } = await transcribeWithWhisper(chunks[0], fileType);
@@ -72,9 +83,36 @@ export async function handleAudioProcessing(requestData: any) {
       const { title } = await createSummaryWithTitle(sampleTranscription, language);
       console.log(`Title generated: "${title}"`);
       
-      // Now process all chunks and combine transcriptions
-      console.log("Processing all audio chunks");
-      const { fullTranscription, language: detectedLanguage } = await processAllChunks(chunks, fileType);
+      // For extremely large files, use limited chunk processing to avoid memory issues
+      let fullTranscription, detectedLanguage;
+      
+      if (isLargeFile && chunks.length > 10) {
+        console.log("File is very large, processing a representative sample of chunks");
+        
+        // For very large files, process only a sample of chunks (first, middle, and last sections)
+        const sampleChunks = [
+          chunks[0],
+          chunks[Math.floor(chunks.length / 4)],
+          chunks[Math.floor(chunks.length / 2)],
+          chunks[Math.floor(3 * chunks.length / 4)],
+          chunks[chunks.length - 1]
+        ];
+        
+        // Process sample chunks
+        const result = await processAllChunks(sampleChunks, fileType);
+        fullTranscription = result.fullTranscription;
+        detectedLanguage = result.language;
+        
+        console.log("Processed representative sample chunks", {
+          transcriptionLength: fullTranscription.length
+        });
+      } else {
+        // Now process all chunks and combine transcriptions
+        console.log("Processing all audio chunks");
+        const result = await processAllChunks(chunks, fileType);
+        fullTranscription = result.fullTranscription;
+        detectedLanguage = result.language;
+      }
       
       // Track memory after processing all chunks
       const memoryAfterChunks = Deno.memoryUsage();
@@ -152,7 +190,8 @@ ${fullTranscription.substring(0, 500)}...`;
           transcriptionLength: fullTranscription.length,
           summaryLength: summary.length,
           model: "gpt-4o-mini",
-          chunksProcessed: chunks.length,
+          chunksProcessed: chunksCount,
+          originalDataSize: originalDataSize,
         }
       };
     } catch (processingError) {

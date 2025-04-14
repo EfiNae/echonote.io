@@ -91,7 +91,7 @@ verify_jwt = true
 
 # Increase memory and timeout for the process-audio function
 [functions.process-audio]
-memory_size = 2048
+memory_size = 4096
 verify_jwt = true
 timeout_seconds = 90
 

@@ -20,7 +20,8 @@ export async function transcribeWithWhisper(audioBase64: string, mimeType: strin
     const audioData = base64ToUint8Array(audioBase64);
     
     // Free up memory from the original base64 data
-    audioBase64 = "";
+    // @ts-ignore: Clearing for memory management
+    audioBase64 = null;
     
     // Create a blob from the audio data with the correct MIME type
     const blob = createAudioBlob(audioData, mimeType);

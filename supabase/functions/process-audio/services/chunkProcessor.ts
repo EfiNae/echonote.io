@@ -10,9 +10,9 @@ import { transcribeWithWhisper } from "../whisperService.ts";
  * @param maxChunkSize Maximum size per chunk in bytes
  * @returns Array of base64 string chunks
  */
-export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 2 * 1024 * 1024): string[] {
+export function splitBase64IntoChunks(base64Data: string, maxChunkSize = 1 * 1024 * 1024): string[] {
   // Base64 uses about 4 characters to represent 3 bytes
-  // Using smaller chunks (2MB instead of 3MB) to reduce memory pressure
+  // Using smaller chunks (1MB instead of 2MB) to reduce memory pressure
   const charactersPerChunk = Math.floor(maxChunkSize * 4 / 3);
   
   // Create chunks with some overlap to avoid losing words between chunks
