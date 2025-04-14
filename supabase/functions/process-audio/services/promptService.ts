@@ -42,7 +42,8 @@ export async function getSystemPrompt(promptType: string): Promise<string> {
       promptType,
       promptId: promptData.id,
       promptLength: promptData.content.length,
-      promptFirstFewWords: promptData.content.substring(0, 100) + "..."
+      promptFirstFewWords: promptData.content.substring(0, 100) + "...",
+      wholePrompt: promptData.content // Log entire prompt for debugging
     });
     
     return promptData.content;

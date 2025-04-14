@@ -22,6 +22,7 @@ export async function generateSummary(
   console.log(`[OPENAI CLIENT] Generating summary using GPT-4o-mini for ${language} content`);
   console.log(`[OPENAI CLIENT] System prompt being used (first 150 chars): ${systemPrompt.substring(0, 150)}...`);
   console.log(`[OPENAI CLIENT] System prompt length: ${systemPrompt.length} characters`);
+  console.log(`[OPENAI CLIENT] Full system prompt: ${systemPrompt}`); // Log complete prompt for debugging
   
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {

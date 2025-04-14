@@ -22,6 +22,12 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
     
     console.log(`Message breakdown: ${systemMessages.length} system, ${userMessages.length} user, ${assistantMessages.length} assistant`);
     
+    // Log all system messages for debugging - these should be from the database
+    systemMessages.forEach((msg, index) => {
+      console.log(`System message ${index + 1} content (first 100 chars): ${msg.content.substring(0, 100)}...`);
+      console.log(`System message ${index + 1} full content: ${msg.content}`);
+    });
+    
     // Log the last few messages for debugging (redacting content for privacy)
     const lastFewMessages = messages.slice(-3).map(msg => ({
       role: msg.role,
@@ -45,8 +51,6 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
     };
     
     // Add web search tools if enabled (using OpenAI's built-in search)
-    // Note: We're now primarily using our Brave Search implementation, but keeping
-    // this code in case we want to switch back to OpenAI's built-in search
     if (enableWebSearch) {
       requestBody.tools = [
         {
