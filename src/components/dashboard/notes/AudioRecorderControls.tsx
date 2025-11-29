@@ -32,7 +32,7 @@ const AudioRecorderControls = ({
           size="sm"
           onClick={onStartRecording}
           disabled={isProcessing}
-          className="text-indigo-600"
+          className="text-primary"
         >
           <Mic size={16} />
           <span className="ml-1">Start Recording</span>
@@ -73,7 +73,7 @@ const AudioRecorderControls = ({
           size="sm"
           onClick={onProcessRecording}
           disabled={isProcessing}
-          className="text-indigo-600"
+          className="text-primary"
         >
           <Send size={16} />
           <span className="ml-1">Process</span>

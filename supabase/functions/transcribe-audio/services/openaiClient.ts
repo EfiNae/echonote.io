@@ -31,7 +31,7 @@ export async function callOpenAIChatCompletion(
         model,
         messages,
         temperature,
-        max_tokens: maxTokens
+        max_completion_tokens: maxTokens
       })
     });
 

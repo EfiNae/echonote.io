@@ -5,14 +5,15 @@ import { BrainstormingProject } from './projectService';
 export interface BrainstormingChat {
   id: string;
   title: string;
-  note_ids: string[];
   project_id: string | null;
+  persona_id: string | null;
   created_at: string;
 }
 
 export interface CreateChatParams {
   title?: string;
   projectId?: string;
+  personaId?: string;
 }
 
 export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> => {
@@ -35,8 +36,8 @@ export const fetchBrainstormingChats = async (): Promise<BrainstormingChat[]> =>
 };
 
 export const createBrainstormingChat = async (params: CreateChatParams = {}): Promise<BrainstormingChat> => {
-  const { title = 'New Brainstorm', projectId = null } = params;
-  
+  const { title = 'New Brainstorm', projectId = null, personaId = null } = params;
+
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
     throw new Error('Not authenticated');
@@ -44,11 +45,11 @@ export const createBrainstormingChat = async (params: CreateChatParams = {}): Pr
 
   const { data, error } = await supabase
     .from('brainstorming_chats')
-    .insert([{ 
-      title, 
+    .insert([{
+      title,
       user_id: session.session.user.id,
-      note_ids: [],
-      project_id: projectId
+      project_id: projectId,
+      persona_id: personaId
     }])
     .select()
     .single();
@@ -85,12 +86,12 @@ export const moveToProject = async (chatId: string, projectId: string | null): P
       .eq('id', chatId)
       .select()
       .single();
-      
+
     if (error) {
       console.error('Error moving chat to project:', error);
       throw error;
     }
-    
+
     return data as BrainstormingChat;
   } catch (error) {
     console.error('Error in moveToProject:', error);
@@ -98,24 +99,71 @@ export const moveToProject = async (chatId: string, projectId: string | null): P
   }
 };
 
+export const updateChatPersona = async (chatId: string, personaId: string): Promise<BrainstormingChat> => {
+  try {
+    const { data, error } = await supabase
+      .from('brainstorming_chats')
+      .update({ persona_id: personaId })
+      .eq('id', chatId)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Error updating chat persona:', error);
+      throw error;
+    }
+
+    return data as BrainstormingChat;
+  } catch (error) {
+    console.error('Error in updateChatPersona:', error);
+    throw new Error(`Failed to update chat persona: ${error.message || 'Unknown error'}`);
+  }
+};
+
+/**
+ * Get the web search override setting for a specific chat
+ */
+export const getChatWebSearchSetting = async (chatId: string): Promise<boolean | null> => {
+  const { data, error } = await supabase
+    .from('brainstorming_chats')
+    .select('web_search_enabled')
+    .eq('id', chatId)
+    .maybeSingle();
+
+  if (error) {
+    console.error('Error fetching chat web search setting:', error);
+    return null;
+  }
+
+  return data?.web_search_enabled ?? null;
+};
+
+/**
+ * Update the web search override setting for a specific chat
+ */
+export const updateChatWebSearchSetting = async (
+  chatId: string,
+  enabled: boolean | null
+): Promise<void> => {
+  const { error } = await supabase
+    .from('brainstorming_chats')
+    .update({ web_search_enabled: enabled })
+    .eq('id', chatId);
+
+  if (error) {
+    console.error('Error updating chat web search setting:', error);
+    throw error;
+  }
+
+  console.log(`Chat web search setting updated to: ${enabled}`);
+};
+
 export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId: string, noteIds: string[] }): Promise<void> => {
   const { data: session } = await supabase.auth.getSession();
   if (!session.session) {
     throw new Error('Not authenticated');
   }
-  
-  // First, get the current notes to preserve existing ones and prevent duplicates
-  const { data: chat, error: fetchError } = await supabase
-    .from('brainstorming_chats')
-    .select('note_ids')
-    .eq('id', chatId)
-    .single();
-  
-  if (fetchError) {
-    console.error('Error fetching chat:', fetchError);
-    throw fetchError;
-  }
-  
+
   try {
     // Add the notes to the chat_attached_notes table using direct insert
     const notesToAdd = noteIds.map(noteId => ({
@@ -123,30 +171,16 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
       note_id: noteId,
       user_id: session.session.user.id
     }));
-    
+
     if (notesToAdd.length > 0) {
       const { error: insertError } = await supabase
         .from('chat_attached_notes')
         .insert(notesToAdd);
-          
+
       if (insertError) {
         console.error('Error inserting attached notes:', insertError);
         throw insertError;
       }
-    }
-    
-    // Also update the note_ids field in the chats table for backward compatibility
-    const existingNoteIds = chat.note_ids || [];
-    const updatedNoteIds = [...new Set([...existingNoteIds, ...noteIds])];
-    
-    const { error: updateError } = await supabase
-      .from('brainstorming_chats')
-      .update({ note_ids: updatedNoteIds })
-      .eq('id', chatId);
-    
-    if (updateError) {
-      console.error('Error updating chat note_ids:', updateError);
-      throw updateError;
     }
   } catch (error) {
     console.error('Error in addNotesToBrainstormingChat:', error);
@@ -157,54 +191,26 @@ export const addNotesToBrainstormingChat = async ({ chatId, noteIds }: { chatId:
 export const removeNoteFromChat = async ({ chatId, noteId }: { chatId: string; noteId: string }): Promise<void> => {
   try {
     console.log(`Removing note ${noteId} from chat ${chatId}`);
-    
+
     // First, ensure we have an active session
     const { data: session } = await supabase.auth.getSession();
     if (!session.session) {
       throw new Error('Not authenticated');
     }
-    
+
     // Using direct delete query for the chat_attached_notes table
     const { error: deleteError, count } = await supabase
       .from('chat_attached_notes')
       .delete({ count: 'exact' })
       .eq('chat_id', chatId)
       .eq('note_id', noteId);
-      
+
     if (deleteError) {
       console.error('Error removing note from chat:', deleteError);
       throw deleteError;
     }
-    
+
     console.log(`Deleted ${count} records from chat_attached_notes`);
-    
-    // Also update the note_ids field in the chats table for backward compatibility
-    const { data: chat, error: fetchError } = await supabase
-      .from('brainstorming_chats')
-      .select('note_ids')
-      .eq('id', chatId)
-      .single();
-    
-    if (fetchError) {
-      console.error('Error fetching chat:', fetchError);
-      throw fetchError;
-    }
-    
-    if (chat.note_ids) {
-      const updatedNoteIds = chat.note_ids.filter(id => id !== noteId);
-      
-      const { error: updateError } = await supabase
-        .from('brainstorming_chats')
-        .update({ note_ids: updatedNoteIds })
-        .eq('id', chatId);
-      
-      if (updateError) {
-        console.error('Error updating chat note_ids:', updateError);
-        throw updateError;
-      }
-      
-      console.log(`Updated note_ids in brainstorming_chats`);
-    }
   } catch (error) {
     console.error('Error in removeNoteFromChat:', error);
     throw new Error(`Failed to remove note: ${error.message || 'Unknown error'}`);
@@ -230,61 +236,30 @@ export const fetchChatNotes = async (chatId: string): Promise<Note[]> => {
       .from('chat_attached_notes')
       .select('note_id')
       .eq('chat_id', chatId);
-      
+
     if (attachedNotesError) {
       console.error('Error fetching attached notes:', attachedNotesError);
       throw attachedNotesError;
     }
-    
+
     if (!attachedNotes || attachedNotes.length === 0) {
-      // Try to get note IDs from the legacy note_ids field
-      const { data: chat, error: chatError } = await supabase
-        .from('brainstorming_chats')
-        .select('note_ids')
-        .eq('id', chatId)
-        .single();
-        
-      if (chatError) {
-        console.error('Error fetching chat note_ids:', chatError);
-        throw chatError;
-      }
-      
-      if (!chat?.note_ids || chat.note_ids.length === 0) {
-        return [];
-      }
-      
-      // Fetch the notes using the legacy note_ids
-      const { data, error } = await supabase
-        .from('notes')
-        .select('*')
-        .in('id', chat.note_ids);
-        
-      if (error) {
-        console.error('Error fetching notes for chat:', error);
-        throw error;
-      }
-      
-      return data as Note[];
-    }
-    
-    // Get unique note IDs from the attachedNotes result
-    const noteIds = attachedNotes.map(item => item.note_id);
-    
-    if (noteIds.length === 0) {
       return [];
     }
-    
+
+    // Get unique note IDs from the attachedNotes result
+    const noteIds = attachedNotes.map(item => item.note_id);
+
     // Fetch the notes
     const { data, error } = await supabase
       .from('notes')
       .select('*')
       .in('id', noteIds);
-      
+
     if (error) {
       console.error('Error fetching notes for chat:', error);
       throw error;
     }
-    
+
     return data as Note[];
   } catch (error) {
     console.error('Error in fetchChatNotes:', error);

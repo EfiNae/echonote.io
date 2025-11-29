@@ -1,14 +1,21 @@
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
-import { Plus, Search, FolderPlus, ArrowLeft } from "lucide-react";
+import { Plus, Search, FolderPlus, ArrowLeft, PanelLeftClose } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { BrainstormingChat } from '@/services/brainstormingService';
 import { BrainstormingProject } from '@/services/projectService';
 import ProjectFolder from './ProjectFolder';
 import ChatGroups from './ChatGroups';
+import { SearchDialog } from './SearchDialog';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 
 interface BrainstormingSidebarProps {
   projects: BrainstormingProject[];
@@ -29,9 +36,10 @@ interface BrainstormingSidebarProps {
   handleMoveChat: (chatId: string, projectId: string | null) => void;
   isCreating: boolean;
   onClose?: () => void; // Optional prop for mobile close button
+  onToggleSidebar?: () => void; // Toggle sidebar collapse
 }
 
-const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
+const BrainStormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   projects,
   chats,
   isLoading,
@@ -50,11 +58,25 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   handleMoveChat,
   isCreating,
   onClose,
+  onToggleSidebar,
 }) => {
   const isMobile = useIsMobile();
-  
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Keyboard shortcut for search (Cmd+K or Ctrl+K)
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', down);
+    return () => document.removeEventListener('keydown', down);
+  }, []);
+
   // Filter chats based on search query
-  const filteredChats = chats.filter(chat => 
+  const filteredChats = chats.filter(chat =>
     chat.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -83,107 +105,145 @@ const BrainstormingSidebar: React.FC<BrainstormingSidebarProps> = ({
   const { today, yesterday, previousDays } = groupChatsByDate();
 
   return (
-    <div className={`border-r dark:border-gray-700 bg-white dark:bg-gray-800 flex flex-col animate-fade-in ${isMobile ? 'w-full h-full' : 'w-64'}`}>
-      <div className="p-3 border-b dark:border-gray-700 flex items-center gap-2">
-        {isMobile && onClose && (
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={onClose}
-            className="mr-1"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Button>
-        )}
-        <Button 
-          onClick={handleCreateChat} 
-          disabled={isCreating}
-          className="w-full flex items-center justify-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          New Chat
-        </Button>
-      </div>
-      
-      {/* Search input */}
-      <div className="px-3 py-2">
-        <div className="relative">
-          <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
-          <Input
-            type="text"
-            placeholder="Search chats..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-200 dark:placeholder-gray-400 dark:border-gray-600"
-          />
+    <div className={`border-r border-border bg-card flex flex-col animate-fade-in ${isMobile ? 'w-full h-full' : 'w-[280px]'}`}>
+      {/* Header with back button and logo/title */}
+      <div className="px-3 py-2 border-b border-border flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          {isMobile && onClose && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onClose}
+              className="h-7 w-7 -ml-1"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          {!isMobile && (
+            <div className="text-base font-semibold tracking-tight">EchoNote</div>
+          )}
         </div>
+        {!isMobile && onToggleSidebar && (
+          <button
+            onClick={onToggleSidebar}
+            className="h-7 w-7 flex items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            title="Close sidebar"
+          >
+            <PanelLeftClose className="h-4 w-4" strokeWidth={1.5} />
+          </button>
+        )}
+      </div>
+
+      {/* Action buttons - New Chat + Search with text labels like Claude */}
+      <div className="px-2 pt-2 pb-1">
+        {/* New Chat Button */}
+        <button
+          onClick={handleCreateChat}
+          disabled={isCreating}
+          className="w-full flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/50 text-foreground transition-colors"
+        >
+          <div className="h-5 w-5 rounded-full bg-primary/80 flex items-center justify-center flex-shrink-0">
+            <Plus className="h-3 w-3 text-primary-foreground" />
+          </div>
+          <span className="text-sm">New chat</span>
+        </button>
+
+        {/* Search Button */}
+        <button
+          onClick={() => setIsSearchOpen(true)}
+          className="w-full flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/50 text-foreground transition-colors"
+        >
+          <Search className="h-5 w-5" strokeWidth={1.5} />
+          <span className="text-sm">Search chats</span>
+        </button>
       </div>
       
       <ScrollArea className="flex-1">
-        <div className="p-2">
+        <div className="px-2 py-1">
           {isLoading ? (
             <div className="flex justify-center items-center h-32">
               <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
             </div>
           ) : (
-            <div className="space-y-1">
-              {/* Projects first */}
+            <div className="space-y-2">
+              {/* Projects section */}
               {projects.length > 0 && (
                 <div>
-                  <div className="chat-group-title dark:text-gray-300 mt-2">Projects</div>
-                  {projects.map(project => (
-                    <ProjectFolder 
-                      key={project.id}
-                      project={project}
-                      chats={filteredChats.filter(chat => chat.project_id === project.id)}
-                      isExpanded={expandedProjects.has(project.id)}
-                      selectedChatId={selectedChat}
-                      onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
-                      onSelectChat={(chat) => {
-                        handleSelectChat(chat);
-                        if (isMobile && onClose) onClose();
-                      }}
-                      onRenameProject={() => handleRenameProject(project.id, project.title)}
-                      onDeleteProject={() => handleDeleteProject(project.id)}
-                      onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
-                      onDeleteChat={(chatId) => handleDeleteChat(chatId)}
-                      onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
-                      projects={projects}
-                    />
-                  ))}
+                  <div className="px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                    Projects
+                  </div>
+                  <div className="space-y-0">
+                    {projects.map(project => (
+                      <ProjectFolder
+                        key={project.id}
+                        project={project}
+                        chats={filteredChats.filter(chat => chat.project_id === project.id)}
+                        isExpanded={expandedProjects.has(project.id)}
+                        selectedChatId={selectedChat}
+                        onExpandToggle={(e) => toggleProjectExpanded(project.id, e)}
+                        onSelectChat={(chat) => {
+                          handleSelectChat(chat);
+                          if (isMobile && onClose) onClose();
+                        }}
+                        onRenameProject={() => handleRenameProject(project.id, project.title)}
+                        onDeleteProject={() => handleDeleteProject(project.id)}
+                        onRenameChat={(chatId, title) => handleRenameChat(chatId, title)}
+                        onDeleteChat={(chatId) => handleDeleteChat(chatId)}
+                        onMoveChat={(chatId, projectId) => handleMoveChat(chatId, projectId)}
+                        projects={projects}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
 
-              {/* Grouped chats */}
-              <ChatGroups
-                today={today}
-                yesterday={yesterday}
-                previousDays={previousDays}
-                selectedChatId={selectedChat}
-                onSelectChat={(chat) => {
-                  handleSelectChat(chat);
-                  if (isMobile && onClose) onClose();
-                }}
-                onRenameChat={handleRenameChat}
-                onDeleteChat={handleDeleteChat}
-                onMoveChat={handleMoveChat}
-                projects={projects}
-              />
+              {/* Recents section */}
+              {(today.length > 0 || yesterday.length > 0 || previousDays.length > 0) && (
+                <div>
+                  <div className="px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                    Recents
+                  </div>
+                  <ChatGroups
+                    today={today}
+                    yesterday={yesterday}
+                    previousDays={previousDays}
+                    selectedChatId={selectedChat}
+                    onSelectChat={(chat) => {
+                      handleSelectChat(chat);
+                      if (isMobile && onClose) onClose();
+                    }}
+                    onRenameChat={handleRenameChat}
+                    onDeleteChat={handleDeleteChat}
+                    onMoveChat={handleMoveChat}
+                    projects={projects}
+                  />
+                </div>
+              )}
 
-              {/* Button to create a new project */}
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="w-full mt-4 text-sm flex items-center justify-center dark:text-gray-300 dark:hover:bg-gray-700"
+              {/* New Project button */}
+              <button
                 onClick={handleCreateProject}
+                className="w-full flex items-center gap-3 py-1.5 px-2 rounded-lg hover:bg-muted/50 text-muted-foreground hover:text-foreground transition-colors"
               >
-                <FolderPlus className="h-4 w-4 mr-2" />
-                New Project
-              </Button>
+                <FolderPlus className="h-5 w-5" strokeWidth={1.5} />
+                <span className="text-sm">New Project</span>
+              </button>
             </div>
           )}
         </div>
       </ScrollArea>
+
+      {/* Search Dialog */}
+      <SearchDialog
+        open={isSearchOpen}
+        onOpenChange={setIsSearchOpen}
+        chats={chats}
+        onSelectChat={(chat) => {
+          handleSelectChat(chat);
+          setIsSearchOpen(false);
+          if (isMobile && onClose) onClose();
+        }}
+      />
     </div>
   );
 };

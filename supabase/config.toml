@@ -1,7 +1,7 @@
 
 # A string used to distinguish different Supabase projects on the same host. Defaults to the working
 # directory name when running `supabase init`.
-project_id = "fcsgjkojljmwwbeohdup"
+project_id = "fgvfujnslsevyoackuci"
 
 [api]
 # Port to use for the API URL.
@@ -36,7 +36,7 @@ pop3_port = 54326
 
 [storage]
 # The maximum file size allowed (e.g. "5MB", "500KB").
-file_size_limit = "50MiB"
+file_size_limit = "60MiB"
 
 [auth]
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
@@ -86,5 +86,25 @@ gcp_jwt_path = "supabase/gcloud.json"
 [functions]
 
 # Individual function configuration
+
+# Production edge functions - all require JWT verification
+[functions.chat-completion]
+verify_jwt = true
+
+[functions.transcribe-audio]
+verify_jwt = true
+
+[functions.process-audio]
+verify_jwt = true
+
 [functions.generate-meta-summary]
+verify_jwt = true
+
+[functions.convert-audio]
+verify_jwt = true
+
+[functions.check-job-status]
+verify_jwt = true
+
+[functions.check-cloudconvert-key]
 verify_jwt = true

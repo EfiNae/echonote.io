@@ -9,7 +9,6 @@ import { updateNote } from '@/services/noteService';
 import { useQueryClient } from '@tanstack/react-query';
 
 export function useNoteDialog() {
-  const [isExpanded, setIsExpanded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const { playAudio } = useAudioPlayer();
   const { toast } = useToast();
@@ -180,16 +179,12 @@ export function useNoteDialog() {
       setIsSaving(false);
     }
   };
-  
-  const handleToggleExpand = () => setIsExpanded(!isExpanded);
 
   return {
-    isExpanded,
     isSaving,
     handlePlayAudio,
     handleCopyContent,
     handleShareNote,
-    handleToggleExpand,
     handleTitleChange,
     handleContentChange,
   };

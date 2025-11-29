@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Forest Theme
+   Natural, grounded, calming - perfect for focused work
+   ========================================================================== */
+
+[data-theme-preset="forest"] {
+  /* ==========================================================================
+     Color Palette - Forest
+     Inspired by nature and growth
+     ========================================================================== */
+
+  /* Primary - Sage Green */
+  --color-primary-rgb: 86, 140, 100;
+  --color-primary: 138 24% 44%;
+  --color-primary-hover: 138 24% 38%;
+  --color-primary-active: 138 24% 34%;
+  --color-primary-foreground: 0 0% 100%;
+
+  /* Secondary - Warm Amber */
+  --color-secondary-rgb: 217, 169, 91;
+  --color-secondary: 37 60% 60%;
+  --color-secondary-hover: 37 60% 55%;
+  --color-secondary-foreground: 20 14% 10%;
+
+  /* Accent - Terracotta */
+  --color-accent-rgb: 180, 98, 70;
+  --color-accent: 15 44% 49%;
+  --color-accent-hover: 15 44% 44%;
+  --color-accent-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Semantic Colors - Light Mode
+     ========================================================================== */
+
+  /* Backgrounds - Warm cream tones */
+  --background: 45 35% 97%;
+  --background-rgb: 252, 250, 245;
+
+  --surface: 45 25% 95%;
+  --surface-elevated: 0 0% 100%;
+  --surface-sunken: 45 20% 92%;
+
+  /* Card */
+  --card: 0 0% 100%;
+  --card-foreground: 150 10% 12%;
+  --card-hover: 45 25% 97%;
+
+  /* Popover */
+  --popover: 0 0% 100%;
+  --popover-foreground: 150 10% 12%;
+
+  /* ==========================================================================
+     Text Colors - Light Mode
+     ========================================================================== */
+
+  --foreground: 150 10% 12%;
+  --foreground-rgb: 28, 34, 30;
+
+  --text-primary: 150 10% 12%;
+  --text-secondary: 150 6% 35%;
+  --text-muted: 150 4% 50%;
+  --text-disabled: 150 3% 65%;
+  --text-placeholder: 150 3% 55%;
+  --text-inverse: 0 0% 100%;
+
+  /* ==========================================================================
+     UI Colors - Light Mode
+     ========================================================================== */
+
+  --border: 45 15% 86%;
+  --border-subtle: 45 10% 90%;
+  --border-strong: 45 20% 80%;
+
+  --input: 45 15% 86%;
+  --input-focus: var(--color-primary);
+
+  --ring: var(--color-primary);
+
+  --muted: 45 15% 92%;
+  --muted-foreground: 150 6% 45%;
+
+  /* ==========================================================================
+     Status Colors
+     ========================================================================== */
+
+  --destructive: 0 70% 55%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-hover: 0 70% 50%;
+
+  --success: 142 60% 42%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 37 80% 50%;
+  --warning-foreground: 20 14% 10%;
+
+  --info: 195 80% 45%;
+  --info-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Sidebar - Light Mode
+     ========================================================================== */
+
+  --sidebar: 45 20% 94%;
+  --sidebar-foreground: 150 10% 12%;
+  --sidebar-border: 45 15% 86%;
+  --sidebar-accent: 138 20% 92%;
+  --sidebar-accent-foreground: 150 10% 12%;
+  --sidebar-ring: var(--color-primary);
+  --sidebar-hover: 45 20% 92%;
+
+  /* ==========================================================================
+     Component-Specific - Light Mode
+     ========================================================================== */
+
+  --message-user-bg: var(--color-primary);
+  --message-user-text: 0 0% 100%;
+  --message-ai-bg: var(--surface);
+  --message-ai-text: var(--foreground);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 138 24% 93%;
+  --badge-primary-text: 138 24% 30%;
+  --badge-secondary-bg: 37 60% 93%;
+  --badge-secondary-text: 37 60% 35%;
+
+  --radius: 0.75rem;
+}
+
+/* ==========================================================================
+   Forest Theme - Dark Mode
+   ========================================================================== */
+
+[data-theme-preset="forest"].dark {
+  /* Primary - Brighter for dark mode */
+  --color-primary: 138 30% 50%;
+  --color-primary-hover: 138 30% 55%;
+  --color-primary-active: 138 30% 45%;
+
+  /* Secondary */
+  --color-secondary: 37 55% 55%;
+  --color-secondary-hover: 37 55% 60%;
+
+  /* Accent */
+  --color-accent: 15 45% 55%;
+  --color-accent-hover: 15 45% 60%;
+
+  /* ==========================================================================
+     Semantic Colors - Dark Mode
+     ========================================================================== */
+
+  /* Backgrounds - Deep forest */
+  --background: 160 15% 7%;
+  --background-rgb: 17, 22, 19;
+
+  --surface: 160 12% 11%;
+  --surface-elevated: 160 10% 14%;
+  --surface-sunken: 160 15% 5%;
+
+  /* Card */
+  --card: 160 12% 11%;
+  --card-foreground: 45 20% 93%;
+  --card-hover: 160 12% 14%;
+
+  /* Popover */
+  --popover: 160 12% 11%;
+  --popover-foreground: 45 20% 93%;
+
+  /* ==========================================================================
+     Text Colors - Dark Mode
+     ========================================================================== */
+
+  --foreground: 45 20% 93%;
+  --foreground-rgb: 245, 243, 235;
+
+  --text-primary: 45 20% 93%;
+  --text-secondary: 45 15% 72%;
+  --text-muted: 45 10% 52%;
+  --text-disabled: 45 8% 38%;
+  --text-placeholder: 45 8% 42%;
+
+  /* ==========================================================================
+     UI Colors - Dark Mode
+     ========================================================================== */
+
+  --border: 160 10% 18%;
+  --border-subtle: 160 8% 14%;
+  --border-strong: 160 12% 25%;
+
+  --input: 160 10% 18%;
+
+  --muted: 160 10% 16%;
+  --muted-foreground: 45 15% 62%;
+
+  /* ==========================================================================
+     Status Colors - Dark Mode
+     ========================================================================== */
+
+  --destructive: 0 65% 48%;
+  --destructive-hover: 0 65% 53%;
+
+  --success: 142 50% 38%;
+  --warning: 37 75% 50%;
+  --info: 195 70% 48%;
+
+  /* ==========================================================================
+     Sidebar - Dark Mode
+     ========================================================================== */
+
+  --sidebar: 160 12% 9%;
+  --sidebar-foreground: 45 20% 93%;
+  --sidebar-border: 160 10% 16%;
+  --sidebar-accent: 138 20% 16%;
+  --sidebar-accent-foreground: 45 20% 93%;
+  --sidebar-hover: 160 12% 15%;
+
+  /* ==========================================================================
+     Component-Specific - Dark Mode
+     ========================================================================== */
+
+  --message-ai-bg: var(--surface);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 138 30% 18%;
+  --badge-primary-text: 138 30% 68%;
+  --badge-secondary-bg: 37 55% 18%;
+  --badge-secondary-text: 37 55% 68%;
+}

@@ -1,17 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { toast } from "@/hooks/use-toast";
 import { AttachNotesModal } from './AttachNotesModal';
 import { useBrainstormingChats } from '@/hooks/useBrainstormingChats';
 import { Note } from '@/types/notes';
 import ChatHeader from './ChatHeader';
 import MessageList from './MessageList';
-import ChatInput from './ChatInput';
+import ChatInput from '@/components/shared/ChatInput';
 import { useChatMessages } from '@/hooks/useChatMessages';
-import { useTheme } from "@/contexts/ThemeContext";
 import { AttachMetaSummaryModal } from './AttachMetaSummaryModal';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
 import { MetaSummary } from '@/services/metaSummaryService';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { PersonaType, DEFAULT_PERSONA } from '@/types/personas';
+import { useStreamingChat } from '@/hooks/chat/useStreamingChat';
+import { useWebSearchToggle } from '@/hooks/chat/useWebSearchToggle';
 
 interface BrainstormingChatProps {
   chatId: string;
@@ -20,40 +22,77 @@ interface BrainstormingChatProps {
   initialMessage?: string;
 }
 
-export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({ 
-  chatId, 
-  title, 
+export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
+  chatId,
+  title,
   noteIds = [],
   initialMessage
 }) => {
-  // Get theme from context
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
-  
   // Check if mobile view
   const isMobile = useIsMobile();
   
   const { addNotesToChat, removeNoteFromChat, fetchNotesForChat } = useBrainstormingChats();
-  const { 
-    attachMetaSummaryToChat, 
-    removeMetaSummaryFromChat, 
-    useMetaSummariesForChat 
+  const {
+    attachMetaSummaryToChat,
+    removeMetaSummaryFromChat,
+    useMetaSummariesForChat
   } = useMetaSummaries();
   const [isAttachModalOpen, setIsAttachModalOpen] = useState(false);
   const [isAttachMetaModalOpen, setIsAttachMetaModalOpen] = useState(false);
   const [attachedNotes, setAttachedNotes] = useState<Note[]>([]);
+  const [selectedPersona, setSelectedPersona] = useState<PersonaType>(DEFAULT_PERSONA);
   
   // Use the custom hook for chat meta summaries
   const { data: attachedMetaSummaries = [], isLoading: metaSummariesLoading, refetch: refetchMetaSummaries } = useMetaSummariesForChat(chatId);
-  
+
   // Use the custom hook for handling chat messages, passing the chatId
-  const { 
-    messages, 
-    isLoading, 
-    addMessage, 
-    addSystemMessage, 
-    addAssistantMessage 
+  const {
+    messages,
+    isLoading,
+    addMessage,
+    addSystemMessage,
+    addAssistantMessage
   } = useChatMessages(initialMessage, chatId);
+
+  // Use streaming hook for GPT-5 mini reasoning display
+  const {
+    isStreaming,
+    isThinking,
+    contentText,
+    reasoningSteps,
+    streamMessage,
+    abort: abortStream,
+    reset: resetStream,
+  } = useStreamingChat({
+    onStreamComplete: (content) => {
+      console.log('[BrainstormingChat] Stream complete, content length:', content.length);
+    },
+    onError: (error) => {
+      console.error('[BrainstormingChat] Streaming error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to get AI response. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Get web search toggle state
+  const { enabled: webSearchEnabled } = useWebSearchToggle(chatId || '');
+
+  // Enable streaming for all personas
+  const shouldUseStreaming = true;
+
+  // Memoized streaming state for MessageList
+  const streamingState = useMemo(() => {
+    if (!shouldUseStreaming || !isStreaming) return undefined;
+    return {
+      isStreaming,
+      isThinking,
+      contentText,
+      reasoningSteps,
+    };
+  }, [shouldUseStreaming, isStreaming, isThinking, contentText, reasoningSteps]);
 
   // Load attached notes when component mounts or chatId changes
   useEffect(() => {
@@ -77,7 +116,56 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   // Handle sending messages
   const handleSendMessage = async (message: string) => {
     try {
-      await addMessage(message);
+      // For code_tester persona, use streaming with reasoning display
+      if (shouldUseStreaming) {
+        console.log('[BrainstormingChat] Using streaming mode for code_tester persona');
+
+        // First add the user message to local state immediately
+        const userMessage = {
+          id: crypto.randomUUID(),
+          role: 'user' as const,
+          content: message,
+          timestamp: new Date().toISOString(),
+        };
+
+        // Create all messages including the new user message
+        const allMessages = [
+          ...messages.map(m => ({
+            role: m.role as 'user' | 'assistant' | 'system',
+            content: m.content,
+            isHidden: m.isHidden,
+          })),
+          { role: 'user' as const, content: message },
+        ];
+
+        // DEBUG: Log toggle state before sending
+        console.log('🔍 [DEBUG] Sending message with toggle state:', {
+          webSearchEnabled,
+          chatId,
+          persona: selectedPersona,
+          message: message.substring(0, 50) + '...'
+        });
+
+        // Start streaming the AI response
+        const streamedContent = await streamMessage(allMessages, {
+          chatId,
+          noteIds: attachedNotes.map(n => n.id),
+          metaSummaryIds: attachedMetaSummaries.map(ms => ms.id),
+          persona: selectedPersona,
+          reasoningEffort: 'medium',
+          enableWebSearch: webSearchEnabled,
+        });
+
+        // After streaming completes, save both messages to the database
+        if (streamedContent) {
+          // Use the regular addMessage to persist to database
+          // The UI already shows the streamed content, so this is just for persistence
+          await addMessage(message, selectedPersona, attachedNotes.map(n => n.id), attachedMetaSummaries.map(ms => ms.id));
+        }
+      } else {
+        // Standard non-streaming mode for other personas
+        await addMessage(message, selectedPersona, attachedNotes.map(n => n.id), attachedMetaSummaries.map(ms => ms.id));
+      }
     } catch (error) {
       console.error('Error sending message:', error);
       toast({
@@ -282,7 +370,7 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
   };
 
   return (
-    <div className={`flex flex-col h-full ${isDarkMode ? 'bg-[#1A1F2C]' : 'bg-gray-50'}`} style={{ height: '100vh' }}>
+    <div className="flex flex-col h-full bg-background" style={{ height: '100vh' }}>
       {/* Chat header component */}
       <ChatHeader 
         title={title} 
@@ -301,18 +389,21 @@ export const BrainstormingChat: React.FC<BrainstormingChatProps> = ({
       
       {/* Messages area component - using flex-grow to take available space */}
       <div className="flex-grow overflow-hidden" style={{ height: 'calc(100vh - 170px)' }}>
-        <MessageList 
-          messages={messages} 
-          isLoading={isLoading} 
+        <MessageList
+          messages={messages}
+          isLoading={isLoading || isStreaming}
+          streamingState={streamingState}
         />
       </div>
       
       {/* Input area component - fixed height at bottom */}
       <div className={`${isMobile ? 'pb-16' : ''}`}>
-        <ChatInput 
+        <ChatInput
           onSendMessage={handleSendMessage}
           isLoading={isLoading}
           attachedNotesCount={attachedNotes.length + attachedMetaSummaries.length}
+          selectedPersona={selectedPersona}
+          onPersonaChange={setSelectedPersona}
         />
       </div>
 

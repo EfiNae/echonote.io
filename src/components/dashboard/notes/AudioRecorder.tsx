@@ -1,5 +1,6 @@
 
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import AudioRecorderControls from './AudioRecorderControls';
 import { UserProfile } from '@/types/notes';
 import { useAudioRecorder } from '@/hooks/useAudioRecorder';
@@ -14,13 +15,14 @@ interface AudioRecorderProps {
   onClose: () => void;
 }
 
-const AudioRecorder: React.FC<AudioRecorderProps> = ({ 
-  profile, 
-  isProcessing, 
-  onProcessRecording, 
-  onClose 
+const AudioRecorder: React.FC<AudioRecorderProps> = ({
+  profile,
+  isProcessing,
+  onProcessRecording,
+  onClose
 }) => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const { 
     isRecording, 
@@ -66,11 +68,12 @@ const AudioRecorder: React.FC<AudioRecorderProps> = ({
         title: "Recording processed successfully!",
         description: "Your recording has been transcribed and saved.",
       });
-      
+
+      // Invalidate notes query to refresh the list
+      await queryClient.invalidateQueries({ queryKey: ['notes'] });
+
       // Close the dialog
       onClose();
-      // Reload the notes list
-      location.reload();
     } catch (error: any) {
       console.error('Error processing recording:', error);
       toast({

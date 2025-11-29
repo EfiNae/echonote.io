@@ -16,7 +16,6 @@ interface NoteDialogWrapperProps {
   loading: boolean;
   isDeleting: boolean;
   showDeleteConfirmation: boolean;
-  isExpanded: boolean;
   unsavedChanges: boolean;
   showTranscript: boolean;
   showSaveDialog: boolean;
@@ -31,7 +30,6 @@ interface NoteDialogWrapperProps {
   onPlayAudio: () => void;
   onCopyContent: () => void;
   onShareNote: () => void;
-  onToggleExpand: () => void;
   handlePinNote: () => void;
   openDeleteConfirmation: () => void;
   closeDeleteConfirmation: () => void;
@@ -51,7 +49,6 @@ const NoteDialogWrapper = ({
   loading,
   isDeleting,
   showDeleteConfirmation,
-  isExpanded,
   unsavedChanges,
   showTranscript,
   showSaveDialog,
@@ -66,7 +63,6 @@ const NoteDialogWrapper = ({
   onPlayAudio,
   onCopyContent,
   onShareNote,
-  onToggleExpand,
   handlePinNote,
   openDeleteConfirmation,
   closeDeleteConfirmation,
@@ -76,11 +72,6 @@ const NoteDialogWrapper = ({
   onHasChanges,
   onTitleChange
 }: NoteDialogWrapperProps) => {
-  // Dialog size based on expanded state
-  const dialogSize = isExpanded 
-    ? 'max-w-[95vw] w-[95vw] h-[95vh]' 
-    : 'max-w-4xl';
-
   // Determine RTL direction for dialog
   const isRTL = note ? shouldUseRTL(note) : false;
 
@@ -97,8 +88,8 @@ const NoteDialogWrapper = ({
           }
         }}
       >
-        <DialogContent 
-          className={`${dialogSize} h-[90vh] p-0 flex flex-col overflow-hidden`}
+        <DialogContent
+          className="max-w-4xl h-[90vh] p-0 flex flex-col overflow-hidden"
           onInteractOutside={(e) => e.preventDefault()}
           dir={isRTL ? "rtl" : "ltr"}
         >
@@ -110,11 +101,9 @@ const NoteDialogWrapper = ({
               onPlayAudio={onPlayAudio}
               onCopyContent={onCopyContent}
               onShareNote={onShareNote}
-              onToggleExpand={onToggleExpand}
               onClose={handleClose}
               openDeleteConfirmation={openDeleteConfirmation}
               handlePinNote={handlePinNote}
-              isExpanded={isExpanded}
               showTranscript={showTranscript}
               setShowTranscript={setShowTranscript}
               onContentChange={onContentChange}

@@ -24,11 +24,11 @@ const FileUploaderButton = ({
       disabled={isDisabled}
       className="w-full p-4 bg-gray-50 dark:bg-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-all flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
     >
-      <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-800 flex items-center justify-center mr-4">
+      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-4">
         {isUploading ? (
-          <Loader size={20} className="text-indigo-600 dark:text-indigo-400 animate-spin" />
+          <Loader size={20} className="text-primary animate-spin" />
         ) : (
-          <Upload size={20} className="text-indigo-600 dark:text-indigo-400" />
+          <Upload size={20} className="text-primary" />
         )}
       </div>
       <div className="text-left flex-1">
@@ -41,7 +41,7 @@ const FileUploaderButton = ({
           <div className="mt-2">
             <div className="w-full bg-gray-200 dark:bg-gray-600 rounded-full h-1.5">
               <div 
-                className="bg-indigo-600 dark:bg-indigo-500 h-1.5 rounded-full transition-all duration-300" 
+                className="bg-primary h-1.5 rounded-full transition-all duration-300" 
                 style={{ width: `${progress}%` }}
               ></div>
             </div>

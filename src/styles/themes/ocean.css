@@ -1,0 +1,227 @@
+/* ==========================================================================
+   Ocean Theme
+   Calm, professional, trustworthy - ideal for business environments
+   ========================================================================== */
+
+[data-theme-preset="ocean"] {
+  /* ==========================================================================
+     Color Palette - Ocean
+     Inspired by the sea and sky
+     ========================================================================== */
+
+  /* Primary - Ocean Blue */
+  --color-primary-rgb: 14, 165, 233;
+  --color-primary: 199 89% 48%;
+  --color-primary-hover: 199 89% 42%;
+  --color-primary-active: 199 89% 38%;
+  --color-primary-foreground: 0 0% 100%;
+
+  /* Secondary - Teal */
+  --color-secondary-rgb: 20, 184, 166;
+  --color-secondary: 173 80% 40%;
+  --color-secondary-hover: 173 80% 35%;
+  --color-secondary-foreground: 0 0% 100%;
+
+  /* Accent - Coral */
+  --color-accent-rgb: 251, 113, 133;
+  --color-accent: 351 83% 71%;
+  --color-accent-hover: 351 83% 66%;
+  --color-accent-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Semantic Colors - Light Mode
+     ========================================================================== */
+
+  /* Backgrounds - Cool, clean tones */
+  --background: 200 20% 98%;
+  --background-rgb: 249, 251, 253;
+
+  --surface: 200 15% 96%;
+  --surface-elevated: 0 0% 100%;
+  --surface-sunken: 200 12% 93%;
+
+  /* Card */
+  --card: 0 0% 100%;
+  --card-foreground: 210 15% 12%;
+  --card-hover: 200 15% 98%;
+
+  /* Popover */
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 15% 12%;
+
+  /* ==========================================================================
+     Text Colors - Light Mode
+     ========================================================================== */
+
+  --foreground: 210 15% 12%;
+  --foreground-rgb: 26, 32, 38;
+
+  --text-primary: 210 15% 12%;
+  --text-secondary: 210 10% 38%;
+  --text-muted: 210 8% 52%;
+  --text-disabled: 210 6% 66%;
+  --text-placeholder: 210 6% 56%;
+  --text-inverse: 0 0% 100%;
+
+  /* ==========================================================================
+     UI Colors - Light Mode
+     ========================================================================== */
+
+  --border: 200 15% 87%;
+  --border-subtle: 200 10% 91%;
+  --border-strong: 200 18% 80%;
+
+  --input: 200 15% 87%;
+  --input-focus: var(--color-primary);
+
+  --ring: var(--color-primary);
+
+  --muted: 200 15% 93%;
+  --muted-foreground: 210 10% 48%;
+
+  /* ==========================================================================
+     Status Colors
+     ========================================================================== */
+
+  --destructive: 0 75% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-hover: 0 75% 52%;
+
+  --success: 158 64% 42%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 45 93% 47%;
+  --warning-foreground: 20 14% 10%;
+
+  --info: 199 89% 48%;
+  --info-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Sidebar - Light Mode
+     ========================================================================== */
+
+  --sidebar: 200 12% 95%;
+  --sidebar-foreground: 210 15% 12%;
+  --sidebar-border: 200 15% 87%;
+  --sidebar-accent: 199 30% 92%;
+  --sidebar-accent-foreground: 210 15% 12%;
+  --sidebar-ring: var(--color-primary);
+  --sidebar-hover: 200 15% 93%;
+
+  /* ==========================================================================
+     Component-Specific - Light Mode
+     ========================================================================== */
+
+  --message-user-bg: var(--color-primary);
+  --message-user-text: 0 0% 100%;
+  --message-ai-bg: var(--surface);
+  --message-ai-text: var(--foreground);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 199 89% 95%;
+  --badge-primary-text: 199 89% 32%;
+  --badge-secondary-bg: 173 80% 93%;
+  --badge-secondary-text: 173 80% 28%;
+
+  --radius: 0.75rem;
+}
+
+/* ==========================================================================
+   Ocean Theme - Dark Mode
+   ========================================================================== */
+
+[data-theme-preset="ocean"].dark {
+  /* Primary - Brighter for dark mode */
+  --color-primary: 199 85% 55%;
+  --color-primary-hover: 199 85% 60%;
+  --color-primary-active: 199 85% 50%;
+
+  /* Secondary */
+  --color-secondary: 173 75% 48%;
+  --color-secondary-hover: 173 75% 53%;
+
+  /* Accent */
+  --color-accent: 351 80% 68%;
+  --color-accent-hover: 351 80% 73%;
+
+  /* ==========================================================================
+     Semantic Colors - Dark Mode
+     ========================================================================== */
+
+  /* Backgrounds - Deep ocean */
+  --background: 215 25% 8%;
+  --background-rgb: 15, 20, 28;
+
+  --surface: 215 20% 12%;
+  --surface-elevated: 215 18% 15%;
+  --surface-sunken: 215 25% 6%;
+
+  /* Card */
+  --card: 215 20% 12%;
+  --card-foreground: 200 20% 94%;
+  --card-hover: 215 20% 15%;
+
+  /* Popover */
+  --popover: 215 20% 12%;
+  --popover-foreground: 200 20% 94%;
+
+  /* ==========================================================================
+     Text Colors - Dark Mode
+     ========================================================================== */
+
+  --foreground: 200 20% 94%;
+  --foreground-rgb: 238, 244, 250;
+
+  --text-primary: 200 20% 94%;
+  --text-secondary: 200 15% 73%;
+  --text-muted: 200 10% 53%;
+  --text-disabled: 200 8% 38%;
+  --text-placeholder: 200 8% 43%;
+
+  /* ==========================================================================
+     UI Colors - Dark Mode
+     ========================================================================== */
+
+  --border: 215 18% 20%;
+  --border-subtle: 215 15% 15%;
+  --border-strong: 215 20% 28%;
+
+  --input: 215 18% 20%;
+
+  --muted: 215 18% 17%;
+  --muted-foreground: 200 15% 63%;
+
+  /* ==========================================================================
+     Status Colors - Dark Mode
+     ========================================================================== */
+
+  --destructive: 0 68% 50%;
+  --destructive-hover: 0 68% 55%;
+
+  --success: 158 55% 38%;
+  --warning: 45 88% 50%;
+  --info: 199 80% 52%;
+
+  /* ==========================================================================
+     Sidebar - Dark Mode
+     ========================================================================== */
+
+  --sidebar: 215 22% 10%;
+  --sidebar-foreground: 200 20% 94%;
+  --sidebar-border: 215 18% 18%;
+  --sidebar-accent: 199 30% 18%;
+  --sidebar-accent-foreground: 200 20% 94%;
+  --sidebar-hover: 215 20% 16%;
+
+  /* ==========================================================================
+     Component-Specific - Dark Mode
+     ========================================================================== */
+
+  --message-ai-bg: var(--surface);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 199 85% 18%;
+  --badge-primary-text: 199 85% 70%;
+  --badge-secondary-bg: 173 75% 18%;
+  --badge-secondary-text: 173 75% 65%;
+}

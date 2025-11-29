@@ -1,41 +1,46 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, FileText, Layers } from 'lucide-react';
+import { Plus, Layers3 } from 'lucide-react';
 import { CreateMetaSummaryDialog } from './CreateMetaSummaryDialog';
-import { useTheme } from '@/contexts/ThemeContext';
 
 interface DashboardActionsProps {
   onCreateNote: () => void;
 }
 
 const DashboardActions = ({ onCreateNote }: DashboardActionsProps) => {
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
   const [isMetaSummaryDialogOpen, setIsMetaSummaryDialogOpen] = useState(false);
 
   return (
-    <div className="flex gap-2 sm:flex-row flex-col">
-      <Button 
-        onClick={onCreateNote} 
-        className={`${isDarkMode ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-indigo-600 hover:bg-indigo-700'} text-white`}
-      >
-        <PlusCircle className="mr-2 h-4 w-4" /> 
-        <span className="hidden sm:block">Create Note</span>
-        <span className="sm:hidden">Note</span>
-      </Button>
-      
-      <Button 
-        variant="outline" 
-        onClick={() => setIsMetaSummaryDialogOpen(true)}
-        className={`${isDarkMode ? 'border-gray-700 hover:bg-gray-800' : 'border-gray-300 hover:bg-gray-100'}`}
-      >
-        <Layers className="mr-2 h-4 w-4" /> 
-        <span className="hidden sm:block">Meta-Summary</span>
-        <span className="sm:hidden">Meta</span>
-      </Button>
-      
-      <CreateMetaSummaryDialog 
+    <div className="flex gap-2.5 sm:flex-row flex-col">
+      {/* Create Note Button with gradient and glow effect */}
+      <div className="relative group">
+        <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/60 via-primary to-primary/60 rounded-xl opacity-70 group-hover:opacity-100 blur transition-all duration-300" />
+        <Button
+          onClick={onCreateNote}
+          className="relative h-11 px-5 bg-gradient-to-br from-primary via-primary to-primary/90 hover:from-primary-hover hover:via-primary-hover hover:to-primary-hover text-primary-foreground font-semibold shadow-lg hover:shadow-xl transition-all duration-fast rounded-xl border-0"
+        >
+          <Plus className="mr-2 h-5 w-5" strokeWidth={2.5} />
+          <span className="hidden sm:inline">Create Note</span>
+          <span className="sm:hidden">Note</span>
+        </Button>
+      </div>
+
+      {/* Meta-Summary Button with subtle gradient border */}
+      <div className="relative group">
+        <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/30 via-primary/20 to-primary/30 rounded-xl opacity-0 group-hover:opacity-100 blur transition-all duration-300" />
+        <Button
+          variant="outline"
+          onClick={() => setIsMetaSummaryDialogOpen(true)}
+          className="relative h-11 px-5 bg-surface/80 backdrop-blur-sm border-border/60 hover:border-primary/40 hover:bg-surface text-foreground font-medium shadow-sm hover:shadow-md transition-all duration-fast rounded-xl"
+        >
+          <Layers3 className="mr-2 h-4 w-4" />
+          <span className="hidden sm:inline">Meta-Summary</span>
+          <span className="sm:hidden">Meta</span>
+        </Button>
+      </div>
+
+      <CreateMetaSummaryDialog
         isOpen={isMetaSummaryDialogOpen}
         onClose={() => setIsMetaSummaryDialogOpen(false)}
       />

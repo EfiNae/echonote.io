@@ -18,7 +18,7 @@ export async function generateSummary(
     throw new Error("OPENAI_API_KEY is not set");
   }
 
-  console.log(`Generating summary using GPT-4o-mini for ${language} content`);
+  console.log(`Generating summary using GPT-5-nano for ${language} content`);
   
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -34,7 +34,7 @@ export async function generateSummary(
           { role: "user", content: `Language: ${language}\n\nTranscription:\n${transcription}` }
         ],
         temperature: 0.3,
-        max_tokens: 5000  // UPDATED: Increased from 1500 to 5000 tokens
+        max_completion_tokens: 5000  // Updated from max_tokens for newer OpenAI models
       })
     });
 

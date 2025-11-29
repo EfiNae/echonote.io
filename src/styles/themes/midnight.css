@@ -1,0 +1,236 @@
+/* ==========================================================================
+   Midnight Theme
+   Focused, modern, tech-forward - for late-night productivity
+   ========================================================================== */
+
+[data-theme-preset="midnight"] {
+  /* ==========================================================================
+     Color Palette - Midnight
+     Inspired by the night sky and digital interfaces
+     ========================================================================== */
+
+  /* Primary - Soft Purple */
+  --color-primary-rgb: 147, 112, 219;
+  --color-primary: 258 60% 65%;
+  --color-primary-hover: 258 60% 58%;
+  --color-primary-active: 258 60% 52%;
+  --color-primary-foreground: 0 0% 100%;
+
+  /* Secondary - Deep Blue */
+  --color-secondary-rgb: 79, 124, 242;
+  --color-secondary: 223 85% 63%;
+  --color-secondary-hover: 223 85% 57%;
+  --color-secondary-foreground: 0 0% 100%;
+
+  /* Accent - Cyan */
+  --color-accent-rgb: 34, 211, 238;
+  --color-accent: 187 85% 53%;
+  --color-accent-hover: 187 85% 48%;
+  --color-accent-foreground: 0 0% 10%;
+
+  /* ==========================================================================
+     Semantic Colors - Light Mode
+     ========================================================================== */
+
+  /* Backgrounds - Cool gray with purple tint */
+  --background: 240 10% 98%;
+  --background-rgb: 250, 250, 252;
+
+  --surface: 240 8% 95%;
+  --surface-elevated: 0 0% 100%;
+  --surface-sunken: 240 6% 92%;
+
+  /* Card */
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 12%;
+  --card-hover: 240 8% 97%;
+
+  /* Popover */
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 12%;
+
+  /* ==========================================================================
+     Text Colors - Light Mode
+     ========================================================================== */
+
+  --foreground: 240 10% 12%;
+  --foreground-rgb: 28, 28, 35;
+
+  --text-primary: 240 10% 12%;
+  --text-secondary: 240 6% 38%;
+  --text-muted: 240 4% 52%;
+  --text-disabled: 240 3% 66%;
+  --text-placeholder: 240 3% 56%;
+  --text-inverse: 0 0% 100%;
+
+  /* ==========================================================================
+     UI Colors - Light Mode
+     ========================================================================== */
+
+  --border: 240 8% 87%;
+  --border-subtle: 240 6% 91%;
+  --border-strong: 240 10% 80%;
+
+  --input: 240 8% 87%;
+  --input-focus: var(--color-primary);
+
+  --ring: var(--color-primary);
+
+  --muted: 240 8% 93%;
+  --muted-foreground: 240 6% 48%;
+
+  /* ==========================================================================
+     Status Colors
+     ========================================================================== */
+
+  --destructive: 0 78% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-hover: 0 78% 52%;
+
+  --success: 152 68% 42%;
+  --success-foreground: 0 0% 100%;
+
+  --warning: 40 95% 50%;
+  --warning-foreground: 20 14% 10%;
+
+  --info: 205 85% 50%;
+  --info-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Sidebar - Light Mode
+     ========================================================================== */
+
+  --sidebar: 240 6% 94%;
+  --sidebar-foreground: 240 10% 12%;
+  --sidebar-border: 240 8% 87%;
+  --sidebar-accent: 258 25% 93%;
+  --sidebar-accent-foreground: 240 10% 12%;
+  --sidebar-ring: var(--color-primary);
+  --sidebar-hover: 240 8% 92%;
+
+  /* ==========================================================================
+     Component-Specific - Light Mode
+     ========================================================================== */
+
+  --message-user-bg: var(--color-primary);
+  --message-user-text: 0 0% 100%;
+  --message-ai-bg: var(--surface);
+  --message-ai-text: var(--foreground);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 258 60% 95%;
+  --badge-primary-text: 258 60% 42%;
+  --badge-secondary-bg: 223 85% 95%;
+  --badge-secondary-text: 223 85% 40%;
+
+  --radius: 0.75rem;
+}
+
+/* ==========================================================================
+   Midnight Theme - Dark Mode
+   This theme truly shines in dark mode
+   ========================================================================== */
+
+[data-theme-preset="midnight"].dark {
+  /* Primary - Glowing purple */
+  --color-primary: 258 65% 68%;
+  --color-primary-hover: 258 65% 73%;
+  --color-primary-active: 258 65% 62%;
+
+  /* Secondary - Bright blue */
+  --color-secondary: 223 80% 68%;
+  --color-secondary-hover: 223 80% 73%;
+
+  /* Accent - Neon cyan */
+  --color-accent: 187 90% 58%;
+  --color-accent-hover: 187 90% 63%;
+
+  /* ==========================================================================
+     Semantic Colors - Dark Mode
+     ========================================================================== */
+
+  /* Backgrounds - True dark with purple tint */
+  --background: 250 20% 6%;
+  --background-rgb: 14, 13, 20;
+
+  --surface: 250 18% 10%;
+  --surface-elevated: 250 16% 13%;
+  --surface-sunken: 250 22% 4%;
+
+  /* Card */
+  --card: 250 18% 10%;
+  --card-foreground: 240 15% 95%;
+  --card-hover: 250 18% 13%;
+
+  /* Popover */
+  --popover: 250 18% 10%;
+  --popover-foreground: 240 15% 95%;
+
+  /* ==========================================================================
+     Text Colors - Dark Mode
+     ========================================================================== */
+
+  --foreground: 240 15% 95%;
+  --foreground-rgb: 241, 241, 248;
+
+  --text-primary: 240 15% 95%;
+  --text-secondary: 240 10% 74%;
+  --text-muted: 240 8% 54%;
+  --text-disabled: 240 6% 38%;
+  --text-placeholder: 240 6% 44%;
+
+  /* ==========================================================================
+     UI Colors - Dark Mode
+     ========================================================================== */
+
+  --border: 250 15% 18%;
+  --border-subtle: 250 12% 14%;
+  --border-strong: 250 18% 26%;
+
+  --input: 250 15% 18%;
+
+  --muted: 250 15% 15%;
+  --muted-foreground: 240 10% 64%;
+
+  /* ==========================================================================
+     Status Colors - Dark Mode
+     ========================================================================== */
+
+  --destructive: 0 70% 52%;
+  --destructive-hover: 0 70% 57%;
+
+  --success: 152 60% 40%;
+  --warning: 40 90% 52%;
+  --info: 205 80% 55%;
+
+  /* ==========================================================================
+     Sidebar - Dark Mode
+     ========================================================================== */
+
+  --sidebar: 250 18% 8%;
+  --sidebar-foreground: 240 15% 95%;
+  --sidebar-border: 250 15% 16%;
+  --sidebar-accent: 258 30% 18%;
+  --sidebar-accent-foreground: 240 15% 95%;
+  --sidebar-hover: 250 18% 14%;
+
+  /* ==========================================================================
+     Component-Specific - Dark Mode
+     ========================================================================== */
+
+  --message-ai-bg: var(--surface);
+  --message-ai-border: var(--border);
+
+  --badge-primary-bg: 258 65% 20%;
+  --badge-primary-text: 258 65% 75%;
+  --badge-secondary-bg: 223 80% 18%;
+  --badge-secondary-text: 223 80% 72%;
+
+  /* ==========================================================================
+     Special Midnight Effects - Glows are enhanced
+     ========================================================================== */
+
+  --shadow-glow-sm: 0 0 15px rgb(var(--color-primary-rgb) / 0.2);
+  --shadow-glow: 0 0 30px rgb(var(--color-primary-rgb) / 0.25);
+  --shadow-glow-lg: 0 0 50px rgb(var(--color-primary-rgb) / 0.3);
+}

@@ -17,10 +17,10 @@ export async function getChatCompletion(messages: any[]): Promise<string> {
         'Authorization': `Bearer ${OPENAI_API_KEY}`,
       },
       body: JSON.stringify({
-        model: 'gpt-4o',  // Using GPT-4o for better summarization
+        model: 'gpt-4o-mini',  // Using GPT-5-nano for cost-effective summarization
         messages: messages,
         temperature: 0.3,  // Lower temperature for more focused responses
-        max_tokens: 5000  // Increased from 2000 to 5000 tokens
+        max_completion_tokens: 5000  // Updated from max_tokens for newer OpenAI models
       }),
     });
 

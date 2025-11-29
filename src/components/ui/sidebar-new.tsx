@@ -89,14 +89,17 @@ export const DesktopSidebar = ({
   return (
     <motion.div
       className={cn(
-        "h-full px-4 py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-gray-800 w-[300px] flex-shrink-0",
+        "h-full py-4 hidden md:flex md:flex-col bg-neutral-100 dark:bg-gray-800 flex-shrink-0 overflow-hidden",
+        open ? "px-4" : "px-2",
         className
       )}
       animate={{
-        width: animate ? (open ? "300px" : "60px") : "300px",
+        width: animate ? (open ? "280px" : "60px") : "280px",
       }}
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
+      transition={{
+        duration: 0.2,
+        ease: "easeInOut",
+      }}
       {...props}
     >
       {children}
@@ -170,14 +173,14 @@ export const SidebarLink = ({
       to={link.href}
       className={cn(
         "flex items-center justify-start gap-2 group/sidebar py-2 px-2 rounded-md",
-        isActive ? "bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400" : "hover:bg-gray-100 dark:hover:bg-gray-700",
+        isActive ? "bg-primary/10 text-primary" : "hover:bg-surface",
         !open ? "justify-center" : "",
         className
       )}
       title={!open ? link.label : undefined}
       {...props}
     >
-      <div className={`${isActive ? "text-indigo-600 dark:text-indigo-400" : "text-neutral-700 dark:text-neutral-300"}`}>
+      <div className={`${isActive ? "text-primary" : "text-foreground"}`}>
         {link.icon}
       </div>
       {open && (
@@ -188,7 +191,7 @@ export const SidebarLink = ({
           }}
           className={cn(
             "text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0",
-            isActive ? "text-indigo-600 dark:text-indigo-400 font-medium" : "text-neutral-700 dark:text-neutral-300"
+            isActive ? "text-primary font-medium" : "text-foreground"
           )}
         >
           {link.label}
@@ -205,7 +208,7 @@ export const Logo = () => {
       className="font-normal flex space-x-2 items-center text-sm text-black dark:text-white py-1 relative z-20"
     >
       <div className="flex items-center">
-        <svg viewBox="0 0 24 24" className="w-7 h-7 text-indigo-600" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 24 24" className="w-7 h-7 text-primary" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M19.5 12.5C19.5 11.12 20.62 10 22 10V9C22 5 21 4 17 4H7C3 4 2 5 2 9V9.5C3.38 9.5 4.5 10.62 4.5 12C4.5 13.38 3.38 14.5 2 14.5V15C2 19 3 20 7 20H17C21 20 22 19 22 15C20.62 15 19.5 13.88 19.5 12.5Z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           <path d="M10 4V20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 5"/>
         </svg>
@@ -228,7 +231,7 @@ export const LogoIcon = () => {
       className="font-normal flex space-x-2 items-center text-sm text-black dark:text-white py-1 relative z-20"
     >
       <div className="flex items-center">
-        <svg viewBox="0 0 24 24" className="w-7 h-7 text-indigo-600" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg viewBox="0 0 24 24" className="w-7 h-7 text-primary" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M19.5 12.5C19.5 11.12 20.62 10 22 10V9C22 5 21 4 17 4H7C3 4 2 5 2 9V9.5C3.38 9.5 4.5 10.62 4.5 12C4.5 13.38 3.38 14.5 2 14.5V15C2 19 3 20 7 20H17C21 20 22 19 22 15C20.62 15 19.5 13.88 19.5 12.5Z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
           <path d="M10 4V20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 5"/>
         </svg>

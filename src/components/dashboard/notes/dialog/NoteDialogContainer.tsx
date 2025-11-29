@@ -12,11 +12,9 @@ interface NoteDialogContainerProps {
   onPlayAudio: () => void;
   onCopyContent: () => void;
   onShareNote: () => void;
-  onToggleExpand: () => void;
   onClose: () => void;
   openDeleteConfirmation: () => void;
   handlePinNote: () => void;
-  isExpanded: boolean;
   showTranscript: boolean;
   setShowTranscript: (show: boolean) => void;
   onContentChange: (content: string) => void;
@@ -29,11 +27,9 @@ const NoteDialogContainer = ({
   onPlayAudio,
   onCopyContent,
   onShareNote,
-  onToggleExpand,
   onClose,
   openDeleteConfirmation,
   handlePinNote,
-  isExpanded,
   showTranscript,
   setShowTranscript,
   onContentChange,
@@ -57,13 +53,11 @@ const NoteDialogContainer = ({
         </DialogTitle>
       </VisuallyHidden>
 
-      <NoteDialogHeader 
+      <NoteDialogHeader
         title=""
         isRTL={isRTL}
-        isExpanded={isExpanded}
         onPin={handlePinNote}
         onDelete={openDeleteConfirmation}
-        onToggleExpand={onToggleExpand}
         onClose={onClose}
         onCopy={onCopyContent}
         onShare={onShareNote}

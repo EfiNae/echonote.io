@@ -41,36 +41,40 @@ const NoteDialogContent = ({
   };
 
   return (
-    <div 
-      className="flex-1 overflow-y-auto p-4 pb-4 bg-background/95 text-foreground"
+    <div
+      className="flex-1 overflow-y-auto p-6 pb-6 bg-gradient-to-br from-background via-surface/30 to-background text-foreground"
       dir={isRTL ? "rtl" : "ltr"}
       lang={langAttribute}
     >
-      <div className="mb-1">
-        <EditableTitle 
-          initialTitle={note.title}
-          isRTL={isRTL}
-          onChange={onTitleChange}
-          className={isRTL ? 'text-right' : 'text-left'}
-        />
-      </div>
-      
-      {note.audio_url && (
-        <NoteDialogFooter 
-          note={note} 
-          isRTL={isRTL} 
-          onPlayAudio={onPlayAudio}
-        />
-      )}
-      
-      <div className="mt-0.5 text-foreground">
-        <SummaryDisplay 
-          summary={note.summary || ''} 
-          isRTL={isRTL}
-          onChange={handleContentUpdate}
-          onHasChanges={handleHasChanges}
-          showHeader={false}
-        />
+      <div className="max-w-4xl mx-auto">
+        <div className="mb-4">
+          <EditableTitle
+            initialTitle={note.title}
+            isRTL={isRTL}
+            onChange={onTitleChange}
+            className={isRTL ? 'text-right' : 'text-left'}
+          />
+        </div>
+
+        {note.audio_url && (
+          <div className="mb-4">
+            <NoteDialogFooter
+              note={note}
+              isRTL={isRTL}
+              onPlayAudio={onPlayAudio}
+            />
+          </div>
+        )}
+
+        <div className="mt-2 text-foreground bg-card/40 rounded-lg p-6 shadow-sm border border-border/20 focus-within:outline-none focus-within:ring-0">
+          <SummaryDisplay
+            summary={note.summary || ''}
+            isRTL={isRTL}
+            onChange={handleContentUpdate}
+            onHasChanges={handleHasChanges}
+            showHeader={false}
+          />
+        </div>
       </div>
     </div>
   );

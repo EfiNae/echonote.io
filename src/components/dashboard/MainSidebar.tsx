@@ -16,6 +16,7 @@ interface MainSidebarProps {
     first_name?: string;
     last_name?: string;
     user_type?: 'student' | 'professional';
+    job_role?: string | null;
   } | null;
   selectedGroup: string;
   groups: Group[];
@@ -58,8 +59,8 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
   // If it's inside a mobile sheet, we need to modify the styling
   if (isMobileSheet) {
     return (
-      <div className="h-full flex flex-col overflow-hidden bg-white dark:bg-gray-800">
-        <div className="p-4 border-b dark:border-gray-700">
+      <div className="h-full flex flex-col overflow-hidden bg-card">
+        <div className="p-4 border-b border-border">
           <Logo />
         </div>
         
@@ -75,11 +76,11 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
                   key={link.href} 
                   to={link.href} 
                   className={`flex items-center gap-2 py-2 px-2 rounded-md transition-colors ${
-                    link.href === '/' 
+                    link.href === '/'
                       ? location.pathname === '/'
-                      : location.pathname.startsWith(link.href) 
-                        ? 'bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400' 
-                        : 'hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300'
+                      : location.pathname.startsWith(link.href)
+                        ? 'bg-primary/10 text-primary'
+                        : 'hover:bg-surface text-foreground'
                   }`}
                 >
                   {link.icon}
@@ -98,7 +99,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-400 dark:hover:text-indigo-400"
+                className="h-6 w-6 text-muted-foreground hover:text-primary transition-colors rounded-md hover:bg-surface"
                 onClick={handleCreateGroup}
                 title="Create new group"
               >
@@ -111,9 +112,9 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
                   <button 
                     onClick={() => setSelectedGroup(group.id)}
                     className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
-                      selectedGroup === group.id 
-                        ? 'bg-gray-100 dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 font-medium'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400'
+                      selectedGroup === group.id
+                        ? 'bg-surface text-primary font-medium'
+                        : 'text-foreground hover:bg-surface hover:text-primary'
                     } transition-colors`}
                   >
                     <FolderClosed className="h-4 w-4 flex-shrink-0" />
@@ -131,7 +132,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
         {profile && (
           <div className="p-4 border-t dark:border-gray-700">
             <div className="flex items-center gap-2">
-              <div className="h-8 w-8 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-medium">
+              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium">
                 {profile.first_name ? profile.first_name[0] : '?'}
               </div>
               <div className="flex-1 min-w-0">
@@ -139,7 +140,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
                   {profile.first_name} {profile.last_name}
                 </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {profile.user_type === 'student' ? 'Student' : 'Professional'}
+                  {profile.job_role || (profile.user_type === 'student' ? 'Student' : 'Professional')}
                 </p>
               </div>
             </div>
@@ -151,7 +152,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
 
   return (
     <Sidebar open={open} setOpen={setOpen}>
-      <SidebarBody className="justify-between gap-10 dark:bg-gray-800">
+      <SidebarBody className="justify-between gap-10 bg-card">
         <div className="flex flex-col flex-1 overflow-y-auto overflow-x-hidden">
           {/* Logo */}
           <div className="mb-6">
@@ -192,7 +193,7 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
               <Button
                 variant="ghost"
                 size="icon"
-                className={`h-6 w-6 text-gray-500 hover:text-indigo-600 transition-colors rounded-md hover:bg-gray-100 dark:hover:bg-gray-700 dark:text-gray-400 dark:hover:text-indigo-400 ${!open ? 'mx-auto' : ''}`}
+                className={`h-6 w-6 text-muted-foreground hover:text-primary transition-colors rounded-md hover:bg-surface ${!open ? 'mx-auto' : ''}`}
                 onClick={handleCreateGroup}
                 title="Create new group"
               >
@@ -205,15 +206,15 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
                   <button 
                     onClick={() => setSelectedGroup(group.id)}
                     className={`flex items-center gap-2 py-2 px-2 rounded-md w-full ${
-                      selectedGroup === group.id 
-                        ? 'bg-gray-100 dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 font-medium'
-                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-indigo-600 dark:hover:text-indigo-400'
+                      selectedGroup === group.id
+                        ? 'bg-surface text-primary font-medium'
+                        : 'text-foreground hover:bg-surface hover:text-primary'
                     } transition-colors`}
                   >
                     <FolderClosed className="h-4 w-4 flex-shrink-0" />
                     {open && (
                       <span className={`text-sm transition-all duration-150 ${
-                        selectedGroup === group.id ? 'text-indigo-600 dark:text-indigo-400' : ''
+                        selectedGroup === group.id ? 'text-primary' : ''
                       }`}>
                         {group.name}
                       </span>
@@ -234,14 +235,14 @@ const MainSidebar = ({ profile, selectedGroup, groups, setSelectedGroup, isMobil
         {/* User Profile Section */}
         <div className="border-t border-gray-200 dark:border-gray-700 pt-4 mt-4">
           <div className="flex items-center gap-2 px-2">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-primary-hover flex items-center justify-center text-primary-foreground font-semibold">
               {profile?.first_name?.[0]}{profile?.last_name?.[0]}
             </div>
             {open && (
               <div className="flex flex-col">
                 <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{profile?.first_name} {profile?.last_name}</p>
-                <span className="text-xs bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-300 px-2 py-0.5 rounded-full">
-                  {profile?.user_type === 'student' ? 'Student' : 'Professional'}
+                <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                  {profile?.job_role || (profile?.user_type === 'student' ? 'Student' : 'Professional')}
                 </span>
               </div>
             )}

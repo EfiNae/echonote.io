@@ -1,6 +1,6 @@
 
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
-import MainSidebar from '@/components/dashboard/MainSidebar';
+import UnifiedSidebar from '@/components/shared/UnifiedSidebar';
 import MetaSummaryList from '@/components/dashboard/MetaSummaryList';
 import PinnedNotes from '@/components/dashboard/PinnedNotes';
 import NotesList from '@/components/dashboard/NotesList';
@@ -39,25 +39,25 @@ const DesktopDashboard = ({
   onCreateNote
 }: DesktopDashboardProps) => {
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
-      {/* Main sidebar */}
-      <MainSidebar 
+    <div className="flex h-screen bg-background overflow-hidden">
+      {/* Unified sidebar */}
+      <UnifiedSidebar
         profile={userProfile}
         selectedGroup={selectedGroup}
         groups={groups}
         setSelectedGroup={setSelectedGroup}
       />
-      
+
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden">
-        <DashboardHeader 
+        <DashboardHeader
           profile={userProfile}
           onCreateNote={onCreateNote}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
-        
-        <div className="flex-1 overflow-y-auto p-6 bg-gray-50 dark:bg-gray-900">
+
+        <div className="flex-1 overflow-y-auto p-6 bg-background">
           {/* Meta-summaries section */}
           <MetaSummaryList onMetaSummaryClick={onMetaSummaryClick} />
           

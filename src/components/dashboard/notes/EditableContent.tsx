@@ -69,7 +69,7 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
         ref={contentRef}
         contentEditable={true}
         suppressContentEditableWarning={true}
-        className={`prose prose-indigo max-w-none outline-none rounded-md ${
+        className={`prose max-w-none outline-none focus:outline-none focus-visible:outline-none focus:ring-0 rounded-md ${
           isRTL ? 'editable-rtl rtl-summary' : ''
         }`}
         dir={isRTL ? "rtl" : "ltr"}
@@ -77,7 +77,7 @@ const EditableContent = ({ initialContent, isRTL, onChange, onContentChanged }: 
         onInput={handleContentChange}
         onFocus={() => setEditing(true)}
         onBlur={() => setEditing(false)}
-        style={{ outline: "none" }}
+        style={{ outline: "none", boxShadow: "none" }}
       />
     </div>
   );

@@ -1,6 +1,5 @@
 
 import React, { useRef, useEffect, useState } from 'react';
-import { useTheme } from "@/contexts/ThemeContext";
 import ReactMarkdown from 'react-markdown';
 import { useIsMobile } from '@/hooks/use-mobile';
 
@@ -17,8 +16,6 @@ interface MessageListProps {
 const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
   const isMobile = useIsMobile();
   
   // Track if scroll was near bottom before new messages
@@ -65,15 +62,15 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
   };
 
   return (
-    <div 
+    <div
       ref={containerRef}
-      className={`flex-1 p-4 md:p-6 ${isDarkMode ? 'bg-[#0f172a]' : 'bg-gray-50'}`}
+      className="flex-1 p-4 md:p-6 bg-surface"
       onScroll={handleScroll}
-      style={{ 
-        overflow: 'auto', 
+      style={{
+        overflow: 'auto',
         WebkitOverflowScrolling: 'touch',
         height: '100%',
-        minHeight: '100%', 
+        minHeight: '100%',
         display: 'flex',
         flexDirection: 'column',
         overscrollBehavior: 'contain'
@@ -83,27 +80,23 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
         {messages.map((message, index) => {
           // Skip system messages in the UI (they're for context only)
           if (message.role === 'system') return null;
-          
+
           return (
             <div
               key={index}
               className={`${message.role === 'user' ? 'flex justify-end' : 'flex justify-start'}`}
             >
-              <div 
-                className={`${isMobile ? 'max-w-[90%]' : 'max-w-[80%]'} px-4 py-3 rounded-2xl shadow ${
-                  message.role === 'user' 
-                    ? 'bg-indigo-500 text-white'
-                    : isDarkMode
-                      ? 'bg-gray-800 text-gray-100'
-                      : 'bg-white text-gray-800 border border-gray-200'
+              <div
+                className={`${isMobile ? 'max-w-[90%]' : 'max-w-[80%]'} px-4 py-3 rounded-2xl shadow-card ${
+                  message.role === 'user'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-card text-card-foreground border border-border'
                 }`}
               >
                 <div className={`prose ${
-                  message.role === 'user' 
-                    ? 'prose-invert' 
-                    : isDarkMode 
-                      ? 'prose-invert' 
-                      : 'prose'
+                  message.role === 'user'
+                    ? 'prose-invert'
+                    : 'dark:prose-invert'
                 } max-w-none ${isMobile ? 'prose-sm' : ''}`}>
                   <ReactMarkdown>
                     {message.content}
@@ -113,18 +106,14 @@ const MessageList: React.FC<MessageListProps> = ({ messages, isLoading }) => {
             </div>
           );
         })}
-        
+
         {isLoading && (
           <div className="flex justify-start">
-            <div className={`px-4 py-3 rounded-2xl shadow ${
-              isDarkMode
-                ? 'bg-gray-800 text-gray-100'
-                : 'bg-white text-gray-800 border border-gray-200'
-            }`}>
+            <div className="px-4 py-3 rounded-2xl shadow-card bg-card text-card-foreground border border-border">
               <div className="flex space-x-2">
-                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                <div className="w-2 h-2 rounded-full bg-gray-400 animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-muted-foreground animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-muted-foreground animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                <div className="w-2 h-2 rounded-full bg-muted-foreground animate-bounce" style={{ animationDelay: '300ms' }}></div>
               </div>
             </div>
           </div>

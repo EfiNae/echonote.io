@@ -1,81 +1,162 @@
+/* ==========================================================================
+   Theme Context
+   Provides theme mode (light/dark/system) and preset (sunset/forest/ocean/midnight)
+   management throughout the application
+   ========================================================================== */
 
 import { createContext, useContext, useEffect, useState, useMemo, useCallback } from 'react';
-import { Theme, getSystemTheme, getStoredTheme, storeTheme, applyTheme, setupThemeTransitions } from '@/utils/theme';
+import { ThemeMode, ThemePreset, ThemeContextValue, defaultThemeConfig } from '@/types/theme';
+import {
+  getStoredThemeMode,
+  getStoredThemePreset,
+  storeThemeMode,
+  storeThemePreset,
+  applyTheme,
+  applyThemePreset,
+  setupThemeTransitions,
+  resolveThemeMode,
+  onSystemThemeChange,
+  // Backward compatibility
+  Theme,
+} from '@/utils/theme';
 
-interface ThemeContextType {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  toggleTheme: () => void;
-}
+// Create context with undefined default (will be provided by ThemeProvider)
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
+// Backward compatibility type export
+export type { Theme };
 
+/**
+ * Theme Provider Component
+ * Wraps the application to provide theme context
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('light');
+  // State for theme mode (light/dark/system)
+  const [mode, setModeState] = useState<ThemeMode>(defaultThemeConfig.mode);
+  // State for theme preset (sunset/forest/ocean/midnight)
+  const [preset, setPresetState] = useState<ThemePreset>(defaultThemeConfig.preset);
+  // Track if component has mounted
   const [mounted, setMounted] = useState(false);
 
-  // Setup transitions once on mount
+  // Setup transitions on mount
   useEffect(() => {
     setupThemeTransitions();
   }, []);
 
-  // Only run this effect once on the client side after mounting
+  // Initialize theme from storage on mount
   useEffect(() => {
-    // Check if theme is stored in localStorage
-    const storedTheme = getStoredTheme();
-    
-    // Check user system preference if no stored theme
-    const initialTheme = storedTheme || getSystemTheme();
-    
-    setThemeState(initialTheme);
+    const storedMode = getStoredThemeMode();
+    const storedPreset = getStoredThemePreset();
+
+    if (storedMode) {
+      setModeState(storedMode);
+    }
+    if (storedPreset) {
+      setPresetState(storedPreset);
+    }
+
     setMounted(true);
   }, []);
 
-  // Apply theme when it changes or on mount
+  // Apply theme when mode or preset changes
   useEffect(() => {
     if (!mounted) return;
-    
-    // Apply theme directly to DOM for immediate effect
-    applyTheme(theme);
-    storeTheme(theme);
-  }, [theme, mounted]);
 
-  // Set theme with immediate DOM update for faster visual feedback
-  // Use useCallback to prevent unnecessary rerenders
-  const setTheme = useCallback((newTheme: Theme) => {
-    // Apply theme immediately to DOM before state update
-    applyTheme(newTheme);
-    storeTheme(newTheme);
-    
-    // Then update state for React
-    setThemeState(newTheme);
+    const resolvedMode = resolveThemeMode(mode);
+    applyTheme(resolvedMode, preset);
+    storeThemeMode(mode);
+  }, [mode, mounted, preset]);
+
+  // Apply preset changes
+  useEffect(() => {
+    if (!mounted) return;
+
+    applyThemePreset(preset);
+    storeThemePreset(preset);
+  }, [preset, mounted]);
+
+  // Listen for system theme changes when mode is 'system'
+  useEffect(() => {
+    if (!mounted || mode !== 'system') return;
+
+    const cleanup = onSystemThemeChange((newSystemTheme) => {
+      applyTheme(newSystemTheme, preset);
+    });
+
+    return cleanup;
+  }, [mode, mounted, preset]);
+
+  // Set theme mode with immediate DOM update
+  const setMode = useCallback(
+    (newMode: ThemeMode) => {
+      const resolvedMode = resolveThemeMode(newMode);
+      applyTheme(resolvedMode, preset);
+      storeThemeMode(newMode);
+      setModeState(newMode);
+    },
+    [preset]
+  );
+
+  // Set theme preset with immediate DOM update
+  const setPreset = useCallback((newPreset: ThemePreset) => {
+    applyThemePreset(newPreset);
+    storeThemePreset(newPreset);
+    setPresetState(newPreset);
   }, []);
 
-  const toggleTheme = useCallback(() => {
-    const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-  }, [theme, setTheme]);
+  // Toggle between light and dark (ignores system)
+  const toggleMode = useCallback(() => {
+    const currentResolved = resolveThemeMode(mode);
+    const newMode: ThemeMode = currentResolved === 'light' ? 'dark' : 'light';
+    setMode(newMode);
+  }, [mode, setMode]);
 
-  // Memoize context value to prevent unnecessary rerenders
-  const contextValue = useMemo(() => ({
-    theme,
-    setTheme,
-    toggleTheme
-  }), [theme, setTheme, toggleTheme]);
+  // Compute resolved mode (always light or dark)
+  const resolvedMode = useMemo(() => resolveThemeMode(mode), [mode]);
 
-  return (
-    <ThemeContext.Provider value={contextValue}>
-      {children}
-    </ThemeContext.Provider>
+  // Memoize context value
+  const contextValue = useMemo<ThemeContextValue>(
+    () => ({
+      mode,
+      resolvedMode,
+      preset,
+      setMode,
+      setPreset,
+      toggleMode,
+    }),
+    [mode, resolvedMode, preset, setMode, setPreset, toggleMode]
   );
+
+  return <ThemeContext.Provider value={contextValue}>{children}</ThemeContext.Provider>;
 }
 
-export function useTheme() {
+/**
+ * Hook to access theme context
+ * Must be used within a ThemeProvider
+ */
+export function useTheme(): ThemeContextValue {
   const context = useContext(ThemeContext);
-  
+
   if (context === undefined) {
     throw new Error('useTheme must be used within a ThemeProvider');
   }
-  
+
   return context;
+}
+
+/**
+ * Backward compatibility hook
+ * Returns theme in the old format (just light/dark)
+ */
+export function useThemeLegacy() {
+  const { resolvedMode, toggleMode } = useTheme();
+
+  return {
+    theme: resolvedMode as Theme,
+    setTheme: (theme: Theme) => {
+      const { setMode } = useTheme();
+      setMode(theme);
+    },
+    toggleTheme: toggleMode,
+  };
 }

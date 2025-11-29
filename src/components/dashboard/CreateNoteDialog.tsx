@@ -1,10 +1,11 @@
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { X, Sparkles } from 'lucide-react';
 import { useProfile } from '@/hooks/useProfile';
 import AudioRecorder from './notes/AudioRecorder';
 import FileUploader from './notes/FileUploader';
 import { useToast } from "@/hooks/use-toast";
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface CreateNoteDialogProps {
   isOpen?: boolean;
@@ -45,44 +46,93 @@ const CreateNoteDialog = ({ isOpen, onClose, onNoteCreated }: CreateNoteDialogPr
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50 backdrop-blur-sm">
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-md">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-xl font-semibold text-gray-800 dark:text-white">Create New Note</h3>
-            <button 
-              onClick={onClose}
-              className="text-gray-500 dark:text-gray-300 hover:text-gray-700 dark:hover:text-gray-100"
-              disabled={isProcessing}
-            >
-              <X size={20} />
-            </button>
-          </div>
-          
-          <div className="space-y-4">
-            <AudioRecorder
-              profile={profile}
-              isProcessing={isProcessing}
-              onProcessRecording={processRecording}
-              onClose={onClose}
-            />
-            
-            <FileUploader
-              profile={profile}
-              isProcessing={isProcessing}
-              isRecording={isRecording}
-              onClose={onClose}
-            />
-          </div>
+    <AnimatePresence>
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+        className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 backdrop-blur-sm"
+        onClick={isProcessing ? undefined : onClose}
+      >
+        <motion.div
+          initial={{ scale: 0.9, opacity: 0, y: 20 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          exit={{ scale: 0.9, opacity: 0, y: 20 }}
+          transition={{ type: "spring", damping: 25, stiffness: 300 }}
+          onClick={(e) => e.stopPropagation()}
+          className="relative group"
+        >
+          {/* Gradient glow effect */}
+          <div className="absolute -inset-1 bg-gradient-to-r from-primary/40 via-primary/50 to-primary/40 rounded-2xl opacity-70 group-hover:opacity-100 blur-xl transition-all duration-500" />
 
-          {isProcessing && (
-            <div className="mt-4 text-center text-sm text-gray-500 dark:text-gray-300">
-              Processing your audio... This may take a moment.
+          {/* Dialog content */}
+          <div className="relative bg-gradient-to-br from-card via-surface/30 to-card rounded-2xl shadow-2xl w-full max-w-md border border-border/60">
+            {/* Gradient accent bar at top */}
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-primary to-transparent rounded-t-2xl" />
+
+            <div className="p-6">
+              {/* Header */}
+              <div className="flex justify-between items-center mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-1 rounded-full bg-gradient-to-b from-primary/80 to-primary" />
+                  <h3 className="font-display text-2xl font-bold text-foreground bg-gradient-to-br from-foreground to-foreground/70 bg-clip-text">
+                    Create New Note
+                  </h3>
+                  <Sparkles className="h-5 w-5 text-primary/60" />
+                </div>
+
+                {/* Close button */}
+                <button
+                  onClick={onClose}
+                  disabled={isProcessing}
+                  className="relative group/close text-muted-foreground hover:text-foreground transition-colors duration-300 rounded-lg p-2 hover:bg-surface/80 disabled:opacity-50 disabled:cursor-not-allowed"
+                  aria-label="Close dialog"
+                >
+                  <X size={20} className="group-hover/close:rotate-90 transition-transform duration-300" />
+                </button>
+              </div>
+
+              {/* Content */}
+              <div className="space-y-4">
+                <AudioRecorder
+                  profile={profile}
+                  isProcessing={isProcessing}
+                  onProcessRecording={processRecording}
+                  onClose={onClose}
+                />
+
+                <FileUploader
+                  profile={profile}
+                  isProcessing={isProcessing}
+                  isRecording={isRecording}
+                  onClose={onClose}
+                />
+              </div>
+
+              {/* Processing indicator */}
+              {isProcessing && (
+                <motion.div
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="mt-6 p-4 rounded-xl bg-gradient-to-br from-primary/10 via-primary/5 to-primary/10 border border-primary/20"
+                >
+                  <div className="flex items-center gap-3">
+                    <div className="relative">
+                      <div className="h-2 w-2 rounded-full bg-primary animate-ping" />
+                      <div className="absolute inset-0 h-2 w-2 rounded-full bg-primary" />
+                    </div>
+                    <p className="text-sm font-medium text-primary">
+                      Processing your audio... This may take a moment.
+                    </p>
+                  </div>
+                </motion.div>
+              )}
             </div>
-          )}
-        </div>
-      </div>
-    </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 };
 

@@ -7,17 +7,25 @@ interface CreateNoteButtonProps {
 
 const CreateNoteButton = ({ onClick }: CreateNoteButtonProps) => {
   return (
-    <div 
+    <div
       onClick={onClick}
-      className="bg-white dark:bg-gray-800 rounded-lg border border-dashed border-gray-300 dark:border-gray-600 cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all flex items-center justify-center"
+      className="bg-card rounded-card border-2 border-dashed border-border cursor-pointer hover:border-primary hover:bg-primary/5 transition-all duration-normal flex items-center justify-center group"
       style={{ minHeight: '200px' }}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onClick();
+        }
+      }}
     >
       <div className="flex flex-col items-center p-6 text-center">
-        <div className="w-12 h-12 rounded-full bg-indigo-50 dark:bg-indigo-900/50 flex items-center justify-center mb-3">
-          <Plus size={24} className="text-indigo-600 dark:text-indigo-400" />
+        <div className="w-14 h-14 rounded-full bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors duration-normal group-hover:scale-110 transition-transform">
+          <Plus size={28} className="text-primary" />
         </div>
-        <span className="text-gray-600 dark:text-gray-300 font-medium">Create new note</span>
-        <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Click to add a new note</p>
+        <span className="text-card-foreground font-medium text-base mb-1">Create new note</span>
+        <p className="text-sm text-muted-foreground">Record or upload audio</p>
       </div>
     </div>
   );

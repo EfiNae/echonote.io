@@ -89,9 +89,9 @@ const ProjectFolder: React.FC<ProjectFolderProps> = ({
           )}
           
           {isExpanded ? (
-            <FolderOpen className="h-4 w-4 text-indigo-500 mr-2 flex-shrink-0" />
+            <FolderOpen className="h-4 w-4 text-primary mr-2 flex-shrink-0" />
           ) : (
-            <Folder className="h-4 w-4 text-indigo-500 mr-2 flex-shrink-0" />
+            <Folder className="h-4 w-4 text-primary mr-2 flex-shrink-0" />
           )}
           
           <span className="truncate text-sm">{project.title}</span>
@@ -129,13 +129,9 @@ const ProjectFolder: React.FC<ProjectFolderProps> = ({
                 key={chat.id}
                 variants={chatItemVariants}
                 className={`chat-list-item group ${
-                  selectedChatId === chat.id 
-                    ? isDarkMode 
-                      ? 'bg-indigo-900/40 text-indigo-300' 
-                      : 'bg-indigo-50 text-indigo-700' 
-                    : isDarkMode
-                      ? 'hover:bg-gray-700/70 text-gray-300'
-                      : 'hover:bg-gray-100 text-gray-700'
+                  selectedChatId === chat.id
+                    ? 'bg-primary/10 text-primary'
+                    : 'hover:bg-surface text-foreground'
                 }`}
                 onClick={() => onSelectChat(chat)}
               >

@@ -11,14 +11,14 @@ import { useEffect, useState, memo } from "react";
 
 // Use memo to prevent unnecessary re-renders
 export const ThemeToggle = memo(function ThemeToggle() {
-  const { theme, toggleTheme } = useTheme();
+  const { resolvedMode, toggleMode } = useTheme();
   const [mounted, setMounted] = useState(false);
-  
+
   // After mounting, we have access to the theme
   useEffect(() => {
     setMounted(true);
   }, []);
-  
+
   // Don't render anything until mounted to avoid hydration mismatch
   if (!mounted) {
     return null;
@@ -29,11 +29,11 @@ export const ThemeToggle = memo(function ThemeToggle() {
       <Tooltip>
         <TooltipTrigger asChild>
           <button
-            onClick={toggleTheme}
-            className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            onClick={toggleMode}
+            className="h-9 w-9 rounded-md flex items-center justify-center hover:bg-surface transition-colors"
             aria-label="Toggle theme"
           >
-            {theme === 'light' ? (
+            {resolvedMode === 'light' ? (
               <Moon className="h-[1.2rem] w-[1.2rem]" />
             ) : (
               <Sun className="h-[1.2rem] w-[1.2rem] text-yellow-400" />
@@ -41,7 +41,7 @@ export const ThemeToggle = memo(function ThemeToggle() {
           </button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Toggle {theme === 'light' ? 'dark' : 'light'} mode</p>
+          <p>Toggle {resolvedMode === 'light' ? 'dark' : 'light'} mode</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

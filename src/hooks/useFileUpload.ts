@@ -1,21 +1,28 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useToast } from "@/hooks/use-toast";
 import { UserProfile } from '@/types/notes';
-import { 
+import {
   checkCloudConvertKey,
   processAudioFile
 } from '@/services/fileConversionService';
 import { handleFileTranscription } from '@/services/fileUploadService';
 import { createNote } from '@/services/noteService';
+import { needsCompression } from '@/services/compressionService';
 
-// Maximum file size in MB
-const MAX_FILE_SIZE_MB = 60; // CHANGE 3: Increased from 40MB to 60MB
+// Maximum file size in MB for direct upload
+const MAX_FILE_SIZE_MB = 60;
+
+// Maximum file size that can be compressed (150MB - browser memory limit)
+// Files larger than this should use desktop tools like HandBrake or ffmpeg
+const MAX_COMPRESSIBLE_SIZE_MB = 150;
 
 export const useFileUpload = (
   profile: UserProfile | null,
   onClose: () => void
 ) => {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [isUploading, setIsUploading] = useState(false);
   const [isCheckingApiKey, setIsCheckingApiKey] = useState(false);
   const [apiKeyValid, setApiKeyValid] = useState<boolean | null>(null);
@@ -26,6 +33,10 @@ export const useFileUpload = (
   const [keyInfo, setKeyInfo] = useState<any>(null);
   const [errorStatusCode, setErrorStatusCode] = useState<number | null>(null);
   const [jobErrorDetails, setJobErrorDetails] = useState<Array<{operation: string, errors: string}> | null>(null);
+
+  // Compression modal state
+  const [showCompressionModal, setShowCompressionModal] = useState(false);
+  const [fileNeedingCompression, setFileNeedingCompression] = useState<File | null>(null);
 
   const checkApiKey = async () => {
     setIsCheckingApiKey(true);
@@ -52,18 +63,45 @@ export const useFileUpload = (
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Check file size against MAX_FILE_SIZE_MB (60MB)
-      if (files[0].size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      const file = files[0];
+
+      // Check if file is too large even for compression (150MB limit)
+      if (file.size > MAX_COMPRESSIBLE_SIZE_MB * 1024 * 1024) {
         toast({
           variant: "destructive",
-          title: "File too large",
-          description: `Maximum file size is ${MAX_FILE_SIZE_MB}MB. Please compress your audio or use a smaller file.`,
+          title: "File too large for browser compression",
+          description: `Files over ${MAX_COMPRESSIBLE_SIZE_MB}MB cannot be compressed in the browser. Please use a desktop tool like HandBrake or ffmpeg to compress the file first.`,
         });
         return;
       }
-      
-      setSelectedFile(files[0]);
+
+      // Check if file needs compression (> 60MB)
+      if (needsCompression(file, MAX_FILE_SIZE_MB)) {
+        // Show compression modal instead of rejecting
+        setFileNeedingCompression(file);
+        setShowCompressionModal(true);
+        return;
+      }
+
+      setSelectedFile(file);
     }
+  };
+
+  const handleCompressionComplete = (compressedFile: File) => {
+    // Use the compressed file for upload
+    setSelectedFile(compressedFile);
+    setFileNeedingCompression(null);
+    setShowCompressionModal(false);
+
+    toast({
+      title: "File compressed",
+      description: "Your file has been compressed and is ready for upload.",
+    });
+  };
+
+  const closeCompressionModal = () => {
+    setShowCompressionModal(false);
+    setFileNeedingCompression(null);
   };
 
   const resetState = () => {
@@ -177,11 +215,12 @@ export const useFileUpload = (
           title: "File processed successfully!",
           description: "Your file has been converted, transcribed and saved.",
         });
-        
+
+        // Invalidate notes query to refresh the list
+        await queryClient.invalidateQueries({ queryKey: ['notes'] });
+
         // Close the dialog
         onClose();
-        // Reload the notes list
-        location.reload();
       } catch (transcriptionError: any) {
         console.error('Error in transcription or note creation step:', transcriptionError);
         
@@ -225,6 +264,11 @@ export const useFileUpload = (
     checkApiKey,
     handleFileChange,
     handleUpload,
-    setSelectedFile
+    setSelectedFile,
+    // Compression modal state and handlers
+    showCompressionModal,
+    fileNeedingCompression,
+    handleCompressionComplete,
+    closeCompressionModal,
   };
 };

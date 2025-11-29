@@ -1,10 +1,10 @@
-
 import React, { useRef, useEffect } from 'react';
 import { UserProfile } from '@/types/notes';
 import FileUploaderButton from './FileUploaderButton';
 import CloudConvertKeyError from './CloudConvertKeyError';
 import JobErrorDetails from './JobErrorDetails';
 import SelectedFileInfo from './SelectedFileInfo';
+import CompressionModal from './CompressionModal';
 import { useFileUpload } from '@/hooks/useFileUpload';
 
 interface FileUploaderProps {
@@ -36,7 +36,12 @@ const FileUploader: React.FC<FileUploaderProps> = ({
     checkApiKey,
     handleFileChange,
     handleUpload,
-    setSelectedFile
+    setSelectedFile,
+    // Compression modal
+    showCompressionModal,
+    fileNeedingCompression,
+    handleCompressionComplete,
+    closeCompressionModal,
   } = useFileUpload(profile, onClose);
 
   // Check CloudConvert API key on component mount
@@ -53,9 +58,10 @@ const FileUploader: React.FC<FileUploaderProps> = ({
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-lg font-medium mb-2 dark:text-white">Upload Audio File</h3>
+        <h3 className="text-lg font-medium mb-2 dark:text-white">Upload Audio or Video File</h3>
         <p className="text-sm text-gray-500 dark:text-gray-300 mb-4">
-          Upload an audio file to transcribe and summarize. <span className="text-amber-600 font-medium">Files should be under 40MB for best results.</span>
+          Upload an audio or video file to transcribe and summarize. Supports MP3, WAV, M4A, OGG, MP4, MOV, and more.
+          <span className="text-amber-600 font-medium">Files over 60MB will be compressed in your browser before upload.</span>
         </p>
         
         {isCheckingApiKey ? (
@@ -92,7 +98,7 @@ const FileUploader: React.FC<FileUploaderProps> = ({
           <button
             onClick={handleUpload}
             disabled={!selectedFile || isProcessing || isRecording || isUploading || apiKeyValid === false}
-            className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-indigo-700 transition-colors"
+            className="px-4 py-2 rounded-lg bg-primary text-primary-foreground font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-primary-hover transition-colors"
           >
             {isUploading ? "Processing..." : "Upload & Process"}
           </button>
@@ -106,13 +112,22 @@ const FileUploader: React.FC<FileUploaderProps> = ({
         />
 
         {selectedFile && selectedFile.size > 20 * 1024 * 1024 && (
-          <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-md text-amber-700 text-sm">
-            <strong>Note:</strong> This file is relatively large ({(selectedFile.size / 1024 / 1024).toFixed(1)}MB). 
-            Larger files may take longer to process. The file will be compressed and converted to MP3 format 
+          <div className="mt-3 p-2 bg-amber-50 border border-amber-200 rounded-md text-amber-700 text-sm dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-400">
+            <strong>Note:</strong> This file is relatively large ({(selectedFile.size / 1024 / 1024).toFixed(1)}MB).
+            Larger files may take longer to process. The file will be compressed and converted to MP3 format
             before processing to optimize for quality and size.
           </div>
         )}
       </div>
+
+      {/* Compression Modal for large files */}
+      <CompressionModal
+        isOpen={showCompressionModal}
+        onClose={closeCompressionModal}
+        file={fileNeedingCompression}
+        onCompressionComplete={handleCompressionComplete}
+        maxSizeMB={60}
+      />
     </div>
   );
 };

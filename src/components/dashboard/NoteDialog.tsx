@@ -26,12 +26,10 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
   } = useNoteActions(note, setNote, () => onOpenChange(false));
   
   // Get dialog UI handlers
-  const { 
-    isExpanded,
+  const {
     handlePlayAudio,
     handleCopyContent,
-    handleShareNote,
-    handleToggleExpand
+    handleShareNote
   } = useNoteDialog();
   
   // Get state management hooks for the dialog
@@ -82,7 +80,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
       loading={loading}
       isDeleting={isDeleting}
       showDeleteConfirmation={showDeleteConfirmation}
-      isExpanded={isExpanded}
       unsavedChanges={unsavedChanges}
       showTranscript={showTranscript}
       showSaveDialog={showSaveDialog}
@@ -97,7 +94,6 @@ const NoteDialog = ({ noteId, open, onOpenChange }: NoteDialogProps) => {
       onPlayAudio={onPlayAudio}
       onCopyContent={onCopyContent}
       onShareNote={onShareNote}
-      onToggleExpand={handleToggleExpand}
       handlePinNote={handlePinNote}
       openDeleteConfirmation={openDeleteConfirmation}
       closeDeleteConfirmation={closeDeleteConfirmation}

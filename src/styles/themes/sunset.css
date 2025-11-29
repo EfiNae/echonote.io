@@ -1,0 +1,261 @@
+/* ==========================================================================
+   Sunset Theme - Default
+   Warm, energetic, creative - perfect for professionals who want inspiration
+   ========================================================================== */
+
+[data-theme-preset="sunset"],
+:root {
+  /* ==========================================================================
+     Color Palette - Sunset
+     Inspired by golden hour warmth
+     ========================================================================== */
+
+  /* Primary - Refined Orange-Red (deeper, more sophisticated) */
+  --color-primary-rgb: 217, 74, 28;
+  --color-primary: 20 85% 45%;
+  --color-primary-hover: 20 85% 40%;
+  --color-primary-active: 20 85% 35%;
+  --color-primary-foreground: 0 0% 100%;
+
+  /* Secondary - Rose/Coral */
+  --color-secondary-rgb: 244, 114, 182;
+  --color-secondary: 330 81% 70%;
+  --color-secondary-hover: 330 81% 65%;
+  --color-secondary-foreground: 0 0% 100%;
+
+  /* Accent - Golden */
+  --color-accent-rgb: 245, 158, 11;
+  --color-accent: 38 92% 50%;
+  --color-accent-hover: 38 92% 45%;
+  --color-accent-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Semantic Colors - Light Mode
+     ========================================================================== */
+
+  /* Backgrounds - Warmer, papery feel */
+  --background: 35 35% 98%;
+  --background-rgb: 252, 250, 247;
+
+  /* Surface - Warm neutrals */
+  --surface: 35 25% 97%;
+  --surface-elevated: 0 0% 100%;
+  --surface-sunken: 35 20% 95%;
+
+  /* Card */
+  --card: 0 0% 100%;
+  --card-foreground: 20 14% 10%;
+  --card-hover: 35 30% 98%;
+
+  /* Popover */
+  --popover: 0 0% 100%;
+  --popover-foreground: 20 14% 10%;
+
+  /* ==========================================================================
+     Text Colors - Light Mode
+     ========================================================================== */
+
+  --foreground: 20 20% 8%;
+  --foreground-rgb: 24, 20, 18;
+
+  /* Text hierarchy - Higher contrast */
+  --text-primary: 20 20% 8%;
+  --text-secondary: 20 10% 35%;
+  --text-muted: 20 8% 45%;
+  --text-disabled: 20 5% 60%;
+  --text-placeholder: 20 5% 50%;
+  --text-inverse: 0 0% 100%;
+
+  /* ==========================================================================
+     UI Colors - Light Mode
+     ========================================================================== */
+
+  /* Borders */
+  --border: 35 20% 88%;
+  --border-subtle: 35 15% 92%;
+  --border-strong: 35 25% 82%;
+
+  /* Input */
+  --input: 35 20% 88%;
+  --input-focus: var(--color-primary);
+
+  /* Ring (focus) */
+  --ring: var(--color-primary);
+
+  /* Muted */
+  --muted: 35 20% 94%;
+  --muted-foreground: 20 8% 45%;
+
+  /* ==========================================================================
+     Status Colors
+     ========================================================================== */
+
+  /* Destructive */
+  --destructive: 0 84% 60%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-hover: 0 84% 55%;
+
+  /* Success */
+  --success: 142 71% 45%;
+  --success-foreground: 0 0% 100%;
+
+  /* Warning */
+  --warning: 38 92% 50%;
+  --warning-foreground: 20 14% 10%;
+
+  /* Info */
+  --info: 199 89% 48%;
+  --info-foreground: 0 0% 100%;
+
+  /* ==========================================================================
+     Sidebar - Light Mode
+     ========================================================================== */
+
+  --sidebar: 35 25% 96%;
+  --sidebar-foreground: 20 14% 10%;
+  --sidebar-border: 35 20% 88%;
+  --sidebar-accent: 35 30% 92%;
+  --sidebar-accent-foreground: 20 14% 10%;
+  --sidebar-ring: var(--color-primary);
+  --sidebar-hover: 35 30% 94%;
+
+  /* ==========================================================================
+     Component-Specific - Light Mode
+     ========================================================================== */
+
+  /* Buttons */
+  --button-primary-bg: var(--color-primary);
+  --button-primary-text: var(--color-primary-foreground);
+  --button-secondary-bg: var(--muted);
+  --button-secondary-text: var(--foreground);
+
+  /* Messages (Chat) */
+  --message-user-bg: var(--color-primary);
+  --message-user-text: 0 0% 100%;
+  --message-ai-bg: var(--surface);
+  --message-ai-text: var(--foreground);
+  --message-ai-border: var(--border);
+
+  /* Cards */
+  --card-shadow: var(--shadow-card);
+  --card-shadow-hover: var(--shadow-card-hover);
+
+  /* Badges */
+  --badge-primary-bg: 24.6 95% 95%;
+  --badge-primary-text: 24.6 95% 35%;
+  --badge-secondary-bg: 330 81% 95%;
+  --badge-secondary-text: 330 81% 40%;
+
+  /* ==========================================================================
+     Base radius (uses design tokens)
+     ========================================================================== */
+  --radius: 0.75rem;
+}
+
+/* ==========================================================================
+   Sunset Theme - Dark Mode
+   ========================================================================== */
+
+[data-theme-preset="sunset"].dark,
+.dark {
+  /* Primary - Lighter and refined for dark mode */
+  --color-primary: 20 80% 55%;
+  --color-primary-hover: 20 80% 60%;
+  --color-primary-active: 20 80% 50%;
+
+  /* Secondary */
+  --color-secondary: 330 76% 65%;
+  --color-secondary-hover: 330 76% 70%;
+
+  /* Accent */
+  --color-accent: 38 88% 55%;
+  --color-accent-hover: 38 88% 60%;
+
+  /* ==========================================================================
+     Semantic Colors - Dark Mode
+     ========================================================================== */
+
+  /* Backgrounds - Warm dark tones */
+  --background: 20 15% 8%;
+  --background-rgb: 23, 20, 18;
+
+  /* Surface */
+  --surface: 20 12% 12%;
+  --surface-elevated: 20 10% 15%;
+  --surface-sunken: 20 15% 6%;
+
+  /* Card */
+  --card: 20 12% 12%;
+  --card-foreground: 35 20% 95%;
+  --card-hover: 20 12% 15%;
+
+  /* Popover */
+  --popover: 20 12% 12%;
+  --popover-foreground: 35 20% 95%;
+
+  /* ==========================================================================
+     Text Colors - Dark Mode
+     ========================================================================== */
+
+  --foreground: 35 20% 95%;
+  --foreground-rgb: 250, 248, 244;
+
+  /* Text hierarchy */
+  --text-primary: 35 20% 95%;
+  --text-secondary: 35 15% 75%;
+  --text-muted: 35 10% 55%;
+  --text-disabled: 35 8% 40%;
+  --text-placeholder: 35 8% 45%;
+
+  /* ==========================================================================
+     UI Colors - Dark Mode
+     ========================================================================== */
+
+  /* Borders */
+  --border: 20 10% 20%;
+  --border-subtle: 20 8% 16%;
+  --border-strong: 20 12% 28%;
+
+  /* Input */
+  --input: 20 10% 20%;
+
+  /* Muted */
+  --muted: 20 10% 18%;
+  --muted-foreground: 35 15% 65%;
+
+  /* ==========================================================================
+     Status Colors - Dark Mode
+     ========================================================================== */
+
+  --destructive: 0 72% 50%;
+  --destructive-hover: 0 72% 55%;
+
+  --success: 142 60% 40%;
+  --warning: 38 85% 50%;
+  --info: 199 80% 50%;
+
+  /* ==========================================================================
+     Sidebar - Dark Mode
+     ========================================================================== */
+
+  --sidebar: 20 12% 10%;
+  --sidebar-foreground: 35 20% 95%;
+  --sidebar-border: 20 10% 18%;
+  --sidebar-accent: 20 12% 16%;
+  --sidebar-accent-foreground: 35 20% 95%;
+  --sidebar-hover: 20 12% 18%;
+
+  /* ==========================================================================
+     Component-Specific - Dark Mode
+     ========================================================================== */
+
+  /* Messages */
+  --message-ai-bg: var(--surface);
+  --message-ai-border: var(--border);
+
+  /* Badges */
+  --badge-primary-bg: 24.6 90% 20%;
+  --badge-primary-text: 24.6 90% 70%;
+  --badge-secondary-bg: 330 76% 20%;
+  --badge-secondary-text: 330 76% 70%;
+}

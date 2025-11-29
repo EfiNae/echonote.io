@@ -3,7 +3,7 @@
 import { corsHeaders } from '../utils/corsHeaders.ts';
 
 // Call the OpenAI API to get a chat completion
-export const getChatCompletion = async (messages: any[], enableWebSearch = false): Promise<string> => {
+export const getChatCompletion = async (messages: any[], enableWebSearch = false, persona?: string): Promise<string> => {
   const openAIKey = Deno.env.get('OPENAI_API_KEY');
 
   if (!openAIKey) {
@@ -11,17 +11,21 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
     throw new Error('Missing OpenAI API key in environment');
   }
 
-  console.log(`Sending ${messages.length} messages to OpenAI API using GPT-4o model`);
+  // Select model based on persona
+  const model = persona === 'code_tester' ? 'gpt-5-mini-2025-08-07' : 'gpt-4o-mini';
+
+  console.log(`Sending ${messages.length} messages to OpenAI API using ${model} model`);
+  console.log(`Persona: ${persona || 'default'}`);
   console.log(`Web search enabled (internal OpenAI): ${enableWebSearch}`);
-  
+
   try {
     // Log the messages for debugging - count system messages vs. user/assistant messages
     const systemMessages = messages.filter(msg => msg.role === 'system');
     const userMessages = messages.filter(msg => msg.role === 'user');
     const assistantMessages = messages.filter(msg => msg.role === 'assistant');
-    
+
     console.log(`Message breakdown: ${systemMessages.length} system, ${userMessages.length} user, ${assistantMessages.length} assistant`);
-    
+
     // Log the last few messages for debugging (redacting content for privacy)
     const lastFewMessages = messages.slice(-3).map(msg => ({
       role: msg.role,
@@ -29,35 +33,40 @@ export const getChatCompletion = async (messages: any[], enableWebSearch = false
       contentPreview: msg.content ? `${msg.content.substring(0, 30)}...` : 'empty'
     }));
     console.log('Last few messages:', JSON.stringify(lastFewMessages));
-    
+
     // Check if any system messages contain search results
-    const hasSearchResults = systemMessages.some(msg => 
+    const hasSearchResults = systemMessages.some(msg =>
       msg.content && msg.content.includes('Here are the search results from the web')
     );
     console.log(`Messages contain search results: ${hasSearchResults}`);
-    
+
     // Prepare the request body
     const requestBody: any = {
-      model: 'gpt-4o',
+      model: model, // gpt-5-mini-2025-08-07 for code_tester, gpt-4o-mini for others
       messages: messages,
       stream: false,
-      temperature: 0.7, // Slightly more creative responses
     };
-    
-    // Add web search tools if enabled (using OpenAI's built-in search)
-    // Note: We're now primarily using our Brave Search implementation, but keeping
-    // this code in case we want to switch back to OpenAI's built-in search
-    if (enableWebSearch) {
-      requestBody.tools = [
-        {
-          type: "web_search",
-          config: { 
-            provider: "google" 
-          }
-        }
-      ];
-      requestBody.tool_choice = "auto";
+
+    // GPT-5 models only support temperature=1 (default)
+    // Other models can use custom temperature values
+    if (!model.startsWith('gpt-5')) {
+      requestBody.temperature = 0.7; // Slightly more creative responses
     }
+
+    // DISABLED: web_search tool type is not supported by OpenAI API
+    // The OpenAI API only supports 'function' and 'custom' tool types
+    // Web search functionality is handled separately via Brave Search integration
+    // if (enableWebSearch) {
+    //   requestBody.tools = [
+    //     {
+    //       type: "web_search",
+    //       config: {
+    //         provider: "google"
+    //       }
+    //     }
+    //   ];
+    //   requestBody.tool_choice = "auto";
+    // }
     
     console.log('Sending request to OpenAI API...');
     

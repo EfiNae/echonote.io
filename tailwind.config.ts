@@ -18,40 +18,166 @@ export default {
       },
     },
     extend: {
+      /* ==========================================================================
+         Font Families - Refined typography system
+         ========================================================================== */
+      fontFamily: {
+        display: ['var(--font-display)', 'Georgia', 'serif'],
+        body: ['var(--font-body)', 'Georgia', 'serif'],
+        ui: ['var(--font-ui)', 'system-ui', 'sans-serif'],
+        mono: ['var(--font-mono)', 'monospace'],
+        sans: ['var(--font-ui)', 'system-ui', 'sans-serif'], // Override default sans with UI font
+      },
+
+      /* ==========================================================================
+         Colors - Theme-aware via CSS variables
+         ========================================================================== */
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+
+        // Primary color with additional shades
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "hsl(var(--color-primary))",
+          foreground: "hsl(var(--color-primary-foreground))",
+          hover: "hsl(var(--color-primary-hover))",
+          active: "hsl(var(--color-primary-active))",
         },
+
+        // Secondary color
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "hsl(var(--color-secondary))",
+          foreground: "hsl(var(--color-secondary-foreground))",
+          hover: "hsl(var(--color-secondary-hover))",
         },
+
+        // Accent color
+        accent: {
+          DEFAULT: "hsl(var(--color-accent))",
+          foreground: "hsl(var(--color-accent-foreground))",
+          hover: "hsl(var(--color-accent-hover))",
+        },
+
+        // Status colors
         destructive: {
           DEFAULT: "hsl(var(--destructive))",
           foreground: "hsl(var(--destructive-foreground))",
+          hover: "hsl(var(--destructive-hover))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        warning: {
+          DEFAULT: "hsl(var(--warning))",
+          foreground: "hsl(var(--warning-foreground))",
+        },
+        info: {
+          DEFAULT: "hsl(var(--info))",
+          foreground: "hsl(var(--info-foreground))",
+        },
+
+        // Muted colors
         muted: {
           DEFAULT: "hsl(var(--muted))",
           foreground: "hsl(var(--muted-foreground))",
         },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
+
+        // Popover colors
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
         },
+
+        // Card colors
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
+          hover: "hsl(var(--card-hover))",
         },
+
+        // Surface colors for layering
+        surface: {
+          DEFAULT: "hsl(var(--surface))",
+          elevated: "hsl(var(--surface-elevated))",
+          sunken: "hsl(var(--surface-sunken))",
+        },
+
+        // Sidebar colors
+        sidebar: {
+          DEFAULT: "hsl(var(--sidebar))",
+          foreground: "hsl(var(--sidebar-foreground))",
+          border: "hsl(var(--sidebar-border))",
+          accent: "hsl(var(--sidebar-accent))",
+          'accent-foreground': "hsl(var(--sidebar-accent-foreground))",
+          ring: "hsl(var(--sidebar-ring))",
+          hover: "hsl(var(--sidebar-hover))",
+        },
+      },
+
+      /* ==========================================================================
+         Border Radius - Organic, soft corners
+         ========================================================================== */
+      borderRadius: {
+        'none': '0',
+        'sm': 'var(--radius-sm)',
+        'md': 'var(--radius-md)',
+        'lg': 'var(--radius-lg)',
+        'xl': 'var(--radius-xl)',
+        '2xl': 'var(--radius-2xl)',
+        '3xl': 'var(--radius-3xl)',
+        '4xl': 'var(--radius-4xl)',
+        'full': 'var(--radius-full)',
+        // Semantic radius
+        'button': 'var(--radius-button)',
+        'input': 'var(--radius-input)',
+        'card': 'var(--radius-card)',
+        'dialog': 'var(--radius-dialog)',
+        'badge': 'var(--radius-badge)',
+      },
+
+      /* ==========================================================================
+         Box Shadow - Soft, layered shadows
+         ========================================================================== */
+      boxShadow: {
+        'xs': 'var(--shadow-xs)',
+        'sm': 'var(--shadow-sm)',
+        'md': 'var(--shadow-md)',
+        'lg': 'var(--shadow-lg)',
+        'xl': 'var(--shadow-xl)',
+        '2xl': 'var(--shadow-2xl)',
+        'inner': 'var(--shadow-inner)',
+        // Semantic shadows
+        'card': 'var(--shadow-card)',
+        'card-hover': 'var(--shadow-card-hover)',
+        'dropdown': 'var(--shadow-dropdown)',
+        'dialog': 'var(--shadow-dialog)',
+        'button': 'var(--shadow-button)',
+        'button-hover': 'var(--shadow-button-hover)',
+        // Glow effects
+        'glow-sm': 'var(--shadow-glow-sm)',
+        'glow': 'var(--shadow-glow)',
+        'glow-lg': 'var(--shadow-glow-lg)',
+      },
+
+      /* ==========================================================================
+         Transition - Smooth, organic animations
+         ========================================================================== */
+      transitionDuration: {
+        'fast': 'var(--duration-fast)',
+        'normal': 'var(--duration-normal)',
+        'slow': 'var(--duration-slow)',
+        'slower': 'var(--duration-slower)',
+      },
+      transitionTimingFunction: {
+        'out': 'var(--ease-out)',
+        'out-expo': 'var(--ease-out-expo)',
+        'out-back': 'var(--ease-out-back)',
+        'spring': 'var(--ease-spring)',
+        'bounce': 'var(--ease-bounce)',
       },
       keyframes: {
         "fade-in": {

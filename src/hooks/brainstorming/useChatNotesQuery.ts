@@ -1,9 +1,11 @@
 
+import { useCallback } from 'react';
 import { fetchChatNotes } from '@/services/brainstormingService';
 import { Note } from '@/types/notes';
 
 export const useChatNotesQuery = () => {
-  const fetchNotesForChat = async (chatId: string): Promise<Note[]> => {
+  // Memoize the fetch function to prevent unnecessary re-renders
+  const fetchNotesForChat = useCallback(async (chatId: string): Promise<Note[]> => {
     try {
       return await fetchChatNotes(chatId);
     } catch (error) {
@@ -11,7 +13,7 @@ export const useChatNotesQuery = () => {
       // Return empty array instead of throwing to prevent UI from breaking
       return [];
     }
-  };
+  }, []); // No dependencies - the service function is stable
 
   return {
     fetchNotesForChat

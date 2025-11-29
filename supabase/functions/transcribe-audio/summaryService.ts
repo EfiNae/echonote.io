@@ -62,7 +62,7 @@ async function generateTitle(transcription: string, language: string): Promise<s
     }
   ];
   
-  // Use the GPT-4 model for title generation
+  // Use the GPT-5-nano model for title generation
   const titleText = await callOpenAIChatCompletion("gpt-4o-mini", messages);
   
   // Clean up the title (remove quotes if present)

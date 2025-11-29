@@ -58,49 +58,48 @@ const ChatGroups: React.FC<ChatGroupsProps> = ({
     <motion.div
       key={chat.id}
       variants={itemVariants}
-      className={`chat-list-item group ${
-        selectedChatId === chat.id 
-          ? isDarkMode 
-            ? 'bg-indigo-900/40 text-indigo-300' 
-            : 'bg-indigo-50 text-indigo-700' 
-          : isDarkMode
-            ? 'hover:bg-gray-700/70 text-gray-300'
-            : 'hover:bg-gray-100 text-gray-700'
+      className={`group relative flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer transition-colors ${
+        selectedChatId === chat.id
+          ? 'bg-muted text-foreground font-medium'
+          : 'hover:bg-muted/50 text-foreground'
       }`}
       onClick={() => onSelectChat(chat)}
     >
-      <div className="flex items-center flex-1 min-w-0">
-        <MessageSquare className={`h-4 w-4 mr-2 flex-shrink-0 ${
-          selectedChatId === chat.id 
-            ? 'text-indigo-500' 
-            : 'text-gray-500'
-        }`} />
+      <div className="flex items-center flex-1 min-w-0 gap-2">
+        <MessageSquare className={`h-3.5 w-3.5 flex-shrink-0 ${
+          selectedChatId === chat.id
+            ? 'text-foreground'
+            : 'text-muted-foreground'
+        }`} strokeWidth={1.5} />
         <span className="truncate text-sm">{chat.title}</span>
       </div>
-      
+
       <DropdownMenu>
-        <DropdownMenuTrigger className="opacity-0 group-hover:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
-          <MoreVertical className="h-3.5 w-3.5 text-gray-500" />
+        <DropdownMenuTrigger
+          className="opacity-0 group-hover:opacity-100 transition-opacity p-0.5 hover:bg-background/50 rounded"
+          onClick={e => e.stopPropagation()}
+        >
+          <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.5} />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem onClick={e => {
             e.stopPropagation();
             onRenameChat(chat.id, chat.title);
           }}>
             Rename
           </DropdownMenuItem>
-          
+
           {projects.length > 0 && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem 
+              <DropdownMenuItem
                 className="font-medium text-xs px-2 py-1 rounded"
                 disabled
               >
                 MOVE TO PROJECT
               </DropdownMenuItem>
               {projects.map(project => (
-                <DropdownMenuItem 
+                <DropdownMenuItem
                   key={project.id}
                   onClick={e => {
                     e.stopPropagation();
@@ -112,9 +111,9 @@ const ChatGroups: React.FC<ChatGroupsProps> = ({
               ))}
             </>
           )}
-          
+
           <DropdownMenuSeparator />
-          <DropdownMenuItem 
+          <DropdownMenuItem
             className="text-red-600"
             onClick={e => {
               e.stopPropagation();
@@ -133,31 +132,34 @@ const ChatGroups: React.FC<ChatGroupsProps> = ({
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="mt-2"
+      className="space-y-0.5"
     >
       {today.length > 0 && (
-        <div className="mb-4">
-          <div className="chat-group-title">Today</div>
+        <div className="space-y-0.5">
           {today.map(renderChatItem)}
         </div>
       )}
-      
+
       {yesterday.length > 0 && (
-        <div className="mb-4">
-          <div className="chat-group-title">Yesterday</div>
+        <div className="space-y-0.5 mt-3">
+          <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+            Yesterday
+          </div>
           {yesterday.map(renderChatItem)}
         </div>
       )}
-      
+
       {previousDays.length > 0 && (
-        <div className="mb-4">
-          <div className="chat-group-title">Previous Days</div>
+        <div className="space-y-0.5 mt-3">
+          <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
+            Previous 7 days
+          </div>
           {previousDays.map(renderChatItem)}
         </div>
       )}
-      
+
       {today.length === 0 && yesterday.length === 0 && previousDays.length === 0 && (
-        <div className={`text-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
+        <div className="text-center py-8 text-muted-foreground">
           <p className="text-sm">No chats found</p>
           <p className="text-xs mt-1">Create a new chat to get started</p>
         </div>

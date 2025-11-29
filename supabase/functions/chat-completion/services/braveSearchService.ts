@@ -80,48 +80,47 @@ export const fetchBraveSearchResults = async (query: string, limit: number = 5):
   }
 }
 
-// Format search results for prompt with better citation format
+// Format search results for prompt with inline citation format
 export const formatSearchResultsForPrompt = (searchData: any): string => {
   if (!searchData?.web?.results || searchData.web.results.length === 0) {
     return "No search results found.";
   }
-  
+
   const results = searchData.web.results;
-  
+
   // Detect if results might be in a RTL language like Hebrew or Arabic
   const firstResultTitle = results[0]?.title || '';
   const firstResultDescription = results[0]?.description || '';
   const rtlRegex = /[\u0590-\u07FF\uFB1D-\uFDFD\uFE70-\uFEFC]/;
   const isRTLContent = rtlRegex.test(firstResultTitle) || rtlRegex.test(firstResultDescription);
-  
-  // Add RTL marker if content is in RTL language
-  const rtlMarker = isRTLContent ? ' dir="rtl"' : '';
-  
-  // Format the results into a readable prompt with clear citation instructions
+
+  // Format the results with markdown-ready sources
   let formattedResults = "Here are the search results from the web:\n\n";
-  
+
   results.forEach((result: any, index: number) => {
-    formattedResults += `[${index + 1}] "${result.title}"\n`;
-    formattedResults += `URL: ${result.url}\n`;
-    formattedResults += `Description: ${result.description || 'No description available'}\n\n`;
+    formattedResults += `**Source ${index + 1}:** [${result.title}](${result.url})\n`;
+    formattedResults += `${result.description || 'No description available'}\n\n`;
   });
-  
-  // Add clearer instructions for using search results
-  // If RTL content, add specific RTL instruction
+
+  // Add inline citation instructions
+  formattedResults += "---\n";
+  formattedResults += "CITATION INSTRUCTIONS:\n";
+  formattedResults += "Cite sources using INLINE markdown links embedded naturally in your response text.\n\n";
+
+  formattedResults += "CORRECT examples:\n";
+  formattedResults += '- "According to [this research on performance optimization](https://example.com), the key factors are..."\n';
+  formattedResults += '- "The [official documentation](https://docs.example.com) explains that..."\n';
+  formattedResults += '- "As noted in [a recent study](https://research.example.com), results show..."\n\n';
+
+  formattedResults += "INCORRECT (do NOT use):\n";
+  formattedResults += '- "According to the results [1]..." (numbered citations)\n';
+  formattedResults += '- Listing sources at the end of your response\n\n';
+
   if (isRTLContent) {
-    formattedResults += "IMPORTANT: These search results appear to be in a right-to-left language. When answering:\n";
-    formattedResults += "1. Respond in the same language as the search results\n";
-    formattedResults += "2. Use relevant information from these search results\n";
-    formattedResults += "3. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
-    formattedResults += "4. Include URLs when appropriate so the user can visit the sources\n";
-    formattedResults += "5. If the search results don't contain relevant information, state that clearly\n";
-  } else {
-    formattedResults += "IMPORTANT: When answering the user's question, please:\n";
-    formattedResults += "1. Use relevant information from these search results\n";
-    formattedResults += "2. ALWAYS cite your sources using numbers in square brackets like [1], [2], etc.\n";
-    formattedResults += "3. Include URLs when appropriate so the user can visit the sources\n";
-    formattedResults += "4. If the search results don't contain relevant information, state that clearly\n";
+    formattedResults += "NOTE: These results are in a right-to-left language. Respond in the same language.\n";
   }
-  
+
+  formattedResults += "Use descriptive link text (2-5 words) that indicates the source topic.";
+
   return formattedResults;
 }

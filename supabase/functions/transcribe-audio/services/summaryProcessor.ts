@@ -27,7 +27,7 @@ export async function processSingleChunk(
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages, 0.3, 5000); // Increased token limit from default to 5000
+  return await callOpenAIChatCompletion("gpt-4o-mini", messages, 0.3, 5000); // Increased token limit from default to 5000
 }
 
 // Combine multiple chunk summaries into one cohesive summary
@@ -52,7 +52,7 @@ export async function combineChunkSummaries(
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages, 0.3, 5000); // Increased token limit from default to 5000
+  return await callOpenAIChatCompletion("gpt-4o-mini", messages, 0.3, 5000); // Increased token limit from default to 5000
 }
 
 // Retry summarization with a more focused prompt if the initial summary is incomplete
@@ -77,5 +77,5 @@ export async function retrySummarization(
     }
   ];
   
-  return await callOpenAIChatCompletion("gpt-4o", messages, 0.2, 5000); // Increased from 3000 to 5000 tokens
+  return await callOpenAIChatCompletion("gpt-4o-mini", messages, 0.2, 5000); // Increased from 3000 to 5000 tokens
 }

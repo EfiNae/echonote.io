@@ -8,7 +8,6 @@ import { supabase } from '@/integrations/supabase/client';
 import { updateNote } from '@/services/noteService';
 
 export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolean) => void, onDelete: (noteId: string) => void) {
-  const [isExpanded, setIsExpanded] = useState(false);
   const [noteIsRTL, setNoteIsRTL] = useState(false);
   const [updatedTitle, setUpdatedTitle] = useState(note.title);
   const [updatedContent, setUpdatedContent] = useState(note.summary || '');
@@ -33,19 +32,9 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
       isRtlProp: note.is_rtl,
       summaryFirstChars: note.summary?.substring(0, 30)
     });
-    
-    setNoteIsRTL(shouldBeRTL);
-    
-    if (isExpanded) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'auto';
-    }
 
-    return () => {
-      document.body.style.overflow = 'auto';
-    };
-  }, [isExpanded, note]);
+    setNoteIsRTL(shouldBeRTL);
+  }, [note]);
 
   const handlePlayAudio = async () => {
     if (note.audio_url) {
@@ -186,15 +175,11 @@ export function useNoteDialog(note: Note, onPin: (noteId: string, pinned: boolea
     }
   };
 
-  const handleToggleExpand = () => setIsExpanded(!isExpanded);
-
   return {
-    isExpanded,
     noteIsRTL,
     handlePlayAudio,
     handleCopyContent,
     handleShareNote,
-    handleToggleExpand,
     handleTitleChange,
     handleContentChange,
     saveChanges,

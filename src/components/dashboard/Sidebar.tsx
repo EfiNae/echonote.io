@@ -21,7 +21,7 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
     <div className="w-64 bg-white flex flex-col shadow-sm">
       <div className="p-6">
         <div className="flex items-center">
-          <svg viewBox="0 0 24 24" className="w-8 h-8 text-indigo-600" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg viewBox="0 0 24 24" className="w-8 h-8 text-primary" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M19.5 12.5C19.5 11.12 20.62 10 22 10V9C22 5 21 4 17 4H7C3 4 2 5 2 9V9.5C3.38 9.5 4.5 10.62 4.5 12C4.5 13.38 3.38 14.5 2 14.5V15C2 19 3 20 7 20H17C21 20 22 19 22 15C20.62 15 19.5 13.88 19.5 12.5Z" fill="currentColor" fillOpacity="0.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
             <path d="M10 4V20" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 5"/>
           </svg>
@@ -37,7 +37,7 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
               <Link 
                 to="/" 
                 className={`flex items-center w-full p-2 rounded-lg ${
-                  location.pathname === '/' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                  location.pathname === '/' ? 'bg-primary/10 text-primary font-medium' : 'text-foreground hover:bg-surface'
                 } transition-all`}
               >
                 <Home className="mr-3" size={18} />
@@ -48,7 +48,7 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
               <Link 
                 to="/brainstorming" 
                 className={`flex items-center w-full p-2 rounded-lg ${
-                  location.pathname === '/brainstorming' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                  location.pathname === '/brainstorming' ? 'bg-primary/10 text-primary font-medium' : 'text-foreground hover:bg-surface'
                 } transition-all`}
               >
                 <MessageSquare className="mr-3" size={18} />
@@ -65,7 +65,7 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
               <Link 
                 to="/settings"
                 className={`flex items-center w-full p-2 rounded-lg ${
-                  location.pathname === '/settings' ? 'bg-indigo-50 text-indigo-600 font-medium' : 'text-gray-700 hover:bg-gray-100'
+                  location.pathname === '/settings' ? 'bg-primary/10 text-primary font-medium' : 'text-foreground hover:bg-surface'
                 } transition-all`}
               >
                 <Settings className="mr-3" size={18} />
@@ -78,7 +78,7 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
         <div>
           <div className="flex items-center justify-between mb-3 px-2">
             <h2 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">GROUPS</h2>
-            <button className="text-gray-500 hover:text-indigo-600 transition-colors">
+            <button className="text-muted-foreground hover:text-primary transition-colors">
               <Plus size={16} />
             </button>
           </div>
@@ -106,13 +106,13 @@ const Sidebar = ({ profile, selectedGroup, groups, setSelectedGroup }: SidebarPr
       
       <div className="p-4 border-t border-gray-100 mt-auto">
         <div className="flex items-center">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 flex items-center justify-center text-white font-semibold shadow-sm">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-hover flex items-center justify-center text-primary-foreground font-semibold shadow-sm">
             {profile?.first_name?.[0]}{profile?.last_name?.[0]}
           </div>
           <div className="ml-3">
             <p className="text-sm font-medium text-gray-800">{profile?.first_name} {profile?.last_name}</p>
             <div className="flex items-center">
-              <span className="text-xs bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">
+              <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
                 {profile?.user_type === 'student' ? 'Student' : 'Professional'}
               </span>
             </div>

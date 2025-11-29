@@ -1,10 +1,13 @@
-
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { ChatMessage } from './types';
 import { useChatStorage } from './useChatStorage';
 import { useAIResponse } from './useAIResponse';
+import { useWebSearchToggle } from './useWebSearchToggle';
 import { RealtimeChannel } from '@supabase/supabase-js';
+import { PersonaType, DEFAULT_PERSONA } from '@/types/personas';
+
+export type { PersonaType } from '@/types/personas';
 
 export { type ChatMessage } from './types';
 
@@ -12,40 +15,53 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isError, setIsError] = useState(false);
-  
+
   // Get database functions
   const { saveMessage, loadMessages } = useChatStorage(chatId);
   const { getAIResponse } = useAIResponse();
-  
+
+  // Get web search toggle state for this chat
+  const { enabled: webSearchEnabled } = useWebSearchToggle(chatId || '');
+
   // Use a ref to track active subscription channel
   const subscriptionRef = useRef<RealtimeChannel | null>(null);
-  
+
   // Track if component is mounted
   const isMounted = useRef(true);
 
   // Track if initial load has completed
   const initialLoadCompleted = useRef(false);
-  
+
   // Create a ref to track the current chatId to detect changes
   const currentChatIdRef = useRef<string | undefined>(chatId);
-  
+
   // Create a ref to batch new messages and prevent UI flicker
   const messageQueueRef = useRef<ChatMessage[]>([]);
   const messageQueueTimerRef = useRef<number | null>(null);
-  
+
+  // Track if streaming is active - when true, realtime subscription should not add messages
+  // This prevents duplicate messages during streaming (ChatContainer manages its own state during streaming)
+  const isStreamingActiveRef = useRef(false);
+
+  // Track messages in a ref for stable duplicate detection in subscription callback
+  const messagesRef = useRef<ChatMessage[]>([]);
+
+  // Keep messagesRef in sync with messages state
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
   // Cleanup function to prevent memory leaks
   useEffect(() => {
     return () => {
-      console.log('[useChatMessages] Component unmounting, cleaning up');
       isMounted.current = false;
-      
+
       // Clean up any active subscription when component unmounts
       if (subscriptionRef.current) {
-        console.log('[useChatMessages] Cleaning up subscription on unmount');
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
       }
-      
+
       // Clear any pending timers
       if (messageQueueTimerRef.current) {
         clearTimeout(messageQueueTimerRef.current);
@@ -85,11 +101,9 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   const setupSubscription = useCallback((id: string) => {
     // If we already have a subscription for this chat ID, don't create another one
     if (subscriptionRef.current) {
-      console.log(`[useChatMessages] Already have an active subscription for chat ID, skipping setup`);
       return;
     }
-    
-    console.log(`[useChatMessages] Setting up subscription for chat ${id}`);
+
     const channelName = `brainstorming_chat_${id}`;
     
     try {
@@ -105,11 +119,17 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
           },
           (payload) => {
             const newMessage = payload.new as any;
-            
+
+            // Skip adding messages during active streaming - ChatContainer manages its own state
+            if (isStreamingActiveRef.current) {
+              return;
+            }
+
             // Add to the message queue instead of directly updating state
-            const isDuplicate = messageQueueRef.current.some(msg => msg.id === newMessage.id) || 
-                              messages.some(msg => msg.id === newMessage.id);
-                              
+            // Use messagesRef for stable reference (avoids stale closure issue)
+            const isDuplicate = messageQueueRef.current.some(msg => msg.id === newMessage.id) ||
+                              messagesRef.current.some(msg => msg.id === newMessage.id);
+
             if (!isDuplicate) {
               messageQueueRef.current.push({
                 id: newMessage.id,
@@ -118,13 +138,11 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
                 timestamp: newMessage.created_at,
                 isHidden: newMessage.is_hidden
               } as ChatMessage);
-              
+
               // Schedule a state update if not already scheduled
               if (!messageQueueTimerRef.current && isMounted.current) {
                 messageQueueTimerRef.current = window.setTimeout(processMessageQueue, 100);
               }
-            } else {
-              console.log('[useChatMessages] Duplicate message detected, ignoring');
             }
           }
         )
@@ -132,13 +150,12 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
       // Store the subscription in our ref
       subscriptionRef.current = channel;
-      console.log(`[useChatMessages] Successfully set up subscription for ${channelName}`);
     } catch (error) {
       console.error(`[useChatMessages] Error setting up subscription:`, error);
       // Reset ref on error to allow retry
       subscriptionRef.current = null;
     }
-  }, [messages, processMessageQueue]);
+  }, [processMessageQueue]); // Removed messages - using messagesRef for stable reference
 
   // Load messages and set up realtime subscription - with fixed subscription handling
   useEffect(() => {
@@ -151,16 +168,12 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     // Check if this is a new chat ID
     const isNewChat = chatId !== currentChatIdRef.current;
-    
-    // Log diagnostic info
-    console.log(`[useChatMessages] useEffect for chatId: ${chatId}, current: ${currentChatIdRef.current}, isNewChat: ${isNewChat}, initialLoadCompleted: ${initialLoadCompleted.current}`);
-    
+
     // Update current chat ID reference
     currentChatIdRef.current = chatId;
-    
+
     // If chat ID changed, clean up previous subscription
     if (isNewChat && subscriptionRef.current) {
-      console.log(`[useChatMessages] Chat ID changed, cleaning up previous subscription`);
       subscriptionRef.current.unsubscribe();
       subscriptionRef.current = null;
       initialLoadCompleted.current = false;
@@ -168,19 +181,16 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
 
     // Set loading state for initial data fetch only
     if (!initialLoadCompleted.current) {
-      console.log(`[useChatMessages] Initial load not completed, setting loading state`);
       setIsLoading(true);
     }
 
     // Fetch messages independent of subscription
     const fetchMessages = async () => {
       try {
-        console.log(`[useChatMessages] Loading messages for chatId: ${chatId}`);
         // Load messages from the database
         const loadedMessages = await loadMessages();
-        
+
         if (isMounted.current) {
-          console.log(`[useChatMessages] Loaded ${loadedMessages.length} messages from database for chat ${chatId}`);
           setMessages(loadedMessages);
           setIsLoading(false);
           initialLoadCompleted.current = true;
@@ -207,7 +217,6 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     // Cleanup function - only runs when chatId changes or component unmounts
     return () => {
       if (isNewChat && subscriptionRef.current) {
-        console.log(`[useChatMessages] Cleaning up subscription on chat change from ${currentChatIdRef.current} to ${chatId}`);
         subscriptionRef.current.unsubscribe();
         subscriptionRef.current = null;
       }
@@ -215,14 +224,19 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
   }, [chatId, loadMessages, setupSubscription]);
 
   // Optimize the addMessage function to reduce delay in first response
-  const addMessage = useCallback(async (content: string): Promise<ChatMessage> => {
+  const addMessage = useCallback(async (
+    content: string,
+    persona: PersonaType = DEFAULT_PERSONA,
+    noteIds?: string[],
+    metaSummaryIds?: string[]
+  ): Promise<ChatMessage> => {
     if (!chatId || !content.trim()) {
       return Promise.reject("Cannot add message: no chat ID or empty content");
     }
 
     try {
       setIsLoading(true);
-      
+
       // Create the user message
       const userMessageData: ChatMessage = {
         role: 'user',
@@ -230,19 +244,21 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
       };
-      
+
       // Optimistically add user message to local state to show immediately
       setMessages(prev => [...prev, userMessageData]);
-      
+
       // Start AI response generation and saving in parallel
       const saveUserPromise = saveMessage(userMessageData);
-      
+
       // Get AI response and save the message simultaneously
+      // Pass the selected persona for two-layer prompting
+      // Also pass chatId, noteIds, metaSummaryIds, and web search preference for proper context
       const [aiResponse] = await Promise.all([
-        getAIResponse(content, messages),
+        getAIResponse(content, messages, persona, chatId, noteIds, metaSummaryIds, webSearchEnabled),
         saveUserPromise
       ]);
-      
+
       // Create and save the AI response
       const assistantMessageData: ChatMessage = {
         role: 'assistant',
@@ -250,13 +266,15 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
       };
-      
+
       await saveMessage(assistantMessageData);
-      
+
+      // Add assistant message to local state immediately (don't rely on realtime subscription)
       if (isMounted.current) {
+        setMessages(prev => [...prev, assistantMessageData]);
         setIsLoading(false);
       }
-      
+
       return userMessageData;
     } catch (error) {
       console.error('Error adding message:', error);
@@ -299,7 +317,7 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     if (!chatId || !content.trim()) {
       return Promise.reject("Cannot add assistant message: no chat ID or empty content");
     }
-    
+
     try {
       // Create the assistant message
       const assistantMessageData: ChatMessage = {
@@ -308,10 +326,10 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
         id: crypto.randomUUID(),
         timestamp: new Date().toISOString()
       };
-      
+
       // Save to database
       await saveMessage(assistantMessageData);
-      
+
       return assistantMessageData;
     } catch (error) {
       console.error('Error adding assistant message:', error);
@@ -319,12 +337,32 @@ export const useChatMessages = (initialMessage?: string, chatId?: string) => {
     }
   }, [chatId, saveMessage]);
 
+  // Set streaming active flag - prevents realtime subscription from adding duplicate messages
+  const setStreamingActive = useCallback((active: boolean) => {
+    isStreamingActiveRef.current = active;
+  }, []);
+
+  // Force refresh messages from database (useful after streaming completes)
+  const refreshMessages = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const loadedMessages = await loadMessages();
+      if (isMounted.current) {
+        setMessages(loadedMessages);
+      }
+    } catch (error) {
+      console.error('[useChatMessages] Error refreshing messages:', error);
+    }
+  }, [chatId, loadMessages]);
+
   return {
     messages,
     isLoading,
     isError,
     addMessage,
     addSystemMessage,
-    addAssistantMessage
+    addAssistantMessage,
+    setStreamingActive,
+    refreshMessages
   };
 };

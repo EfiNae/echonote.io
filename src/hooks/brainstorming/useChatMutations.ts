@@ -1,11 +1,12 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
-import { 
-  createBrainstormingChat, 
-  updateBrainstormingChat, 
+import {
+  createBrainstormingChat,
+  updateBrainstormingChat,
   deleteBrainstormingChat,
   moveToProject,
+  updateChatPersona,
   BrainstormingChat,
   CreateChatParams
 } from '@/services/brainstormingService';
@@ -115,12 +116,12 @@ export const useChatMutations = () => {
     onMutate: (deletedChatId) => {
       // Save previous chats state
       const previousChats = queryClient.getQueryData(['brainstorming-chats']);
-      
+
       // Optimistically update the cache by filtering out the deleted chat
       queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
         return oldData.filter(chat => chat.id !== deletedChatId);
       });
-      
+
       return { previousChats };
     },
     onSuccess: (_, deletedChatId) => {
@@ -134,13 +135,44 @@ export const useChatMutations = () => {
       if (context?.previousChats) {
         queryClient.setQueryData(['brainstorming-chats'], context.previousChats);
       }
-      
+
       toast({
         title: 'Error',
         description: 'Failed to delete chat. Please try again.',
         variant: 'destructive',
       });
       console.error('Error deleting chat:', error);
+    },
+    onSettled: () => {
+      // Always refresh the data after mutation settles (success or error)
+      queryClient.invalidateQueries({ queryKey: ['brainstorming-chats'] });
+    }
+  });
+
+  const updateChatPersonaMutation = useMutation({
+    mutationFn: ({ chatId, personaId }: { chatId: string; personaId: string }) =>
+      updateChatPersona(chatId, personaId),
+    onMutate: ({ chatId, personaId }) => {
+      // Save previous chats state
+      const previousChats = queryClient.getQueryData(['brainstorming-chats']);
+
+      // Optimistically update the cache
+      queryClient.setQueryData(['brainstorming-chats'], (oldData: BrainstormingChat[] = []) => {
+        return oldData.map(chat =>
+          chat.id === chatId ? { ...chat, persona_id: personaId } : chat
+        );
+      });
+
+      return { previousChats };
+    },
+    onError: (error, variables, context) => {
+      // Rollback to previous chats state on error
+      if (context?.previousChats) {
+        queryClient.setQueryData(['brainstorming-chats'], context.previousChats);
+      }
+
+      console.error('Error updating chat persona:', error);
+      // Silently fail - don't show toast for persona changes
     },
     onSettled: () => {
       // Always refresh the data after mutation settles (success or error)
@@ -157,5 +189,7 @@ export const useChatMutations = () => {
     isMoving: moveToChatProjectMutation.isPending,
     deleteChat: deleteChatMutation.mutateAsync,
     isDeleting: deleteChatMutation.isPending,
+    updateChatPersona: updateChatPersonaMutation.mutate,
+    isUpdatingPersona: updateChatPersonaMutation.isPending,
   };
 };

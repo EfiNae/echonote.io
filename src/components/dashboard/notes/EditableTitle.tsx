@@ -9,15 +9,24 @@ interface EditableTitleProps {
 }
 
 const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: EditableTitleProps) => {
-  const [title, setTitle] = useState(initialTitle);
+  // Strip markdown formatting from title
+  const cleanTitle = (text: string) => {
+    return text
+      .replace(/\*\*([^*]+?):\*\*/g, '$1:') // Remove **Text:** formatting
+      .replace(/\*\*([^*]+?)\*\*/g, '$1')   // Remove **Text** formatting
+      .trim();
+  };
+
+  const [title, setTitle] = useState(cleanTitle(initialTitle));
   const titleRef = useRef<HTMLDivElement>(null);
-  
+
   useEffect(() => {
-    setTitle(initialTitle);
-    
+    const cleaned = cleanTitle(initialTitle);
+    setTitle(cleaned);
+
     // Update the DOM content when initialTitle changes
     if (titleRef.current) {
-      titleRef.current.textContent = initialTitle;
+      titleRef.current.textContent = cleaned;
     }
   }, [initialTitle]);
 
@@ -38,7 +47,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
   };
 
   return (
-    <div className={`font-bold text-4xl text-foreground mb-1 ${className}`}>
+    <div className={`font-display font-bold text-4xl text-foreground mb-1 ${className}`}>
       <div
         ref={titleRef}
         contentEditable={true}
@@ -51,7 +60,7 @@ const EditableTitle = ({ initialTitle, isRTL, onChange, className = "" }: Editab
         data-placeholder={title ? "" : "Enter a title..."}
         style={{ outline: "none" }}
       >
-        {initialTitle}
+        {cleanTitle(initialTitle)}
       </div>
     </div>
   );

@@ -7,9 +7,8 @@ import { useProfile } from '@/hooks/useProfile';
 import { useGroups } from '@/hooks/useGroups';
 import EmptyChat from '@/components/brainstorming/EmptyChat';
 import { useBrainstormingState } from '@/hooks/useBrainstormingState';
-import BrainstormingSidebar from '@/components/brainstorming/BrainStormingSidebar';
 import BrainstormingDialogs from '@/components/brainstorming/BrainstormingDialogs';
-import MainSidebar from '@/components/dashboard/MainSidebar';
+import UnifiedSidebar from '@/components/shared/UnifiedSidebar';
 import LoadingSpinner from '@/components/shared/LoadingSpinner';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Menu, X } from 'lucide-react';
@@ -172,7 +171,7 @@ const Brainstorming = () => {
 
   // Show loading state while checking authentication
   if (authChecking) {
-    return <div className="min-h-screen flex items-center justify-center dark:bg-gray-900">
+    return <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary"></div>
     </div>;
   }
@@ -182,14 +181,18 @@ const Brainstorming = () => {
   // Different layout for mobile vs desktop
   if (isMobile) {
     return (
-      <div className="flex flex-col h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
+      <div className="flex flex-col h-screen bg-background overflow-hidden">
         {/* Mobile view - conditionally show sidebar or content */}
         {showSidebar && isMainBrainstormingPage ? (
           <div className="flex-1 overflow-hidden">
-            <BrainstormingSidebar
+            <UnifiedSidebar
+              profile={profile}
+              selectedGroup={selectedGroup}
+              groups={groups}
+              setSelectedGroup={setSelectedGroup}
               projects={projects}
               chats={chats}
-              isLoading={isLoading}
+              isChatsLoading={isLoading}
               selectedChat={selectedChat}
               searchQuery={searchQuery}
               setSearchQuery={setSearchQuery}
@@ -207,11 +210,12 @@ const Brainstorming = () => {
               handleDeleteChat={handleDeleteChat}
               handleMoveChat={handleMoveChat}
               isCreating={isCreating}
+              isMobileSheet={true}
               onClose={toggleSidebar}
             />
           </div>
         ) : (
-          <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900 pb-16" ref={chatContentRef}>
+          <div className="flex-1 flex flex-col animate-fade-in bg-background pb-16" ref={chatContentRef}>
             {isMainBrainstormingPage && (
               <EmptyChat
                 onSendMessage={handleSendNewMessage}
@@ -228,7 +232,7 @@ const Brainstorming = () => {
         {isMainBrainstormingPage && !showSidebar && (
           <button 
             onClick={toggleSidebar} 
-            className="fixed bottom-20 right-4 z-20 bg-indigo-600 text-white p-3 rounded-full shadow-lg"
+            className="fixed bottom-20 right-4 z-20 bg-primary text-primary-foreground p-3 rounded-full shadow-lg hover:bg-primary-hover transition-colors"
           >
             <Menu className="h-6 w-6" />
           </button>
@@ -260,20 +264,16 @@ const Brainstorming = () => {
 
   // Desktop layout
   return (
-    <div className="flex h-screen bg-gray-50 dark:bg-gray-900 overflow-hidden">
-      {/* Main EchoNote Sidebar */}
-      <MainSidebar 
-        profile={profile} 
+    <div className="flex h-screen bg-background overflow-hidden">
+      {/* Unified Sidebar - combines navigation and chat list */}
+      <UnifiedSidebar
+        profile={profile}
         selectedGroup={selectedGroup}
         groups={groups}
         setSelectedGroup={setSelectedGroup}
-      />
-      
-      {/* Brainstorming sidebar component */}
-      <BrainstormingSidebar
         projects={projects}
         chats={chats}
-        isLoading={isLoading}
+        isChatsLoading={isLoading}
         selectedChat={selectedChat}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
@@ -289,9 +289,9 @@ const Brainstorming = () => {
         handleMoveChat={handleMoveChat}
         isCreating={isCreating}
       />
-      
+
       {/* Chat content area - Only show the empty chat if we're on the main brainstorming page */}
-      <div className="flex-1 flex flex-col animate-fade-in dark:bg-gray-900" ref={chatContentRef}>
+      <div className="flex-1 flex flex-col animate-fade-in bg-background" ref={chatContentRef}>
         {isMainBrainstormingPage && (
           <EmptyChat
             onSendMessage={handleSendNewMessage}

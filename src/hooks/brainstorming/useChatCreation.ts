@@ -69,37 +69,40 @@ export function useChatCreation(
     }
   };
 
-  const handleSendNewMessage = async (message: string) => {
+  const handleSendNewMessage = async (message: string, personaId?: string) => {
     if (!message.trim() || isCreating) return;
-    
+
     try {
       setIsCreating(true);
-      
+
       // Extract first 4 words for the title
       const words = message.trim().split(/\s+/);
       const titleWords = words.slice(0, 4).join(' ');
       const title = titleWords + (words.length > 0 ? "..." : "");
-      
-      // Create a new chat with the title
-      const newChat = await createChat({ title });
-      
+
+      // Create a new chat with the title and persona
+      const newChat = await createChat({ title, personaId });
+
       // Set this chat as selected and navigate
       if (newChat && newChat.id) {
-        console.log(`Created new chat with ID: ${newChat.id} from message, navigating...`);
+        console.log(`Created new chat with ID: ${newChat.id} from message with persona: ${personaId}`);
 
-        // Navigate to the new chat page immediately
-        navigate(`/brainstorming/${newChat.id}`);
-        
-        // Process the message in the background after navigation
-        saveInitialMessages(newChat.id, message)
-          .catch(error => {
-            console.error('Error handling initial message:', error);
-            toast({
-              title: 'Warning',
-              description: 'Your message was sent but there was an issue processing it.',
-              variant: 'destructive',
-            });
+        // CHANGED: Await message saving BEFORE navigation
+        try {
+          await saveInitialMessages(newChat.id, message);
+          console.log(`Initial messages saved successfully for chat ${newChat.id}`);
+        } catch (error) {
+          console.error('Error saving initial messages:', error);
+          toast({
+            title: 'Warning',
+            description: 'Your message was sent but there was an issue processing it.',
+            variant: 'destructive',
           });
+          // Still navigate even if message save failed
+        }
+
+        // Navigate after messages are saved
+        navigate(`/brainstorming/${newChat.id}`);
       }
     } catch (error) {
       console.error('Error creating chat:', error);

@@ -7,8 +7,8 @@ import { useNotes } from '@/hooks/useNotes';
 import { Note } from '@/types/notes';
 import { useMetaSummaries } from '@/hooks/useMetaSummaries';
 import { Card } from '@/components/ui/card';
-import { Check, Loader2 } from 'lucide-react';
-import { useTheme } from '@/contexts/ThemeContext';
+import { Check, Loader2, Layers, Calendar, FileText } from 'lucide-react';
+import { motion } from 'framer-motion';
 
 interface CreateMetaSummaryDialogProps {
   isOpen: boolean;
@@ -19,14 +19,25 @@ export const CreateMetaSummaryDialog: React.FC<CreateMetaSummaryDialogProps> = (
   isOpen,
   onClose,
 }) => {
-  const { theme } = useTheme();
-  const isDarkMode = theme === 'dark';
   const [title, setTitle] = useState('');
   const [selectedNoteIds, setSelectedNoteIds] = useState<string[]>([]);
   const { data: allNotes = [], isLoading: notesLoading } = useNotes('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [filteredNotes, setFilteredNotes] = useState<Note[]>([]);
   const { createMetaSummary, isCreating } = useMetaSummaries();
+
+  // Helper to format date
+  const formatDate = (dateString?: string) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  };
+
+  // Helper to get word count
+  const getWordCount = (text?: string) => {
+    if (!text) return 0;
+    return text.trim().split(/\s+/).length;
+  };
   
   // Reset dialog state when opened
   useEffect(() => {
@@ -86,127 +97,202 @@ export const CreateMetaSummaryDialog: React.FC<CreateMetaSummaryDialogProps> = (
   
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={`sm:max-w-md max-h-[85vh] overflow-hidden flex flex-col ${isDarkMode ? 'bg-[#242C3D] text-gray-100 border-gray-700' : 'bg-white'}`}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-hidden flex flex-col bg-card border-border/60">
         <DialogHeader>
-          <DialogTitle className={isDarkMode ? 'text-gray-100' : ''}>Create Meta-Summary</DialogTitle>
-          <DialogDescription className={isDarkMode ? 'text-gray-300' : 'text-gray-500'}>
-            Select up to 3 notes to combine into a meta-summary.
-          </DialogDescription>
+          <div className="flex items-center gap-3">
+            <Layers className="h-6 w-6 text-primary" />
+            <div>
+              <DialogTitle className="font-display text-foreground">Create Meta-Summary</DialogTitle>
+              <DialogDescription className="text-muted-foreground">
+                Select up to 3 notes to combine into a synthesized meta-summary.
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
-        
-        {/* Title input */}
+
+        {/* Title input with gradient focus */}
         <div className="mb-4">
-          <label htmlFor="title" className={`block mb-1 text-sm font-medium ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
+          <label htmlFor="title" className="block mb-2 text-sm font-semibold text-foreground">
             Meta-Summary Title
           </label>
-          <Input
-            id="title"
-            placeholder="Enter a title for your meta-summary"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className={isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-100' : ''}
-          />
+          <div className="relative group/input">
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 via-primary/40 to-primary/20 rounded-xl opacity-0 group-focus-within/input:opacity-100 blur transition-all duration-300" />
+            <Input
+              id="title"
+              placeholder="Enter a title for your meta-summary"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="relative h-11 bg-surface/80 backdrop-blur-sm border-border/60 text-foreground placeholder:text-muted-foreground rounded-xl focus:border-primary/40 focus:ring-2 focus:ring-primary/10 transition-all duration-300"
+            />
+          </div>
         </div>
         
-        {/* Search input */}
-        <div className="mb-2">
-          <label htmlFor="search" className={`block mb-1 text-sm font-medium ${isDarkMode ? 'text-gray-200' : 'text-gray-700'}`}>
+        {/* Search input with gradient focus */}
+        <div className="mb-4">
+          <label htmlFor="search" className="block mb-2 text-sm font-semibold text-foreground">
             Search Notes
           </label>
-          <Input
-            id="search"
-            placeholder="Search by title or content"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className={isDarkMode ? 'bg-gray-800 border-gray-700 text-gray-100' : ''}
-          />
+          <div className="relative group/search">
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 via-primary/40 to-primary/20 rounded-xl opacity-0 group-focus-within/search:opacity-100 blur transition-all duration-300" />
+            <Input
+              id="search"
+              placeholder="Search by title or content"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="relative h-11 bg-surface/80 backdrop-blur-sm border-border/60 text-foreground placeholder:text-muted-foreground rounded-xl focus:border-primary/40 focus:ring-2 focus:ring-primary/10 transition-all duration-300"
+            />
+          </div>
         </div>
-        
-        <div className="mb-2">
-          <p className={`text-sm ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-            Selected: {selectedNoteIds.length}/3
-          </p>
+
+        {/* Selection counter */}
+        <div className="flex items-center gap-2 mb-3">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-br from-primary/10 via-primary/5 to-primary/10 border border-primary/20">
+            <Check className="h-3.5 w-3.5 text-primary" />
+            <span className="text-sm font-semibold text-primary">
+              Selected: {selectedNoteIds.length}/3
+            </span>
+          </div>
+          {selectedNoteIds.length === 3 && (
+            <span className="text-xs text-muted-foreground">
+              Maximum notes selected
+            </span>
+          )}
         </div>
         
         {/* Notes list */}
         <div className="flex-1 overflow-y-auto pr-1 mb-4">
           {notesLoading ? (
-            <div className={`flex justify-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-              <Loader2 className="animate-spin mr-2" />
-              Loading notes...
+            <div className="flex justify-center items-center py-12 text-muted-foreground">
+              <Loader2 className="animate-spin mr-2 h-5 w-5" />
+              <span>Loading notes...</span>
             </div>
           ) : filteredNotes.length === 0 ? (
-            <div className={`flex justify-center py-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-              {searchTerm ? 'No matching notes found' : 'No notes available'}
+            <div className="flex justify-center py-12 text-center text-muted-foreground">
+              <div>
+                <FileText className="h-12 w-12 mx-auto mb-3 opacity-30" />
+                <p>{searchTerm ? 'No matching notes found' : 'No notes available'}</p>
+              </div>
             </div>
           ) : (
-            <div className="space-y-2">
-              {filteredNotes.map((note) => {
+            <div className="space-y-3">
+              {filteredNotes.map((note, index) => {
                 const isSelected = selectedNoteIds.includes(note.id);
+                const wordCount = getWordCount(note.summary || note.content);
+
                 return (
-                  <Card 
-                    key={note.id} 
-                    className={`
-                      p-3 cursor-pointer transition-colors duration-200
-                      ${isSelected 
-                        ? isDarkMode
-                          ? 'bg-indigo-900 border-indigo-700'
-                          : 'bg-indigo-50 border-indigo-200'
-                        : isDarkMode
-                          ? 'bg-gray-800 border-gray-700 hover:bg-gray-700'
-                          : 'bg-white hover:bg-gray-50'
-                      }
-                    `}
-                    onClick={() => toggleNoteSelection(note.id)}
+                  <motion.div
+                    key={note.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: index * 0.03, duration: 0.2 }}
+                    className="relative group"
                   >
-                    <div className="flex items-start">
-                      <div className={`w-6 h-6 mr-3 flex items-center justify-center rounded-full border ${
-                        isSelected 
-                          ? isDarkMode 
-                            ? 'bg-indigo-600 border-indigo-400' 
-                            : 'bg-indigo-600 border-indigo-600'
-                          : isDarkMode
-                            ? 'border-gray-500'
-                            : 'border-gray-300'
-                      }`}>
-                        {isSelected && <Check size={14} className="text-white" />}
+                    {/* Gradient glow on hover */}
+                    <div className={`absolute -inset-0.5 rounded-xl opacity-0 group-hover:opacity-100 blur transition-all duration-300 ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-primary/40 via-primary/50 to-primary/40'
+                        : 'bg-gradient-to-r from-primary/20 via-primary/30 to-primary/20'
+                    }`} />
+
+                    {/* Note card */}
+                    <Card
+                      className={`relative p-4 cursor-pointer transition-all duration-300 border ${
+                        isSelected
+                          ? 'bg-gradient-to-br from-primary/10 via-primary/5 to-primary/10 border-primary shadow-md'
+                          : 'bg-gradient-to-br from-card via-surface/50 to-card hover:border-primary/40 border-border/60 shadow-sm hover:shadow-md'
+                      }`}
+                      onClick={() => toggleNoteSelection(note.id)}
+                    >
+                      {/* Selection indicator bar */}
+                      {isSelected && (
+                        <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-12 rounded-r-full bg-gradient-to-b from-primary/80 to-primary" />
+                      )}
+
+                      <div className="flex items-start gap-3">
+                        {/* Checkbox */}
+                        <div className="mt-0.5">
+                          <div className={`relative w-5 h-5 rounded border-2 transition-all duration-300 flex items-center justify-center ${
+                            isSelected
+                              ? 'bg-primary border-primary scale-110'
+                              : 'bg-surface border-border group-hover:border-primary/60'
+                          }`}>
+                            {isSelected && (
+                              <Check size={12} className="text-primary-foreground" />
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="flex-1">
+                          <h3 className={`font-semibold mb-1 transition-colors duration-300 ${
+                            isSelected ? 'text-primary' : 'text-foreground group-hover:text-primary'
+                          }`}>
+                            {note.title}
+                          </h3>
+                          <p className="text-sm line-clamp-2 text-muted-foreground mb-2">
+                            {note.summary || note.content?.slice(0, 100) || 'No content'}
+                          </p>
+
+                          {/* Metadata */}
+                          <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                            <div className="flex items-center gap-1">
+                              <Calendar className="h-3 w-3" />
+                              <span>{formatDate(note.created_at)}</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <FileText className="h-3 w-3" />
+                              <span>{wordCount} words</span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
-                      <div>
-                        <h3 className={`font-medium ${isDarkMode ? 'text-gray-100' : 'text-gray-900'}`}>
-                          {note.title}
-                        </h3>
-                        <p className={`text-sm line-clamp-2 ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
-                          {note.summary || note.content?.slice(0, 100) || 'No content'}
-                        </p>
-                      </div>
-                    </div>
-                  </Card>
+                    </Card>
+                  </motion.div>
                 );
               })}
             </div>
           )}
         </div>
         
-        <DialogFooter className="flex justify-between">
-          <Button 
-            variant={isDarkMode ? "outline" : "secondary"} 
-            onClick={onClose}
-            className={isDarkMode ? 'border-gray-700 text-gray-200 hover:bg-gray-700' : ''}
-          >
-            Cancel
-          </Button>
-          <Button 
-            onClick={handleCreateMetaSummary} 
-            disabled={selectedNoteIds.length === 0 || !title.trim() || isCreating}
-            className={isDarkMode ? 'bg-indigo-600 hover:bg-indigo-700' : ''}
-          >
-            {isCreating ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Creating...
-              </>
-            ) : 'Create Meta-Summary'}
-          </Button>
+        <DialogFooter className="flex justify-between gap-3">
+          {/* Cancel button */}
+          <div className="relative group/btn">
+            <div className="absolute -inset-0.5 bg-gradient-to-r from-primary/20 to-primary/10 rounded-xl opacity-0 group-hover/btn:opacity-100 blur transition-all duration-300" />
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={isCreating}
+              className="relative h-11 px-5 bg-surface/80 backdrop-blur-sm border-border/60 hover:border-primary/40 hover:bg-surface text-foreground font-medium shadow-sm hover:shadow-md transition-all duration-300 rounded-xl disabled:opacity-50"
+            >
+              Cancel
+            </Button>
+          </div>
+
+          {/* Create button with gradient */}
+          <div className="relative group/btn">
+            <div className={`absolute -inset-0.5 rounded-xl opacity-70 group-hover/btn:opacity-100 blur transition-all duration-300 ${
+              selectedNoteIds.length === 0 || !title.trim() || isCreating
+                ? 'bg-gradient-to-r from-muted/20 to-muted/20'
+                : 'bg-gradient-to-r from-primary/60 via-primary to-primary/60'
+            }`} />
+            <Button
+              onClick={handleCreateMetaSummary}
+              disabled={selectedNoteIds.length === 0 || !title.trim() || isCreating}
+              className="relative h-11 px-5 bg-gradient-to-br from-primary via-primary to-primary/90 hover:from-primary-hover hover:via-primary-hover hover:to-primary-hover text-primary-foreground font-semibold shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed border-0"
+            >
+              {isCreating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <span>Creating...</span>
+                </>
+              ) : (
+                <>
+                  <Layers className="mr-2 h-4 w-4" />
+                  <span>Create Meta-Summary</span>
+                </>
+              )}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -1,90 +1,608 @@
+/* ==========================================================================
+   EchoNote Global Styles
+   A Warm & Organic design system for professionals
+   ========================================================================== */
+
+/* Import Design System - Must come before @tailwind directives */
+@import './styles/design-tokens.css';
+@import './styles/themes/sunset.css';
+@import './styles/themes/forest.css';
+@import './styles/themes/ocean.css';
+@import './styles/themes/midnight.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* ==========================================================================
+   Base Layer - Foundation Styles
+   ========================================================================== */
+
 @layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+  /* Default theme preset (Sunset) is defined in sunset.css as :root */
 
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
- 
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
- 
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
- 
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
- 
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
- 
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
- 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
- 
-    --radius: 0.5rem;
-
-    --sidebar: 0 0% 100%;
-    --sidebar-foreground: 222.2 84% 4.9%;
-    --sidebar-border: 214.3 31.8% 91.4%;
-    --sidebar-accent: 210 40% 96.1%;
-    --sidebar-accent-foreground: 222.2 47.4% 11.2%;
-    --sidebar-ring: 222.2 84% 4.9%;
+  /* Base element styles */
+  * {
+    @apply border-border;
   }
- 
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
- 
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
- 
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
- 
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
- 
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
- 
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
- 
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
- 
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
- 
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
 
-    --sidebar: 222.2 84% 4.9%;
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-border: 217.2 32.6% 17.5%;
-    --sidebar-accent: 217.2 32.6% 17.5%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-ring: 212.7 26.8% 83.9%;
+  html {
+    /* Smooth scrolling */
+    scroll-behavior: smooth;
+    /* Text rendering optimization */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground font-body;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    line-height: var(--leading-normal);
+  }
+
+  /* Typography base styles */
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-display tracking-tight;
+    text-wrap: balance;
+  }
+
+  h1 {
+    @apply text-4xl font-bold leading-tight;
+  }
+
+  h2 {
+    @apply text-3xl font-bold leading-tight;
+  }
+
+  h3 {
+    @apply text-2xl font-semibold leading-snug;
+  }
+
+  h4 {
+    @apply text-xl font-semibold leading-snug;
+  }
+
+  h5 {
+    @apply text-lg font-medium;
+  }
+
+  h6 {
+    @apply text-base font-medium;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Focus visible styles for accessibility */
+  :focus-visible {
+    @apply outline-none ring-2 ring-offset-2;
+    ring-color: hsl(var(--ring));
+    ring-offset-color: hsl(var(--background));
+  }
+
+  /* Selection styles */
+  ::selection {
+    background-color: hsl(var(--color-primary) / 0.2);
+    color: hsl(var(--foreground));
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: hsl(var(--muted) / 0.5);
+    border-radius: var(--radius-full);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--muted-foreground) / 0.3);
+    border-radius: var(--radius-full);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  /* Firefox scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) hsl(var(--muted) / 0.5);
   }
 }
 
-/* Page transition animations */
-.animate-fade-in {
-  animation: fadeIn 0.3s ease-out forwards;
+/* ==========================================================================
+   Component Layer - Reusable Components
+   ========================================================================== */
+
+@layer components {
+  /* ==========================================================================
+     Organic Card Style
+     ========================================================================== */
+  .card-organic {
+    @apply rounded-card bg-card border border-border shadow-card;
+    @apply transition-all duration-normal ease-out;
+  }
+
+  .card-organic:hover {
+    @apply shadow-card-hover;
+    transform: translateY(-2px);
+  }
+
+  /* ==========================================================================
+     Organic Button Styles
+     ========================================================================== */
+  .btn-organic {
+    @apply rounded-button font-medium transition-all duration-fast ease-out;
+    @apply shadow-button hover:shadow-button-hover;
+    @apply focus-visible:ring-2 focus-visible:ring-offset-2;
+  }
+
+  .btn-primary {
+    @apply btn-organic bg-primary text-primary-foreground;
+    @apply hover:bg-primary-hover active:bg-primary-active;
+  }
+
+  .btn-secondary {
+    @apply btn-organic bg-secondary text-secondary-foreground;
+    @apply hover:bg-secondary-hover;
+  }
+
+  .btn-ghost {
+    @apply btn-organic bg-transparent shadow-none hover:shadow-none;
+    @apply hover:bg-muted;
+  }
+
+  /* ==========================================================================
+     Input Styles
+     ========================================================================== */
+  .input-organic {
+    @apply rounded-input bg-background border border-input;
+    @apply transition-all duration-fast ease-out;
+    @apply focus:border-primary focus:ring-2 focus:ring-primary/20;
+    @apply placeholder:text-muted-foreground;
+  }
+
+  /* ==========================================================================
+     Message Bubble Styles (Chat)
+     ========================================================================== */
+  .message-bubble-user {
+    @apply rounded-tl-2xl rounded-tr-md rounded-bl-2xl rounded-br-2xl;
+    background: linear-gradient(
+      135deg,
+      hsl(var(--color-primary)) 0%,
+      hsl(var(--color-primary-hover)) 100%
+    );
+    @apply text-white shadow-md;
+  }
+
+  .message-bubble-ai {
+    @apply rounded-tl-md rounded-tr-2xl rounded-bl-2xl rounded-br-2xl;
+    @apply bg-surface border border-border shadow-sm;
+  }
+
+  /* ==========================================================================
+     Sidebar Navigation
+     ========================================================================== */
+  .sidebar-item {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-lg;
+    @apply text-sidebar-foreground transition-all duration-fast;
+    @apply hover:bg-sidebar-hover;
+    min-height: var(--touch-target-min);
+  }
+
+  .sidebar-item-active {
+    @apply bg-sidebar-accent text-sidebar-accent-foreground font-medium;
+  }
+
+  /* ==========================================================================
+     Note Card
+     ========================================================================== */
+  .note-card {
+    @apply card-organic p-5;
+  }
+
+  .note-card-title {
+    @apply font-display text-lg font-semibold text-card-foreground leading-snug;
+  }
+
+  .note-card-content {
+    @apply text-sm text-muted-foreground line-clamp-4;
+  }
+
+  .note-card-meta {
+    @apply text-xs text-muted-foreground;
+  }
+
+  /* ==========================================================================
+     Chat Group Title (Sidebar)
+     ========================================================================== */
+  .chat-group-title {
+    @apply text-xs font-semibold uppercase tracking-wider;
+    @apply text-muted-foreground mt-5 mb-2 px-3;
+  }
+
+  .chat-list-item {
+    @apply flex items-center px-3 py-2 rounded-lg cursor-pointer;
+    @apply transition-all duration-fast;
+    @apply hover:bg-sidebar-hover;
+    min-height: var(--touch-target-min);
+  }
+
+  .chat-list-item:hover {
+    @apply bg-sidebar-hover;
+  }
+
+  .project-folder {
+    @apply flex items-center px-3 py-2 rounded-lg cursor-pointer;
+    @apply font-medium transition-all duration-fast;
+    @apply hover:bg-sidebar-hover;
+    min-height: var(--touch-target-min);
+  }
+
+  .project-folder-content {
+    @apply pl-6;
+  }
+
+  /* ==========================================================================
+     Dialog Styles
+     ========================================================================== */
+  .dialog-content {
+    @apply bg-card rounded-dialog shadow-dialog;
+  }
+
+  .dialog-header {
+    @apply border-b border-border;
+  }
+
+  .dialog-footer {
+    @apply border-t border-border bg-surface;
+  }
+
+  /* ==========================================================================
+     Empty Chat Area
+     ========================================================================== */
+  .empty-chat {
+    @apply bg-background;
+  }
+
+  .empty-chat-input {
+    @apply input-organic;
+  }
+
+  /* ==========================================================================
+     Brainstorming Chat Area
+     ========================================================================== */
+  .chat-messages {
+    @apply bg-background;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.3) hsl(var(--surface));
+  }
+
+  .chat-input {
+    @apply input-organic;
+  }
+
+  .chat-input-container {
+    @apply border-t border-border bg-background;
+  }
+
+  /* ==========================================================================
+     Summary & Transcript Content
+     ========================================================================== */
+  .summary-content {
+    @apply text-foreground;
+  }
+
+  .transcript-content {
+    @apply text-foreground;
+  }
+
+  /* RTL Language Support */
+  .rtl-summary,
+  [dir="rtl"] {
+    @apply text-foreground;
+  }
+
+  /* ==========================================================================
+     Enhanced Markdown Rendering for Chat Messages
+     Optimized for Crimson Pro serif typography
+     ========================================================================== */
+
+  /* Prose container improvements */
+  .prose {
+    @apply font-body text-foreground;
+    font-size: var(--message-font-size);
+    line-height: var(--message-line-height);
+    letter-spacing: var(--message-letter-spacing);
+  }
+
+  /* Headings in messages */
+  .prose h1,
+  .prose h2,
+  .prose h3,
+  .prose h4,
+  .prose h5,
+  .prose h6 {
+    @apply font-display font-semibold tracking-tight text-foreground;
+    margin-top: 1.5em;
+    margin-bottom: 0.5em;
+  }
+
+  .prose h1 {
+    @apply text-2xl;
+  }
+
+  .prose h2 {
+    @apply text-xl;
+  }
+
+  .prose h3 {
+    @apply text-lg;
+  }
+
+  /* Paragraphs - generous spacing for readability */
+  .prose p {
+    margin-top: 0.75em;
+    margin-bottom: 0.75em;
+    text-wrap: pretty;
+  }
+
+  .prose p:first-child {
+    margin-top: 0;
+  }
+
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Lists - clear hierarchy */
+  .prose ul,
+  .prose ol {
+    margin-top: 0.75em;
+    margin-bottom: 0.75em;
+    padding-left: 1.5em;
+  }
+
+  .prose li {
+    margin-top: 0.25em;
+    margin-bottom: 0.25em;
+  }
+
+  .prose ul > li {
+    @apply list-disc;
+  }
+
+  .prose ol > li {
+    @apply list-decimal;
+  }
+
+  /* Nested lists */
+  .prose ul ul,
+  .prose ol ul,
+  .prose ul ol,
+  .prose ol ol {
+    margin-top: 0.5em;
+    margin-bottom: 0.5em;
+  }
+
+  /* Links - subtle but clear */
+  .prose a {
+    @apply text-primary underline decoration-primary/40 underline-offset-2;
+    @apply transition-colors duration-fast;
+    font-weight: 500;
+  }
+
+  .prose a:hover {
+    @apply decoration-primary;
+  }
+
+  /* Code - inline and blocks */
+  .prose code {
+    @apply font-mono text-sm bg-muted/60 px-1.5 py-0.5 rounded-md border border-border/40;
+    font-size: 0.875em;
+  }
+
+  .prose pre {
+    @apply bg-muted/40 rounded-lg border border-border/40 p-4 overflow-x-auto;
+    margin-top: 1em;
+    margin-bottom: 1em;
+  }
+
+  .prose pre code {
+    @apply bg-transparent border-0 p-0 text-foreground;
+    font-size: 0.875rem;
+    line-height: 1.7;
+  }
+
+  /* Blockquotes - elegant accent */
+  .prose blockquote {
+    @apply border-l-4 border-primary/40 pl-4 italic text-muted-foreground;
+    margin-top: 1em;
+    margin-bottom: 1em;
+  }
+
+  .prose blockquote p {
+    @apply text-muted-foreground;
+  }
+
+  /* Strong and emphasis */
+  .prose strong {
+    @apply font-semibold text-foreground;
+    font-weight: 600;
+  }
+
+  .prose em {
+    @apply italic;
+  }
+
+  /* Horizontal rules */
+  .prose hr {
+    @apply border-border/40 my-6;
+  }
+
+  /* Tables - clean and readable */
+  .prose table {
+    @apply w-full border-collapse;
+    margin-top: 1.5em;
+    margin-bottom: 1.5em;
+  }
+
+  .prose th {
+    @apply font-ui font-semibold text-left p-3 bg-muted/40 border border-border/40;
+    font-size: 0.875rem;
+  }
+
+  .prose td {
+    @apply p-3 border border-border/40;
+  }
+
+  .prose tbody tr {
+    @apply transition-colors duration-fast;
+  }
+
+  .prose tbody tr:hover {
+    @apply bg-muted/20;
+  }
+
+  /* Images - responsive with soft corners */
+  .prose img {
+    @apply rounded-lg shadow-sm;
+    margin-top: 1em;
+    margin-bottom: 1em;
+  }
+
+  /* Task lists - interactive feel */
+  .prose input[type="checkbox"] {
+    @apply mr-2 rounded border-border/60;
+  }
+
+  /* Prose invert for dark mode/user messages */
+  .prose-invert {
+    @apply text-primary-foreground;
+  }
+
+  .prose-invert h1,
+  .prose-invert h2,
+  .prose-invert h3,
+  .prose-invert h4,
+  .prose-invert h5,
+  .prose-invert h6,
+  .prose-invert p,
+  .prose-invert strong,
+  .prose-invert li {
+    @apply text-primary-foreground;
+  }
+
+  .prose-invert a {
+    @apply text-primary-foreground underline decoration-white/40;
+  }
+
+  .prose-invert a:hover {
+    @apply decoration-white;
+  }
+
+  .prose-invert code {
+    @apply bg-white/10 border-white/20 text-primary-foreground;
+  }
+
+  .prose-invert pre {
+    @apply bg-white/5 border-white/10;
+  }
+
+  .prose-invert blockquote {
+    @apply border-white/40 text-primary-foreground/80;
+  }
+
+  .prose-invert blockquote p {
+    @apply text-primary-foreground/80;
+  }
 }
+
+/* ==========================================================================
+   Utility Layer - Animations & Utilities
+   ========================================================================== */
+
+@layer utilities {
+  /* ==========================================================================
+     Animation Utilities
+     ========================================================================== */
+  .animate-fade-in {
+    animation: fadeIn var(--duration-normal) var(--ease-out) forwards;
+  }
+
+  .animate-fade-out {
+    animation: fadeOut var(--duration-normal) var(--ease-out) forwards;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn var(--duration-fast) var(--ease-spring) forwards;
+  }
+
+  .animate-slide-up {
+    animation: slideUp var(--duration-normal) var(--ease-out-expo) forwards;
+  }
+
+  .animate-slide-down {
+    animation: slideDown var(--duration-normal) var(--ease-out-expo) forwards;
+  }
+
+  /* ==========================================================================
+     Touch Target Utilities
+     ========================================================================== */
+  .touch-target {
+    min-height: var(--touch-target-min);
+    min-width: var(--touch-target-min);
+  }
+
+  .touch-target-comfortable {
+    min-height: var(--touch-target-comfortable);
+    min-width: var(--touch-target-comfortable);
+  }
+
+  /* ==========================================================================
+     Folder Animations
+     ========================================================================== */
+  .folder-collapsed {
+    height: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: height var(--duration-normal) var(--ease-out),
+                opacity var(--duration-normal) var(--ease-out);
+  }
+
+  .folder-expanded {
+    height: auto;
+    opacity: 1;
+    transition: height var(--duration-normal) var(--ease-out),
+                opacity var(--duration-normal) var(--ease-out);
+  }
+
+  /* ==========================================================================
+     Chat Textarea
+     ========================================================================== */
+  textarea.resize-none {
+    overflow-y: hidden;
+  }
+
+  /* ==========================================================================
+     Radix UI Overrides
+     ========================================================================== */
+  [data-radix-scroll-area-viewport] {
+    background-color: transparent !important;
+  }
+
+  .brainstorming-scroll-area {
+    @apply bg-background;
+  }
+}
+
+/* ==========================================================================
+   Keyframe Animations
+   ========================================================================== */
 
 @keyframes fadeIn {
   from {
@@ -97,243 +615,143 @@
   }
 }
 
-/* Folder collapse/expand animations */
-.folder-collapsed {
-  height: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: height 0.3s ease, opacity 0.3s ease;
-}
-
-.folder-expanded {
-  height: auto;
-  opacity: 1;
-  transition: height 0.3s ease, opacity 0.3s ease;
-}
-
-/* Chat group styling */
-.chat-group-title {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #6b7280;
-  margin-top: 1.25rem;
-  margin-bottom: 0.5rem;
-  padding-left: 0.75rem;
-}
-
-.dark .chat-group-title {
-  color: #9ca3af;
-}
-
-.chat-list-item {
-  display: flex;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  margin-bottom: 0.125rem;
-}
-
-.chat-list-item:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.dark .chat-list-item:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
-.project-folder {
-  display: flex;
-  align-items: center;
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.375rem;
-  cursor: pointer;
-  margin-bottom: 0.125rem;
-  font-weight: 500;
-}
-
-.project-folder:hover {
-  background-color: rgba(0, 0, 0, 0.05);
-}
-
-.dark .project-folder:hover {
-  background-color: rgba(255, 255, 255, 0.05);
-}
-
-.project-folder-content {
-  padding-left: 1.5rem;
-}
-
-/* Chat input textarea auto-resize */
-textarea.resize-none {
-  overflow-y: hidden;
-}
-
-@layer base {
-  * {
-    @apply border-border;
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
   }
-  body {
-    @apply bg-background text-foreground;
+  to {
+    opacity: 0;
+    transform: translateY(-10px);
   }
 }
 
-/* Dark mode improvements for note dialog content */
-.dark .summary-content {
-  @apply text-white;
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-.dark .transcript-content {
-  @apply text-white;
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Improved dark mode for RTL sections */
-.dark .rtl-summary,
-.dark [dir="rtl"] {
-  @apply text-white;
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-/* Dark mode dialog overrides */
-.dark .dialog-header {
-  @apply border-gray-700;
-}
+/* ==========================================================================
+   Theme Transition Optimization
+   Prevents flash during theme changes
+   ========================================================================== */
 
-.dark .dialog-content {
-  @apply bg-gray-900 text-white;
-}
-
-.dark .dialog-footer {
-  @apply border-gray-700 bg-gray-900;
-}
-
-/* Dark note card styling with improved text contrast */
-.dark .note-card {
-  @apply bg-gray-800 border-gray-700;
-}
-
-.dark .note-card-title {
-  @apply text-white;
-}
-
-.dark .note-card-content {
-  @apply text-gray-200;
-}
-
-.dark .note-card-meta {
-  @apply text-gray-300;
-}
-
-/* Enhanced dark mode styling for content in note cards */
-.dark p, 
-.dark li, 
-.dark h1, 
-.dark h2, 
-.dark h3, 
-.dark h4, 
-.dark h5, 
-.dark h6 {
-  @apply text-white;
-}
-
-.dark .text-gray-700 {
-  @apply text-gray-200;
-}
-
-/* Dark mode styling for chat groups in brainstorming sidebar */
-.dark .chat-group-title {
-  @apply text-gray-200;
-}
-
-.dark .chat-list-item {
-  @apply text-white hover:bg-gray-700;
-}
-
-.dark .chat-list-item:hover {
-  @apply bg-gray-700;
-}
-
-.dark .project-folder {
-  @apply text-gray-200;
-}
-
-.dark .project-folder:hover {
-  @apply bg-gray-700;
-}
-
-.dark .project-folder-content {
-  @apply text-gray-200;
-}
-
-/* Dark mode styling for brainstorming chat UI */
-.dark .message-list {
-  @apply bg-gray-900;
-}
-
-.dark .message-bubble {
-  @apply bg-gray-800 text-white;
-}
-
-.dark .message-bubble.assistant {
-  @apply bg-gray-800 text-white;
-}
-
-.dark .message-bubble.user {
-  @apply bg-indigo-700 text-white;
-}
-
-.dark .message-bubble.system {
-  @apply bg-gray-600 text-white;
-}
-
-.dark .chat-input {
-  @apply bg-gray-800 border-gray-700 text-white;
-}
-
-.dark .chat-input-container {
-  @apply border-gray-700 bg-gray-900;
-}
-
-/* Empty chat styling for dark mode */
-.dark .empty-chat {
-  @apply bg-gray-900 text-white;
-}
-
-.dark .empty-chat-input {
-  @apply bg-gray-800 border-gray-700 text-white;
-}
-
-/* Improved dark mode styling for the brainstorming chat's scrolling areas */
-.dark .chat-messages {
-  background-color: #1a1a1a !important; 
-  scrollbar-color: #4b5563 #1f2937;
-}
-
-/* Scrollbar customization for dark mode in brainstorming */
-.dark .chat-messages::-webkit-scrollbar {
-  width: 8px;
-}
-
-.dark .chat-messages::-webkit-scrollbar-track {
-  background: #1f2937;
-  border-radius: 8px;
-}
-
-.dark .chat-messages::-webkit-scrollbar-thumb {
-  background: #4b5563;
-  border-radius: 8px;
-}
-
-/* Viewport background in dark mode */
-.dark [data-radix-scroll-area-viewport] {
-  background-color: transparent !important;
-}
-
-/* Brainstorming-specific scroll area styles */
-.brainstorming-scroll-area {
-  @apply bg-white dark:bg-gray-900;
-}
-
-/* Improved transitions for theme switching */
 html:not(.disable-transitions) * {
-  transition-duration: 0.1s !important;
+  transition-duration: var(--duration-fast) !important;
+}
+
+html.disable-transitions * {
+  transition: none !important;
+}
+
+.preload * {
+  transition: none !important;
+}
+
+/* ==========================================================================
+   Reasoning UI Animations
+   For GPT-5 mini streaming reasoning display
+   ========================================================================== */
+
+/* Shimmer animation for "Thinking..." text */
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s linear infinite;
+}
+
+/* Reasoning step appearance animation */
+@keyframes reasoning-step-appear {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-reasoning-step {
+  animation: reasoning-step-appear 0.2s ease-out forwards;
+}
+
+/* ==========================================================================
+   Typing Cursor Animation
+   Hardware-accelerated cursor for streaming text
+   ========================================================================== */
+
+/* Typing cursor blink */
+@keyframes cursor-blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-cursor-blink {
+  animation: cursor-blink 1s step-end infinite;
+}
+
+.typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.2em;
+  background-color: hsl(var(--color-primary));
+  margin-left: 2px;
+  animation: cursor-blink 1s step-end infinite;
+  vertical-align: middle;
+}
+
+/* Pulse animation for streaming indicator */
+@keyframes reasoning-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 0.7;
+  }
+}
+
+.animate-reasoning-pulse {
+  animation: reasoning-pulse 1.5s ease-in-out infinite;
 }
